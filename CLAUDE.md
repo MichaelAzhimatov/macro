@@ -12,6 +12,33 @@ including gstack's.
 - **Checker** — reviews each finished block once, and runs browser checks at the
   end of each feature group. Never saw the builder's reasoning.
 
+## Think first, then write
+
+Nobody writes code before a plan is approved. The plan is short (under 15 lines)
+and cheap; rewriting chunky code is not.
+
+**Controller, before every task card:**
+1. Find the smallest design that fully covers the block's job.
+2. Check what already exists (other blocks, the standard library) before anything new.
+3. Set a line budget on the card (e.g. "~80 lines + tests").
+
+**Builder, before writing code**, send the controller a plan:
+
+```
+PLAN <block>
+Approach:    the idea in 2–3 sentences
+Files:       each file and its job
+Size:        estimated lines, within the card's budget
+Considered:  1–2 other ways and why this one is smaller or clearer
+Reuses:      existing blocks or built-ins used
+```
+
+The controller approves or sends it back. Only then does coding start.
+Over budget by more than 30 %? Stop and re-plan with the controller; do not push on.
+
+**Always prefer:** less code over clever code, plain functions over frameworks,
+data tables over branching logic, one clear way over options nobody asked for.
+
 ## Code structure
 
 - Code lives in numbered blocks: `src/<group>/<block>/`, e.g. `src/1-nutrition/1.5-closer/`.
