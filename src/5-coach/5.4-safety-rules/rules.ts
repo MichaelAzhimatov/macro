@@ -1,7 +1,7 @@
 // 5.4 safety-rules — the rules as a table: each takes the prepared plan and returns findings in words
 import { groupsOf, type Group } from '../../2-training/2.1-exercise-library';
 import { safeSwap } from './swap';
-import { WEEK, type Ctx, type Day, type Finding, type Item, type Profile, type Weekday } from './types';
+import type { Ctx, Day, Finding, Item, Profile, Weekday } from './types';
 
 /** Weekly hard sets per muscle group by experience (min, max). Core is not ranged: it is trained a little by most lifts. */
 export const WEEKLY: Record<Profile['experience'], [number, number]> = { new: [6, 10], some: [10, 16], years: [12, 20] };
@@ -107,5 +107,3 @@ export const RULES: Rule[] = [
     return unknown.length ? [{ rule: 'no-data', severity: 'warn', where: 'plan', reason: `No safety data for ${unknown.join(', ')}; the rules are cautious with these and could not check their joints.` }] : [];
   },
 ];
-
-export { WEEK };
