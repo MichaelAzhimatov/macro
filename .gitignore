@@ -13,3 +13,6 @@ dist/
 .env
 .env.*
 .dev.vars
+
+# built databases
+data/*.sqlite
