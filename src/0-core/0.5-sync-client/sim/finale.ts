@@ -7,7 +7,7 @@ import { WIPED, type Oracle } from './oracle';
 import { DATES, load } from './ops';
 
 const LOW = 0;   // the smallest value as text, so a rev tie would hand the win to the older copy: an edit that wins here is a real win
-const BIG = 5000;
+const BIG = 9999;   // random values stay at or below 9000, so these never collide with one
 const targets = (cal: number): Targets => ({ cal, protein: 150, carb: 200, fat: 70, sugarMax: 50, fiberMin: 28 });
 
 /** Stage 1: every day gets a meal and a weigh-in, two foods and targets are written, each on a random phone. All of it then syncs. */
@@ -16,10 +16,10 @@ export function finaleWrite(rand: Rng, o: Oracle, devices: Device[], nextId: () 
   for (const date of DATES) {
     const d = dev(), day = load(d, date), id = `f${nextId()}`;
     for (const other of devices) if (other !== d && !other.store.loadDays().some((x) => x.date === date)) other.store.saveDay(emptyDay(date));   // meanwhile the others hold an empty record of the day
-    d.store.saveDay({ ...day, weight: { lb: 150, at: '00:00' }, meals: [...day.meals, { id, rev: 0, at: '12:00', name: id, ...ZERO, cal: BIG, q: 100 }] });
+    d.store.saveDay({ ...day, weight: { lb: 150.05, at: '00:00' }, meals: [...day.meals, { id, rev: 0, at: '12:00', name: id, ...ZERO, cal: BIG, q: 100 }] });
     o.created.add(id);
     o.write(`meal:${id}`, undefined, BIG);
-    o.write(`weight:${date}`, day.weight.lb, 150);
+    o.write(`weight:${date}`, day.weight.lb, 150.05);
   }
   for (let i = 0; i < 2; i++) {
     const d = dev(), key = `finalfood${nextId()}`, f = d.store.loadFoods();
