@@ -5,6 +5,7 @@ import type { Library } from '../../2-training/2.1-exercise-library/index';
 import {
   addSet, completeSet, currentPosition, editSet, moveExercise, skipExercise, uncompleteSet, type Session,
 } from '../../2-training/2.3-live-session/index';
+import { unlockAudio } from '../../2-training/2.4-rest-timer/index';
 import { Button, Heading, Label } from '../6.0-design/index';
 import { AddExercise } from './add-exercise';
 import { SetLine } from './set-line';
@@ -14,12 +15,12 @@ interface Props {
   session: Session; lib: Library; at: number; setAt: (i: number) => void;
   act: (f: (s: Session) => Session) => void; addAfter: (id: string, at: number) => void;
   onFinish: () => void;
-  /** TODO(2.4): pass the rest timer once lane C's block is merged; it gets the rest seconds and a way to dismiss itself. */
-  restTimer?: (seconds: number, dismiss: () => void) => ComponentChildren;
+  /** The rest clock (2.4): gets the rest seconds, a way to dismiss itself, and when the set was ticked. */
+  restTimer?: (seconds: number, dismiss: () => void, startedAt: number) => ComponentChildren;
+  rest: { seconds: number; startedAt: number } | null; setRest: (r: { seconds: number; startedAt: number } | null) => void;   // kept by the page, so leaving this screen never restarts the clock
 }
 
-export function ExerciseScreen({ session, lib, at, setAt, act, addAfter, onFinish, restTimer }: Props) {
-  const [rest, setRest] = useState<number | null>(null);
+export function ExerciseScreen({ session, lib, at, setAt, act, addAfter, onFinish, restTimer, rest, setRest }: Props) {
   const [adding, setAdding] = useState(false);
   const n = session.exercises.length, e = session.exercises[at];
   const open = (s: Session) => { const p = currentPosition(s); if (p) setAt(p.exercise); };   // the next undone set's exercise
@@ -28,19 +29,20 @@ export function ExerciseScreen({ session, lib, at, setAt, act, addAfter, onFinis
     if (s.done) { act((x) => uncompleteSet(x, at, j)); return; }   // the tick toggles
     const next = completeSet(session, at, j, { weight: s.weight, reps: s.reps }, new Date());
     act(() => next);
-    setRest(e!.target.restSec);
+    unlockAudio();   // phones allow sound only after a tap, and this is that tap
+    setRest({ seconds: e!.target.restSec, startedAt: Date.now() });
     if (next.exercises[at]!.sets.every((r) => r.done)) open(next);   // last set done: the next exercise opens by itself
   };
   const move = (to: number) => { act((s) => moveExercise(s, at, to)); setAt(to); };
   return (
     <main>
+      {rest && restTimer?.(rest.seconds, () => setRest(null), rest.startedAt)}
       <div>
         <Button ghost onTap={() => setAt(Math.max(0, at - 1))}>‹</Button>
         <Label>{n ? `${at + 1} / ${n}` : 'no exercises'}</Label>
         <Button ghost onTap={() => setAt(Math.min(n - 1, at + 1))}>›</Button>
       </div>
       {e && <Heading>{exerciseHeader(e)}</Heading>}
-      {rest !== null && restTimer?.(rest, () => setRest(null))}
       {e?.skipped && <div><Label>Skipped</Label> <Button ghost onTap={() => act((s) => skipExercise(s, at, false))}>Undo skip</Button></div>}
       {e && e.sets.map((s, j) => (e.skipped && !s.done ? null : (
         <SetLine key={j} n={j} set={s} bodyweight={!!e.bodyweight}

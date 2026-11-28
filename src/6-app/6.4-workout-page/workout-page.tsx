@@ -9,7 +9,7 @@ import { Cover, RoutineScreen } from './routine-screen';
 
 export interface WorkoutProps {
   snapshot: Snapshot; workout: WorkoutApi; onChange: () => void;   // onChange: the app re-reads its snapshot
-  restTimer?: (seconds: number, dismiss: () => void) => ComponentChildren;
+  restTimer?: (seconds: number, dismiss: () => void, startedAt: number) => ComponentChildren;
 }
 
 type View = 'cover' | 'routine' | 'exercise' | 'finish';
@@ -19,6 +19,7 @@ export function WorkoutPage({ snapshot: s, workout: w, onChange, restTimer }: Wo
   const [rid, setRid] = useState('');
   const [extras, setExtras] = useState<string[]>([]);
   const [at, setAt] = useState(() => (s.session && currentPosition(s.session)?.exercise) || 0);
+  const [rest, setRest] = useState<{ seconds: number; startedAt: number } | null>(null);   // lives here so the clock survives leaving the exercise screen
   const routine = s.routines.find((r) => r.id === rid);
   const session = s.session;
   const to = (v: View) => setView(v);
@@ -29,9 +30,9 @@ export function WorkoutPage({ snapshot: s, workout: w, onChange, restTimer }: Wo
   if (session && (view === 'exercise' || view === 'finish')) {
     return view === 'finish'
       ? <FinishScreen session={session} routine={s.routines.find((r) => r.id === session.routineId)}
-          onDone={(save, name) => { w.finish(save, name); leave(); }} onDiscard={() => { w.discard(); leave(); }} onBack={() => to('exercise')} />
+          onDone={(save, name) => { w.finish(save, name); setRest(null); leave(); }} onDiscard={() => { w.discard(); setRest(null); leave(); }} onBack={() => to('exercise')} />
       : <ExerciseScreen session={session} lib={s.lib} at={Math.min(at, Math.max(0, session.exercises.length - 1))} setAt={setAt}
-          act={act} addAfter={(id, i) => { w.addToSession(id, i); onChange(); }} onFinish={() => to('finish')} restTimer={restTimer} />;
+          act={act} addAfter={(id, i) => { w.addToSession(id, i); onChange(); }} onFinish={() => to('finish')} restTimer={restTimer} rest={rest} setRest={setRest} />;
   }
   if (view === 'routine' && routine) {
     return <RoutineScreen routine={routine} lib={s.lib} extras={extras} onAdd={(id) => setExtras([...extras, id])}

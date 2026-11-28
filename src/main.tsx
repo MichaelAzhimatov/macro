@@ -11,6 +11,7 @@ import { TodayScreen } from './6-app/6.6-today-screen/index';
 import { HealthScreen, ProgressScreen, ReviewScreen } from './6-app/6.8-section-screens/index';
 import { MyFoods } from './6-app/6.7-my-foods/index';
 import { Onboarding } from './6-app/6.9-onboarding/index';
+import { RestTimer } from './2-training/2.4-rest-timer/index';
 import { WorkoutPage } from './6-app/6.4-workout-page/index';
 import { createApp, DEFAULT_TARGETS } from './6-app/6.5-app-state/index';
 
@@ -22,7 +23,8 @@ const refreshAll = () => listeners.forEach((f) => f());
 function Workout() {
   const [s, setS] = useState(app.snapshot());
   useEffect(() => { const f = () => setS(app.snapshot()); listeners.add(f); return () => void listeners.delete(f); }, []);
-  return <WorkoutPage snapshot={s} workout={app.workout} onChange={refreshAll} />;
+  return <WorkoutPage snapshot={s} workout={app.workout} onChange={refreshAll}
+    restTimer={(seconds, dismiss, startedAt) => <RestTimer key={startedAt} seconds={seconds} startedAt={startedAt} onDone={dismiss} />} />;
 }
 
 function Home() {
