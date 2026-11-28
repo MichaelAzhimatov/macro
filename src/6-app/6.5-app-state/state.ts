@@ -25,10 +25,12 @@ export function localTime(d: Date): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-/** A weight in lb (number or typed text) if finite and within 50-700, rounded to 1 decimal; else null. */
+/** A weight in lb (number, or typed plain decimal) rounded to 1 decimal, if it is then within 50-700; else null. */
 export function validWeight(v: unknown): number | null {
-  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
-  return Number.isFinite(n) && n >= 50 && n <= 700 ? Math.round(n * 10) / 10 : null;
+  const plain = typeof v === 'string' && /^\d+(\.\d+)?$/.test(v.trim());   // no hex, exponent or sign
+  const n = typeof v === 'number' ? v : plain ? Number(v) : NaN;
+  const r = Math.round(n * 10) / 10;
+  return Number.isFinite(r) && r >= 50 && r <= 700 ? r : null;
 }
 
 /** Set the day's weigh-in (day created if missing). */

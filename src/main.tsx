@@ -28,7 +28,7 @@ function Home() {
       {s.problems.length > 0 && <Flag>Some saved data couldn't be read — a copy was kept.</Flag>}
       {view === 'today'
         ? <TodayScreen snapshot={s} onBack={() => setView('cover')}
-            onDelete={(i, m) => (app.deleteMeal(s.today, i, m), change())} onWeigh={(lb) => (app.logWeight(lb), change())} />
+            onDelete={(i, m) => { const ok = app.deleteMeal(s.today, i, m); change(); return ok; }} onWeigh={(lb) => (app.logWeight(lb), change())} />
         : <HomePage {...s} goal="" onWorkout={() => goTo(1)} onToday={() => setView('today')}
             logBox={<LogBox table={s.table} onLog={(m) => { app.logMeal(m); setS(app.snapshot()); }} />} />}
     </>

@@ -27,7 +27,10 @@ describe('6.5 weight and delete (pure)', () => {
   it('validates weight: finite, 50-700 lb, rounded to 1 decimal', () => {
     expect(validWeight(167.44)).toBe(167.4);
     expect(validWeight('180.5')).toBe(180.5);
-    for (const bad of [49.9, 700.1, NaN, Infinity, '', 'abc', null]) expect(validWeight(bad)).toBeNull();
+    for (const bad of [49.9, 700.1, NaN, Infinity, '', 'abc', null, '0x64', '1e2', '1e400', '-170', '170.', ' ']) expect(validWeight(bad)).toBeNull();
+    expect(validWeight(49.96)).toBe(50);      // rounds first, then checks the range
+    expect(validWeight('700.04')).toBe(700);
+    expect(validWeight(' 170 ')).toBe(170);
   });
   it('formats the local time as HH:MM', () => {
     expect(localTime(new Date(2026, 0, 5, 7, 5))).toBe('07:05');

@@ -24,6 +24,13 @@ describe('6.6 todayRows', () => {
     expect(rows[4]).toMatchObject({ name: 'sugar', eaten: 46, target: 40, over: true });
     expect(rows[5]).toMatchObject({ name: 'fiber', eaten: 5.3, target: 30, left: 24.7, over: false });
   });
+  it('only cal, carb, fat and sugar can be over; protein and fiber never are', () => {
+    const rows = todayRows([meal({ cal: 3000, protein: 300, carb: 500, fat: 200, sugar: 90, fiber: 35 })], T);
+    expect(rows.map((r) => [r.name, r.over])).toEqual([
+      ['cal', true], ['protein', false], ['carb', true], ['fat', true], ['sugar', true], ['fiber', false],
+    ]);
+    expect(rows[5]).toMatchObject({ eaten: 35, left: -5 });
+  });
   it('needs no meals and ignores holes', () => {
     expect(todayRows([], T)[0]).toMatchObject({ eaten: 0, left: 2000 });
     expect(todayRows([null, meal()] as never, T)[0]!.eaten).toBe(300);
