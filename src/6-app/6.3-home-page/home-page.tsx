@@ -6,12 +6,13 @@ import { homeSummary, type HomeInput } from './summary';
 export interface HomeProps extends HomeInput {
   logBox: ComponentChildren;     // slot: the 6.2 log box
   onWorkout: () => void;
+  onToday?: () => void;          // opens the Today screen
 }
 
-export function HomePage({ logBox, onWorkout, ...input }: HomeProps) {
+export function HomePage({ logBox, onWorkout, onToday, ...input }: HomeProps) {
   const s = homeSummary(input);
   const cards: [string, string, (() => void)?][] = [
-    ['1 Today', s.cards.today], ['2 Workout', s.cards.workout, onWorkout], ['3 Plan', s.cards.plan],
+    ['1 Today', s.cards.today, onToday], ['2 Workout', s.cards.workout, onWorkout], ['3 Plan', s.cards.plan],
     ['4 Review', s.cards.review], ['5 Health', s.cards.health], ['6 Progress', s.cards.progress],
   ];
   return (
