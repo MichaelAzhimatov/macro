@@ -70,7 +70,13 @@ describe('1.5 closer', () => {
     expect(closers(current, targets, table, grid, -2)).toEqual([]);
   });
 
-  it('skips a score term whose target is 0 instead of dividing by it', () => {
+  it('treats a target of 0 as "any amount is over" on a 1 g scale', () => {
+    const r = closers(current, { ...targets, sugarMax: 0 }, table, grid, 3);
+    expect(r[0]!.parts.join(',')).not.toMatch(/banana|apple/);
+    expect(r[0]!.add.sugar).toBeLessThan(10);
+  });
+
+  it('stays finite when a target is 0', () => {
     const r = closers(current, { ...targets, sugarMax: 0 }, table, grid, 5);
     expect(r).toHaveLength(5);
     for (const c of r) for (const v of Object.values(c.end)) expect(Number.isFinite(v)).toBe(true);

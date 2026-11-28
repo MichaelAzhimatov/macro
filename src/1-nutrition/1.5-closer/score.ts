@@ -1,8 +1,8 @@
 // 1.5 closer — scores an end-of-day total against targets and words what it misses
 import type { Macros, Targets } from '../../0-core/0.1-data-model';
 
-/** A miss as a share of its target; a target of 0 has no scale, so that term is skipped. */
-const rel = (miss: number, target: number) => (target > 0 ? miss / target : 0);
+/** A miss as a share of its target. A target of 0 means "any amount is over", on a 1 g (or 1 kcal) scale. */
+const rel = (miss: number, target: number) => miss / (target > 0 ? target : 1);
 
 /** Lower is better. */
 export function score(e: Macros, t: Targets, parts: number): number {
