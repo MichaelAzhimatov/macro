@@ -21,6 +21,7 @@ export const blankForm = (): OnboardForm => ({
   weight: '', wUnit: 'lb', hUnit: 'ft+in', ft: '', inch: '', cm: '', age: '', sex: '', activity: 'light', goal: 'maintain', rate: '',
 });
 
+const PLAIN = /^\d+(\.\d*)?$|^\.\d+$/;
 const num = (s: string) => (s.trim() === '' ? NaN : Number(s));
 const round = (x: number, dp: number) => +x.toFixed(dp);
 
@@ -31,20 +32,45 @@ export function toRaw(f: OnboardForm): Record<string, unknown> {
   return {
     weightKg: round(kg(num(f.weight)), 2), heightCm: round(heightCm, 1), ageYears: num(f.age),
     sex: f.sex, activity: f.activity, goal: f.goal,
-    ...(f.rate.trim() === '' ? {} : { rate: round(kg(num(f.rate)), 2) }),
+    ...(f.goal === 'maintain' || f.rate.trim() === '' ? {} : { rate: round(kg(num(f.rate)), 2) }),
   };
 }
 
 const NAMES: Record<string, string> = { weightKg: 'weight (kg)', heightCm: 'height (cm)', ageYears: 'age' };
 
-export type Calculated = { intake: Intake; targets: Targets; explain: string[] } | { errors: string[] };
+export type Calculated = { intake: Intake; targets: Targets; explain: string[] } | { errors: string[]; explain?: string[] };
 
-/** Validate, then compute starting targets. Every problem, including 5.2's refusals, comes back as plain text. */
+const KG = 0.45359237;
+/** 5.2 speaks kg and cm; say weights in lb when the user typed lb. */
+const inUnit = (e: string, f: OnboardForm) =>
+  e.replace(/weightKg|heightCm|ageYears/, (k) => NAMES[k]!)
+    .replace(/(\d+(?:\.\d+)?) kg/g, (m, x) => (f.wUnit === 'lb' ? `${round(Number(x) / KG, 2)} lb` : m));
+
+/** Validate, then compute starting targets. Every problem, including 5.2's refusals (with the working), comes back as text. */
 export function calculate(f: OnboardForm): Calculated {
   const v = validateIntake(toRaw(f));
-  if (!v.intake) return { errors: v.errors.map((e) => e.replace(/weightKg|heightCm|ageYears/, (k) => NAMES[k]!)) };
+  if (!v.intake) return { errors: v.errors.map((e) => inUnit(e, f)) };
   const r = startingTargets(v.intake);
-  return r.targets ? { intake: v.intake, targets: r.targets, explain: r.explain } : { errors: r.errors };
+  return r.targets ? { intake: v.intake, targets: r.targets, explain: r.explain } : { errors: r.errors, explain: r.explain };
+}
+
+const convert = (s: string, k: number, dp: number) => (PLAIN.test(s.trim()) ? String(round(Number(s) * k, dp)) : s);
+
+/** Change a unit toggle and convert what is already typed, so the number still means the same thing. */
+export function setUnit(f: OnboardForm, which: 'wUnit' | 'hUnit', unit: OnboardForm['wUnit'] | OnboardForm['hUnit']): OnboardForm {
+  if (f[which] === unit) return f;
+  if (which === 'wUnit') {
+    const k = unit === 'kg' ? KG : 1 / KG;
+    return { ...f, wUnit: unit as OnboardForm['wUnit'], weight: convert(f.weight, k, unit === 'kg' ? 1 : 1), rate: convert(f.rate, k, 2) };
+  }
+  if (unit === 'cm') {
+    const blank = f.ft.trim() === '' && f.inch.trim() === '';
+    const inches = Number(f.ft || 0) * 12 + Number(f.inch || 0);
+    return { ...f, hUnit: 'cm', cm: blank || !Number.isFinite(inches) ? f.cm : String(round(inToCm(inches), 1)) };
+  }
+  if (!PLAIN.test(f.cm.trim())) return { ...f, hUnit: 'ft+in' };
+  const total = round(Number(f.cm) / 2.54, 1), ft = Math.floor(total / 12);
+  return { ...f, hUnit: 'ft+in', ft: String(ft), inch: String(round(total - ft * 12, 1)) };
 }
 
 /** A saved intake back into the form (kg and cm), for editing later. */
