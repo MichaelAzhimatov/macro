@@ -1,0 +1,74 @@
+// 0.1 data model — the shapes every block shares; no logic lives here
+
+/** The six numbers we track, in kcal and grams. */
+export interface Macros {
+  cal: number;
+  protein: number;
+  carb: number;
+  fat: number;
+  sugar: number;
+  fiber: number;
+}
+
+/** Where a food's numbers came from, most trusted first. */
+export type Provenance = 'label' | 'measured' | 'usda' | 'reference';
+
+/** One row of a food table. Macros are per gram (or ml) or per unit. */
+export interface Food {
+  key: string;            // lowercase name the parser matches, e.g. "chicken thigh"
+  per: 'g' | 'unit';
+  macros: Macros;
+  source: Provenance;
+  bare?: number;          // grams assumed when named without a quantity ("tomato")
+  note?: string;
+}
+
+/** A named standard meal that expands to an ingredient list. */
+export interface Composite {
+  key: string;            // e.g. "regular lunch"
+  expands: string;        // e.g. "230g chicken thigh + 200g quinoa + tomato"
+}
+
+export interface Meal extends Macros {
+  at: string | null;      // "HH:MM"
+  name: string;           // always the expanded ingredient list
+  q: number;              // % of calories itemised from known foods (0–100)
+}
+
+export type SetEntry = [weight: number, reps: number];
+
+export interface Exercise {
+  at: string | null;
+  exercise: string;
+  sets: SetEntry[];
+}
+
+export interface Session {
+  name: string;
+  start: string | null;
+  end: string | null;
+  minutes: number | null;
+}
+
+export interface Day {
+  date: string;           // "YYYY-MM-DD"
+  weight: { lb: number | null; at: string | null };
+  sleep: { bed: string | null; wake: string | null; hours: number | null };
+  meals: Meal[];
+  session: Session | null;
+  training: Exercise[];
+  body: Record<string, number>;
+  notes: string;
+}
+
+/** Daily targets. Guardrail thresholds are derived from these, never hard-coded. */
+export interface Targets {
+  cal: number;
+  protein: number;
+  carb: number;
+  fat: number;
+  sugarMax: number;
+  fiberMin: number;
+}
+
+export const ZERO: Macros = { cal: 0, protein: 0, carb: 0, fat: 0, sugar: 0, fiber: 0 };
