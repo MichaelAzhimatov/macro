@@ -43,7 +43,7 @@ Last updated: 2026-11-28.
 
 ## 3. State at handoff
 
-`main`: 25 blocks done, 318 tests green, app builds (see BLOCKS.md).
+`main`: 28 blocks done, 362 tests green, app builds (see BLOCKS.md).
 
 Home side (done on main): log box, Log screen (today + history with tap-to-expand day
 detail), My foods, onboarding with starting targets, Review / Health / Progress screens,
@@ -56,7 +56,7 @@ In progress (branches pushed to GitHub as `lane-a` … `lane-d`):
 |---|---|---|---|
 | A | lane-a | 2.1 exercise library (656 public-domain + 8 own), 2.2 routines | Built; last pass on name matching (private check: 49 of 66 real names resolve) |
 | C | lane-c | **Sync redesign** (meal ids, tombstones, revs, If-Match), seeded multi-device simulation test as the acceptance gate; then 2.4 rest timer (plan approved) | Building; uncommitted work in the lane |
-| D | lane-d | 0.4 sync server (security fixes, conditional writes), 4.1.1 USDA API + D1 export, 5.1 Claude connector (OAuth via @cloudflare/workers-oauth-provider@1.4.0, consent lockout) | Security review round 2: fixing G1 size cap on connector writes, G2 lockout via Workers rate-limit binding + handle-before-token, G3 /mcp byte cap + batch cap, G4 dependency placement |
+| D | lane-d | Merged to main (0.4 sync server, 4.1.1 USDA API, 5.1 connector) | Free for next task |
 | B | lane-b | — | Merged; free for the next task |
 
 ## 4. Decisions already made (do not re-open without the owner)
@@ -78,7 +78,7 @@ In progress (branches pushed to GitHub as `lane-a` … `lane-d`):
 
 ## 5. Next steps (in order)
 
-1. Lane D: finish security review of 0.4 + 5.1, fix, merge.
+1. (done) Lane D: 0.4 + 4.1.1 + 5.1 merged after three security rounds.
 2. Lane C: sync redesign passes the simulation (50 seeds in CI, 1000 locally), checker
    review, merge. Then wire sync into the app (settings screen: server URL + key, status).
 3. Lane A: finish exercise matching, merge 2.1/2.2.
