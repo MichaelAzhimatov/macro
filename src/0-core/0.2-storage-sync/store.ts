@@ -8,6 +8,8 @@ export interface Backend {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+  /** Every key stored. localStorage has no such method; the store reads its `length` and `key(i)` instead. */
+  keys?(): string[];
 }
 
 export interface Store {
@@ -42,6 +44,10 @@ export interface Store {
   setSeen(key: string, tag: string): void;
   /** First sync only: everything stored before the journal existed counts as unsynced. Safe to call every time. */
   initSync(): void;
+  /** Which kinds of data ('days', 'foods', 'targets') had something unreadable that nobody has acknowledged yet. Sync does not push these. */
+  damaged(): ('days' | 'foods' | 'targets')[];
+  /** The owner has seen the damage (the kept copies stay). Quiet until different damage turns up. */
+  acknowledgeProblems(): void;
   /** Everything unreadable found by loads so far, newest load per kind. */
   problems(): string[];
 }
@@ -52,5 +58,6 @@ export function memoryBackend(): Backend {
     getItem: (k) => m.get(k) ?? null,
     setItem: (k, v) => void m.set(k, v),
     removeItem: (k) => void m.delete(k),
+    keys: () => [...m.keys()],
   };
 }

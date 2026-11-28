@@ -99,6 +99,33 @@ describe('failures leave local data untouched and report a status', () => {
   });
 });
 
+describe('413 and damaged data have their own statuses', () => {
+  it('a food table over the server\'s size limit says so, and keeps the data', async () => {
+    const srv = server();
+    const { store } = phone(srv);
+    store.saveFoods({ foods: [food], composites: [] });
+    const big = (async (url: string, init: RequestInit = {}) => (init.method === 'PUT' ? new Response('{}', { status: 413 }) : srv.fetch(url, init))) as unknown as typeof fetch;
+    const r = await syncClient({ baseUrl: BASE, token: TOKEN, store, fetch: big }).push();
+    expect(r).toMatchObject({ status: 'too-large', message: 'Not synced — your food table is too large; remove some foods' });
+    expect(Object.keys(store.dirty())).toEqual(['foods']);
+  });
+  it('a kind with unreadable local data is not pushed until the owner acknowledges it', async () => {
+    const srv = server();
+    const b = memoryBackend();
+    const store = localStore(b);
+    store.saveDay(day('2030-01-10', { notes: 'ok' }));
+    store.saveTargets(targets);
+    b.setItem('macro.v1.day.2030-01-09', '{cut off');                      // one damaged day on disk
+    const client = syncClient({ baseUrl: BASE, token: TOKEN, store, fetch: srv.fetch, now: () => new Date('2030-01-11T00:00:00Z') });
+    const r = await client.sync();
+    expect(r).toMatchObject({ status: 'damaged', message: 'Not synced — some data on this phone is damaged; review it and confirm first' });
+    expect([...srv.rows.keys()]).toEqual(['targets']);                      // targets are fine and went; days were held back
+    store.acknowledgeProblems();
+    expect(await client.sync()).toMatchObject({ status: 'ok' });
+    expect([...srv.rows.keys()].sort()).toEqual(['day:2030-01-10', 'targets']);
+  });
+});
+
 describe('first sync', () => {
   it('data saved before the journal existed is merged, never overwritten', async () => {
     const srv = server();

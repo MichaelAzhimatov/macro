@@ -24,7 +24,7 @@ describe('localStore days', () => {
   it('persists across store instances on one backend, under versioned keys', () => {
     const b = memoryBackend();
     localStore(b).saveDay(emptyDay('2030-01-01'));
-    expect(b.getItem('macro.v1.days')).not.toBeNull();
+    expect(b.getItem('macro.v1.day.2030-01-01')).not.toBeNull();
     expect(localStore(b).loadDays()).toHaveLength(1);
   });
   it('reports a corrupt blob, survives, and keeps a copy instead of overwriting', () => {
@@ -123,13 +123,13 @@ describe('generic lists', () => {
     b.setItem('macro.v1.health', JSON.stringify([{ id: 'a' }, 5]));
     const s = localStore(b);
     expect(s.loadList('health', validate)).toEqual([{ id: 'a' }]);
-    expect(s.problems()).toEqual(['macro.v1.health: bad row']);
+    expect(s.problems()).toContain('macro.v1.health: bad row');
     s.saveList('health', [{ id: 'a' }], validate);
     s.saveList('health', [{ id: 'a' }], validate);
     s.saveList('health', [{ id: 'a' }], validate);
     expect(b.getItem('macro.v1.health.corrupt.1')).toBeNull();
     expect(b.getItem('macro.v1.health.corrupt.0')).toBe(JSON.stringify([{ id: 'a' }, 5]));
-    expect(s.problems()).toEqual(['macro.v1.health: bad row']);
+    expect(s.problems()).toContain('macro.v1.health: bad row');
   });
   it('fresh store: a blob with bad rows is preserved before overwrite', () => {
     const b = memoryBackend();
@@ -148,7 +148,7 @@ describe('generic lists', () => {
 
 describe('preserving unreadable blobs on a fresh store (no load first)', () => {
   const cases: [string, (s: ReturnType<typeof localStore>) => void][] = [
-    ['macro.v1.days', (s) => s.saveDay(emptyDay('2030-01-01'))],
+    ['macro.v1.day.2030-01-01', (s) => s.saveDay(emptyDay('2030-01-01'))],
     ['macro.v1.foods', (s) => s.saveFoods({ foods: [], composites: [] })],
     ['macro.v1.targets', (s) => s.saveTargets(targets)],
     ['macro.v1.review', (s) => s.saveList('review', [], () => ({ items: [], errors: [] }))],

@@ -12,13 +12,14 @@ export interface SyncOptions {
   fetch?: typeof fetch;
   now?: () => Date;
 }
-export interface SyncResult { status: 'ok' | 'offline' | 'rejected' | 'error' | 'conflict'; message: string; pushed: number; pulled: number }
+export interface SyncResult { status: 'ok' | 'offline' | 'rejected' | 'error' | 'conflict' | 'too-large' | 'damaged'; message: string; pushed: number; pulled: number }
 
-const MESSAGE = { ok: 'Synced', offline: 'Not synced — offline', rejected: 'Sync key rejected', error: 'Not synced — server error', conflict: 'Not synced — changed elsewhere, try again' };
+const MESSAGE = { ok: 'Synced', offline: 'Not synced — offline', rejected: 'Sync key rejected', error: 'Not synced — server error', conflict: 'Not synced — changed elsewhere, try again',
+  'too-large': 'Not synced — your food table is too large; remove some foods', damaged: 'Not synced — some data on this phone is damaged; review it and confirm first' };
 const PULL_DAYS = 60;
 const RETRIES = 3;
 
-interface Ctx { o: SyncOptions; store: Store; fetch: typeof fetch; bad: boolean; conflict: boolean; pushed: number; pulled: number }
+interface Ctx { o: SyncOptions; store: Store; fetch: typeof fetch; bad: boolean; conflict: boolean; tooLarge: boolean; held: boolean; pushed: number; pulled: number }
 type Copy = { updated_at?: string; value?: unknown };
 type Reply = { ok: boolean; status: number; json: (Copy & { current?: Copy | null }) | null };
 /** What one record needs: where it lives, how to take a server copy in, how to read the local copy. */
@@ -59,6 +60,7 @@ async function pushOne(c: Ctx, r: Rec) {
     const tag = c.store.seen(r.key);
     const res = await call(c, 'PUT', r.path, body, tag ? { 'if-match': tag } : { 'if-none-match': '*' });
     if (res.ok) { c.store.setSeen(r.key, res.json?.updated_at ?? ''); c.store.clean(r.key, stamp); c.pushed++; return; }
+    if (res.status === 413) { c.tooLarge = true; return; }
     if (res.status !== 412) { c.bad = true; return; }
     const now = res.json?.current;   // 0.4 answers 412 with {error, current: {value, updated_at}} (null when the row does not exist)
     if (now?.value !== undefined) take(c, r, now.value, now.updated_at); else c.store.setSeen(r.key, '');
@@ -98,8 +100,13 @@ async function pull(c: Ctx) {
   }
 }
 
+const KIND = (key: string) => (key.startsWith('day:') ? 'days' : key);
+
+/** Kinds with unreadable local data are held back until the owner acknowledges it. */
 async function push(c: Ctx) {
+  const damaged: string[] = c.store.damaged();
   for (const key of Object.keys(c.store.dirty())) {
+    if (damaged.includes(KIND(key))) { c.held = true; continue; }
     if (key.startsWith('day:')) await pushOne(c, dayRecord(c, key.slice(4)));
     else if (key === 'foods') await pushOne(c, foodsRecord(c));
     else if (key === 'targets') await pushOne(c, targetsRecord(c));
@@ -108,9 +115,9 @@ async function push(c: Ctx) {
 
 /** Runs one operation, turning failures into a status the UI can show. Local data is never lost on failure. */
 async function run(o: SyncOptions, op: (c: Ctx) => Promise<void>): Promise<SyncResult> {
-  const c: Ctx = { o, store: o.store, fetch: o.fetch ?? globalThis.fetch.bind(globalThis), bad: false, conflict: false, pushed: 0, pulled: 0 };
+  const c: Ctx = { o, store: o.store, fetch: o.fetch ?? globalThis.fetch.bind(globalThis), bad: false, conflict: false, tooLarge: false, held: false, pushed: 0, pulled: 0 };
   let status: SyncResult['status'] = 'ok';
-  try { c.store.initSync(); await op(c); status = c.conflict ? 'conflict' : c.bad ? 'error' : 'ok'; } catch (e) {
+  try { c.store.initSync(); await op(c); status = c.tooLarge ? 'too-large' : c.held ? 'damaged' : c.conflict ? 'conflict' : c.bad ? 'error' : 'ok'; } catch (e) {
     status = e instanceof Error && (e.message === 'offline' || e.message === 'rejected') ? e.message : 'error';
   }
   return { status, message: MESSAGE[status], pushed: c.pushed, pulled: c.pulled };

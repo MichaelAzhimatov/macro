@@ -1,10 +1,11 @@
 // 0.2 storage-sync — Store over a key-value backend; every read is validated, every overwrite is safe
-import { exportJson, normalizeDay } from '../0.3-import-export';
+import { normalizeDay } from '../0.3-import-export';
 import type { Day, Targets } from '../0.1-data-model';
 import type { Backend, FoodsRecord, Store } from './store';
-import { daysReader, foodsReader, targetsReader, listReader } from './readers';
+import { foodsReader, targetsReader, listReader } from './readers';
 import { journal } from './journal';
 import { KEY, copyAside, makeIo } from './io';
+import { dayStore } from './day-store';
 import { DELETE_JUMP, mergeDay, mergeFoods, mergeTargets, type Revisioned } from './merge';
 import { stampDay, stampFoods, stampTargets } from './stamp';
 
@@ -13,18 +14,20 @@ const NO_FOODS: FoodsRecord = { foods: [], composites: [], deleted: {} };
 export function localStore(backend: Backend = globalThis.localStorage): Store {
   const io = makeIo(backend);
   const j = journal(backend, io.problems);
-  const loadDays = () => io.load(KEY.days, daysReader, [] as Day[]);
+  const days = dayStore(backend, io);
+  const { loadDays, loadDay, writeDay } = days;
   const loadFoods = () => io.load(KEY.foods, foodsReader, NO_FOODS);
   const loadTargets = () => io.load(KEY.targets, targetsReader, null) as Revisioned<Targets> | null;
-  const writeDay = (day: Day) => {
-    const rest = loadDays().filter((d) => d.date !== day.date);
-    io.save(KEY.days, daysReader, exportJson([...rest, day].sort((a, b) => a.date.localeCompare(b.date))));
-  };
+  /** The foods and targets blobs, if they cannot be read. */
+  const unreadableBlobs = (): [string, string][] => [[KEY.foods, foodsReader], [KEY.targets, targetsReader]].flatMap(([k, r]) => {
+    const raw = backend.getItem(k as string);
+    return raw !== null && (r as typeof foodsReader)(raw).errors.length ? [[k as string, raw] as [string, string]] : [];
+  });
   const writeFoods = (r: FoodsRecord) => io.save(KEY.foods, foodsReader, JSON.stringify(r));
   const writeTargets = (t: Targets | null) => t && io.save(KEY.targets, targetsReader, JSON.stringify(t));
   /** Merge `day` (made normal first) into what is stored for its date, then store it. */
   const mergeInDay = (day: Day, stamp: boolean) => {
-    const norm = normalizeDay(day), old = loadDays().find((d) => d.date === norm.date);
+    const norm = normalizeDay(day), old = loadDay(norm.date);
     const next = stamp ? stampDay(norm, old ?? normalizeDay({ date: norm.date })) : norm;   // a new day is an edit of a blank one
     writeDay(old ? mergeDay(old, next) : next);
   };
@@ -33,7 +36,7 @@ export function localStore(backend: Backend = globalThis.localStorage): Store {
     loadDays, loadFoods, loadTargets,
     saveDay: (day) => { mergeInDay(day, true); j.mark(`day:${day.date}`); },
     deleteDay: (date) => {
-      const old = loadDays().find((d) => d.date === date);
+      const old = loadDay(date);
       if (!old) return;
       const ids = [...old.meals, ...old.training].map((x) => x.id!);
       mergeInDay({ ...normalizeDay({ date }), deleted: [...old.deleted, ...ids] }, true);
@@ -56,6 +59,8 @@ export function localStore(backend: Backend = globalThis.localStorage): Store {
     dirty: () => j.read().dirty,
     mark: j.mark, clean: j.clean, seen: (k) => j.read().seen[k], setSeen: j.setSeen,
     initSync: () => j.init(() => [...loadDays().map((d) => `day:${d.date}`), ...(loadFoods().foods.length ? ['foods'] : []), ...(loadTargets() ? ['targets'] : [])]),
-    problems: () => [...io.problems.values()].flat(),
+    damaged: io.damaged,
+    acknowledgeProblems: () => io.acknowledge(() => [...days.unreadable(), ...unreadableBlobs()]),
+    problems: () => [...new Set([...io.problems.values()].flat()), ...io.lasting().map((k) => `${k}: a damaged copy was kept here`)],
   };
 }
