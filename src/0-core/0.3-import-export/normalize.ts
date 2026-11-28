@@ -1,5 +1,6 @@
 // 0.3 import-export — turns untrusted parsed records into clean Day objects; JSON in/out
 import { emptyDay } from '../0.1-data-model';
+import { isValidIso } from './validate';
 import type { Day, Meal, Exercise, SetEntry, Session } from '../0.1-data-model';
 
 type Obj = Record<string, unknown>;
@@ -42,7 +43,7 @@ function session(s: unknown): Session | null {
 
 /** `warn` gets each distinct fix-up message (prefixed with the date) once per day. */
 export function normalizeDay(raw: unknown, warn: Warn = () => {}): Day {
-  if (!isObj(raw) || typeof raw.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw.date)) {
+  if (!isObj(raw) || !isValidIso(raw.date)) {
     throw new Error('missing or invalid date');
   }
   const day = emptyDay(raw.date);

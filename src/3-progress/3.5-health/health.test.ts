@@ -23,6 +23,11 @@ describe('health', () => {
     expect(r.items).toHaveLength(1);
     expect(r.errors).toHaveLength(2);
   });
+  it('rejects an end before the start and impossible dates', () => {
+    const r = validateHealth([{ ...raw[1], end: '2029-12-31' }, { ...raw[0], start: '2030-02-31' }, raw[2]]);
+    expect(r.items).toHaveLength(1);
+    expect(r.errors).toHaveLength(2);
+  });
   it('active = status active, started, not ended; newest first', () => {
     expect(activeHealth(items, '2030-01-10').map((i) => i.id)).toEqual(['c', 'a']);
     expect(activeHealth(items, '2030-01-03').map((i) => i.id)).toEqual(['a', 'e']);

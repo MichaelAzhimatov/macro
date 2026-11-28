@@ -95,6 +95,11 @@ describe('legacy resilience', () => {
     expect(r.days.map((d) => d.date)).toEqual(['2030-03-01', '2030-03-03', '2030-03-05']);
     expect(r.errors).toHaveLength(2);
   });
+  it('a day with an impossible date is an error', () => {
+    const r = importLegacyLog(wrap('{date:"2030-02-31"}, {date:"2030-02-28"}'));
+    expect(r.days).toHaveLength(1);
+    expect(r.errors).toHaveLength(1);
+  });
   it('unterminated array is one error', () => {
     expect(importLegacyLog('const SEED = [ {date:"2030-03-01"}').errors).toHaveLength(1);
   });

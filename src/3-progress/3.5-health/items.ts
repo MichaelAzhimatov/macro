@@ -15,9 +15,11 @@ export const validateHealth = (raw: unknown) =>
   validateList<HealthEntry>(raw, (r) => {
     const o = asObj(r);
     const end = isoDate(o, 'end', true);
+    const start = isoDate(o, 'start')!;
+    if (end !== undefined && end < start) throw new Error('end is before start');
     return {
       id: text(o, 'id'), kind: oneOf(o, 'kind', ['injury', 'illness', 'protocol']), title: text(o, 'title'),
-      status: oneOf(o, 'status', ['active', 'closed']), start: isoDate(o, 'start')!,
+      status: oneOf(o, 'status', ['active', 'closed']), start,
       ...(end === undefined ? {} : { end }), notes: optText(o, 'notes', ''),
     };
   });

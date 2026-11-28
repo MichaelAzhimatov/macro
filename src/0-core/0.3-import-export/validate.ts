@@ -15,10 +15,16 @@ export function optText<F extends string | undefined>(o: Obj, k: string, fallbac
   if (typeof o[k] !== 'string') throw new Error(`${k} must be text`);
   return o[k] as string;
 }
+/** True for a real calendar date written YYYY-MM-DD (round-trips through Date, so 2030-02-31 fails). */
+export function isValidIso(v: unknown): v is string {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const t = Date.parse(v + 'T00:00:00Z');
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === v;
+}
 export function isoDate(o: Obj, k: string, optional = false): string | undefined {
   const v = o[k];
   if (optional && (v === undefined || v === null)) return undefined;
-  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error(`${k} must be YYYY-MM-DD`);
+  if (!isValidIso(v)) throw new Error(`${k} must be YYYY-MM-DD`);
   return v;
 }
 export function oneOf<T extends string>(o: Obj, k: string, allowed: readonly T[]): T {
