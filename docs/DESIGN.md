@@ -33,6 +33,54 @@ So the app has two pages side by side. Swipe between them.
 
 Both pages write to the same log. The split is only how the user sees it.
 
+## Each page works like a book
+
+The top level of each page is its **cover**: the title and a few highlights.
+Tap anything to go one level deeper; back goes up one level. Never more than
+three levels deep.
+
+### Home
+
+```
+HOME (cover)
+  highlights: calories left · protein left · warnings (only if any)
+  [ what did you eat? ]
+  ├─ Food      → today's meals → one meal (edit / delete)
+  ├─ Today     → training brief, weigh-in, sleep, notes
+  └─ Progress  → weight · body · lifts · 14-day review data
+```
+
+### Workout
+
+```
+WORKOUT (cover)
+  highlights: last workout · this week's sessions
+  ├─ Training A  ──▶  WORKOUT A
+  ├─ Recovery B        exercise list, each with sets × reps × load
+  └─ + New workout     [ Start ]   [ + Add exercise ]
+                         │
+                         ▼
+                    EXERCISE (one per screen)
+                      Set 1   145 lb × 10   ✓
+                      Set 2   145 lb × 10   ✓
+                      Set 3   145 lb × 10   ○   ← pre-filled from last time
+                      [ + Add set ]
+                      rest timer on top after each ✓
+                         │  last set done
+                         ▼
+                    next exercise opens automatically
+                         │  all done (or any time)
+                         ▼
+                    [ Finish workout ] → summary → saved to the log
+```
+
+**Set rows are one line each:** set number, load, reps, done mark. Load and reps are
+pre-filled from the last session; tap a number to change it, tap ✓ to save the set.
+
+**Fully adjustable during a session:** add an exercise anywhere, skip one, reorder,
+add or remove sets, finish early. Changes to a workout's plan can be saved back to
+the saved workout or kept for today only.
+
 ## Rules
 
 - One main action per screen, reachable with the thumb.
