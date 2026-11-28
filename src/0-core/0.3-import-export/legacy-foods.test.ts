@@ -66,6 +66,26 @@ describe('importLegacyFoods', () => {
     expect(d.foods[0]?.macros.cal).toBe(2);
     expect(d.errors).toHaveLength(1);
   });
+  it('a food key that is also a composite key: foods win, composite dropped and reported', () => {
+    const r2 = importLegacyFoods("const G = { 'soup': [1,0,0,0,0,0] };\nconst STD = { 'Soup': 'water + salt', 'stew': 'a + b' };");
+    expect(r2.composites.map((c) => c.key)).toEqual(['stew']);
+    expect(r2.errors).toHaveLength(1);
+    expect(r2.errors[0]).toContain('soup');
+  });
+  it('rejects empty or whitespace-only keys', () => {
+    const r2 = importLegacyFoods("const G = { '': [1,0,0,0,0,0], '  ': [1,0,0,0,0,0], 'ok': [1,0,0,0,0,0] };\nconst STD = { ' ': 'x' };");
+    expect(r2.foods.map((f) => f.key)).toEqual(['ok']);
+    expect(r2.composites).toEqual([]);
+    expect(r2.errors).toHaveLength(3);
+  });
+  it('provenance matches whole words and ignores negations', () => {
+    const src = (c: string) => importLegacyFoods(`const G = { 'x': [1,0,0,0,0,0], // ${c}\n};`).foods[0]?.source;
+    expect(src('not label')).toBe('reference');
+    expect(src('NOT measured, typical')).toBe('reference');
+    expect(src('mislabelled')).toBe('reference');
+    expect(src('per label')).toBe('label');
+    expect(src('not label, but measured')).toBe('measured');
+  });
   it('missing and unterminated tables', () => {
     expect(importLegacyFoods('nothing here').errors).toHaveLength(1);
     const u = importLegacyFoods("const G = { 'x': [1,0,0,0,0,0] };\nconst STD = { 'a': 'b'");

@@ -46,7 +46,11 @@ function split(text: string, comment: string): Entry {
   return { key: q > 0 ? t.slice(1, q) : t.slice(0, colon), value: t.slice(colon + 1), comment };
 }
 
-const source = (c: string): Provenance => (/label/i.test(c) ? 'label' : /measured/i.test(c) ? 'measured' : 'reference');
+/** Whole words only; a negated "not label" / "not measured" does not count. */
+const source = (c: string): Provenance => {
+  const t = c.replace(/\b(not|no|non)\s+(label|measured)\b/gi, '');
+  return /\blabel\b/i.test(t) ? 'label' : /\bmeasured\b/i.test(t) ? 'measured' : 'reference';
+};
 
 function parse(value: string): unknown {
   return JSON.parse(toJson(value));
@@ -67,6 +71,7 @@ export function importLegacyFoods(js: string): { foods: Food[]; composites: Comp
     for (const e of tables[per] ?? []) {
       const key = e.key.trim().toLowerCase();
       try {
+        if (!key) throw new Error('empty key');
         const v = parse(e.value);
         if (!Array.isArray(v) || v.length !== 6 || !v.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0)) throw new Error('needs six non-negative numbers');
         const macros = Object.fromEntries(MACROS.map((k, i) => [k, v[i]])) as unknown as Food['macros'];
@@ -78,6 +83,8 @@ export function importLegacyFoods(js: string): { foods: Food[]; composites: Comp
   for (const e of tables.STD ?? []) {
     const key = e.key.trim().toLowerCase();
     try {
+      if (!key) throw new Error('empty key');
+      if (foods.has(key)) throw new Error('is also a food key, composite dropped');
       const v = parse(e.value);
       if (typeof v !== 'string' || !v.trim()) throw new Error('needs non-empty text');
       put(comps, key, { key, expands: v }, 'repeated, later kept');
