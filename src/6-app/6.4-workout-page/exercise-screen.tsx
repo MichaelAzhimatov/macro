@@ -6,13 +6,15 @@ import {
   addSet, completeSet, currentPosition, editSet, moveExercise, skipExercise, uncompleteSet, type Session,
 } from '../../2-training/2.3-live-session/index';
 import { unlockAudio } from '../../2-training/2.4-rest-timer/index';
+import type { Day } from '../../0-core/0.1-data-model/index';
 import { Button, Heading, Label } from '../6.0-design/index';
+import { ExerciseProgress } from '../6.13-exercise-progress/index';
 import { AddExercise } from './add-exercise';
 import { SetLine } from './set-line';
 import { exerciseHeader } from './workout-view';
 
 interface Props {
-  session: Session; lib: Library; at: number; setAt: (i: number) => void;
+  session: Session; lib: Library; days: Day[]; at: number; setAt: (i: number) => void;
   act: (f: (s: Session) => Session) => void; addAfter: (id: string, at: number) => void;
   onFinish: () => void;
   /** The rest clock (2.4): gets the rest seconds, a way to dismiss itself, and when the set was ticked. */
@@ -20,8 +22,9 @@ interface Props {
   rest: { seconds: number; startedAt: number } | null; setRest: (r: { seconds: number; startedAt: number } | null) => void;   // kept by the page, so leaving this screen never restarts the clock
 }
 
-export function ExerciseScreen({ session, lib, at, setAt, act, addAfter, onFinish, restTimer, rest, setRest }: Props) {
+export function ExerciseScreen({ session, lib, days, at, setAt, act, addAfter, onFinish, restTimer, rest, setRest }: Props) {
   const [adding, setAdding] = useState(false);
+  const [viewing, setViewing] = useState(false);   // this exercise's Progress; the rest clock stays mounted above it
   const n = session.exercises.length, e = session.exercises[at];
   const open = (s: Session) => { const p = currentPosition(s); if (p) setAt(p.exercise); };   // the next undone set's exercise
   const done = (j: number) => {
@@ -33,30 +36,36 @@ export function ExerciseScreen({ session, lib, at, setAt, act, addAfter, onFinis
     setRest({ seconds: e!.target.restSec, startedAt: Date.now() });
     if (next.exercises[at]!.sets.every((r) => r.done)) open(next);   // last set done: the next exercise opens by itself
   };
+  const clock = rest && restTimer?.(rest.seconds, () => setRest(null), rest.startedAt);
   const move = (to: number) => { act((s) => moveExercise(s, at, to)); setAt(to); };
   return (
     <main>
-      {rest && restTimer?.(rest.seconds, () => setRest(null), rest.startedAt)}
-      <div>
-        <Button ghost onTap={() => setAt(Math.max(0, at - 1))}>‹</Button>
-        <Label>{n ? `${at + 1} / ${n}` : 'no exercises'}</Label>
-        <Button ghost onTap={() => setAt(Math.min(n - 1, at + 1))}>›</Button>
-      </div>
-      {e && <Heading>{exerciseHeader(e)}</Heading>}
-      {e?.skipped && <div><Label>Skipped</Label> <Button ghost onTap={() => act((s) => skipExercise(s, at, false))}>Undo skip</Button></div>}
-      {e && e.sets.map((s, j) => (e.skipped && !s.done ? null : (
-        <SetLine key={j} n={j} set={s} bodyweight={!!e.bodyweight}
-          onChange={(v) => act((x) => editSet(x, at, j, v))} onDone={() => done(j)} />
-      )))}
-      {e && !e.skipped && <Button ghost onTap={() => act((s) => addSet(s, at))}>+ Add set</Button>}
-      {e && !e.skipped && <Button ghost onTap={() => { const s = skipExercise(session, at); act(() => s); open(s); }}>Skip exercise</Button>}
-      {e && at > 0 && <Button ghost onTap={() => move(at - 1)}>Move up</Button>}
-      {e && at < n - 1 && <Button ghost onTap={() => move(at + 1)}>Move down</Button>}
-      {adding
-        ? <AddExercise lib={lib} onPick={(id) => { addAfter(id, at + 1); setAdding(false); setAt(at + 1); }} onCancel={() => setAdding(false)} />
-        : <Button ghost onTap={() => setAdding(true)}>+ Add exercise</Button>}
-      {!currentPosition(session) && n > 0 && <div><Label>All sets done</Label></div>}
-      <Button onTap={onFinish}>Finish workout</Button>
+      {clock}
+      {viewing && e
+        ? <ExerciseProgress inline days={days} lib={lib} exerciseId={e.exerciseId} variant={e.variant} onBack={() => setViewing(false)} />   // the clock above keeps its place in the tree, so +/-15 survives
+        : <>
+        <div>
+          <Button ghost onTap={() => setAt(Math.max(0, at - 1))}>‹</Button>
+          <Label>{n ? `${at + 1} / ${n}` : 'no exercises'}</Label>
+          <Button ghost onTap={() => setAt(Math.min(n - 1, at + 1))}>›</Button>
+        </div>
+        {e && <Heading>{exerciseHeader(e)}</Heading>}
+        {e && <Button ghost onTap={() => setViewing(true)}>Progress</Button>}
+        {e?.skipped && <div><Label>Skipped</Label> <Button ghost onTap={() => act((s) => skipExercise(s, at, false))}>Undo skip</Button></div>}
+        {e && e.sets.map((s, j) => (e.skipped && !s.done ? null : (
+          <SetLine key={j} n={j} set={s} bodyweight={!!e.bodyweight}
+            onChange={(v) => act((x) => editSet(x, at, j, v))} onDone={() => done(j)} />
+        )))}
+        {e && !e.skipped && <Button ghost onTap={() => act((s) => addSet(s, at))}>+ Add set</Button>}
+        {e && !e.skipped && <Button ghost onTap={() => { const s = skipExercise(session, at); act(() => s); open(s); }}>Skip exercise</Button>}
+        {e && at > 0 && <Button ghost onTap={() => move(at - 1)}>Move up</Button>}
+        {e && at < n - 1 && <Button ghost onTap={() => move(at + 1)}>Move down</Button>}
+        {adding
+          ? <AddExercise lib={lib} onPick={(id) => { addAfter(id, at + 1); setAdding(false); setAt(at + 1); }} onCancel={() => setAdding(false)} />
+          : <Button ghost onTap={() => setAdding(true)}>+ Add exercise</Button>}
+        {!currentPosition(session) && n > 0 && <div><Label>All sets done</Label></div>}
+        <Button onTap={onFinish}>Finish workout</Button>
+        </>}
     </main>
   );
 }

@@ -6,6 +6,7 @@ import { Button, Card, Heading, Label, Row, Stat, StatGrid } from '../6.0-design
 import { AddExercise } from './add-exercise';
 import { coverView, routineView } from './workout-view';
 import type { Day } from '../../0-core/0.1-data-model/index';
+import { ExerciseProgress } from '../6.13-exercise-progress/index';
 
 export function Cover({ routines, days, today, onOpen, onNew, onNewRoutine }: {
   routines: Routine[]; days: Day[]; today: string; onOpen: (id: string) => void; onNew: () => void; onNewRoutine: () => void;
@@ -25,15 +26,19 @@ export function Cover({ routines, days, today, onOpen, onNew, onNewRoutine }: {
 }
 
 /** `extras` are exercises added for this session only (offered for saving at the end). */
-export function RoutineScreen({ routine, lib, extras, onAdd, onStart, onEdit, onBack }: {
-  routine: Routine; lib: Library; extras: string[]; onAdd: (id: string) => void; onStart: () => void; onEdit: () => void; onBack: () => void;
+export function RoutineScreen({ routine, lib, days, extras, onAdd, onStart, onEdit, onBack }: {
+  routine: Routine; lib: Library; days: Day[]; extras: string[]; onAdd: (id: string) => void; onStart: () => void; onEdit: () => void; onBack: () => void;
 }) {
   const [adding, setAdding] = useState(false);
+  const [viewing, setViewing] = useState<string | null>(null);   // an exercise's Progress; Back returns here
+  if (viewing) return <ExerciseProgress days={days} lib={lib} exerciseId={viewing} onBack={() => setViewing(null)} />;
   return (
     <main>
       <Button ghost onTap={onBack}>← Back</Button>
       <Heading>{routine.name}</Heading>
-      {routineView(routine, lib).map((r, i) => <Row key={i} text={r.text} meta={r.meta} />)}
+      {routineView(routine, lib).map((r, i) => (
+        <div key={i}><Row text={r.text} meta={r.meta} /><Button ghost onTap={() => setViewing(routine.exercises[i]!.exerciseId)}>Progress</Button></div>
+      ))}
       {extras.map((id, i) => <Row key={`x${i}`} text={lib.byId.get(id)?.name ?? id} meta="added for today" />)}
       {adding
         ? <AddExercise lib={lib} onPick={(id) => { onAdd(id); setAdding(false); }} onCancel={() => setAdding(false)} />

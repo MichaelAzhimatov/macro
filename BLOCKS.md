@@ -26,6 +26,7 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 3.4 | review-items | Progress | 0.1, 0.3 | done | C |
 | 3.5 | health | Progress | 0.1, 0.3 | done | C |
 | 3.6 | action-items | Progress | 0.1, 0.3 | done | C |
+| 3.7 | workout-sets | Progress | 0.1, 2.1, 3.2 | done | D |
 | 4.1 | usda | Food data | 1.2 | done | D |
 | 4.2 | open-food-facts | Food data | 1.2 | planned | |
 | 4.3 | barcode | Food data | 4.1, 4.2 | planned | |
@@ -38,11 +39,12 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 6.2 | log-box | App | 6.0, 1.1 | done | A |
 | 6.3 | home-page | App | 6.0, 6.2, features 1, 3 | done | B |
 | 6.5 | app-state | App | 0.2, 1.2, 6.1–6.3 | done | B |
-| 6.8 | section-screens | App | 2.1, 2.2, 3.1, 3.2, 3.4–3.6, 6.0 | done | C |
+| 6.8 | section-screens | App | 2.1, 2.2, 3.1, 3.2, 3.4–3.6, 6.0, 6.13 | done | C |
 | 6.6 | today-screen | App | 1.3, 6.0, 6.5 | done | B |
 | 6.7 | my-foods | App | 1.2, 6.0, 6.5 | done | A |
 | 6.9 | onboarding | App | 5.2, 6.0, 6.5 | done | A |
-| 6.4 | workout-page | App | 2.1, 2.2, 2.3, 2.4, 6.0, 6.5, 6.11 | done | B |
+| 6.4 | workout-page | App | 2.1, 2.2, 2.3, 2.4, 6.0, 6.5, 6.11, 6.13 | done | B |
 | 6.10 | day-detail | App | 1.3, 6.0 | done | B |
 | 6.11 | routine-editor | App | 2.1, 2.2, 6.0 | done | A |
 | 6.12 | settings-data | App | 0.3, 2.1, 2.2, 6.0, 6.5 | done | B |
+| 6.13 | exercise-progress | App | 2.1, 3.7, 6.0 | done | D |
