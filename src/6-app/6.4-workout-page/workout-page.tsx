@@ -31,11 +31,11 @@ export function WorkoutPage({ snapshot: s, workout: w, onChange, restTimer }: Wo
     return view === 'finish'
       ? <FinishScreen session={session} routine={s.routines.find((r) => r.id === session.routineId)}
           onDone={(save, name) => { w.finish(save, name); setRest(null); leave(); }} onDiscard={() => { w.discard(); setRest(null); leave(); }} onBack={() => to('exercise')} />
-      : <ExerciseScreen session={session} lib={s.lib} at={Math.min(at, Math.max(0, session.exercises.length - 1))} setAt={setAt}
+      : <ExerciseScreen session={session} lib={s.lib} days={s.days} at={Math.min(at, Math.max(0, session.exercises.length - 1))} setAt={setAt}
           act={act} addAfter={(id, i) => { w.addToSession(id, i); onChange(); }} onFinish={() => to('finish')} restTimer={restTimer} rest={rest} setRest={setRest} />;
   }
   if (view === 'routine' && routine) {
-    return <RoutineScreen routine={routine} lib={s.lib} extras={extras} onAdd={(id) => setExtras([...extras, id])}
+    return <RoutineScreen routine={routine} lib={s.lib} days={s.days} extras={extras} onAdd={(id) => setExtras([...extras, id])}
       onStart={() => start(routine.id)} onBack={() => { setExtras([]); to('cover'); }} />;
   }
   return <Cover routines={s.routines} days={s.days} today={s.today} onOpen={(id) => { setRid(id); to('routine'); }} onNew={() => start(null)} />;
