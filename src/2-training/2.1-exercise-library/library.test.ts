@@ -1,6 +1,6 @@
 // 2.1 exercise-library — tests: the bundled list, deterministic search, name-to-id lookup, custom exercises
 import { describe, expect, it } from 'vitest';
-import { BUNDLED, makeLibrary, norm, resolveExercise, searchExercises, type ExerciseInfo } from './index';
+import { BUNDLED, makeLibrary, norm, resolveExercise, resolveWithVariant, searchExercises, type ExerciseInfo } from './index';
 
 const lib = makeLibrary();
 const names = (q: string, limit?: number) => searchExercises(lib, q, limit).map((e) => e.name);
@@ -94,5 +94,66 @@ describe('2.1 custom exercises', () => {
     expect(l.errors).toHaveLength(3);
     expect(l.all.some((e) => e.id === 'x:ok')).toBe(true);
     expect(l.all.some((e) => e.id === 'x:a' || e.id === 'x:b')).toBe(false);
+  });
+});
+
+describe('2.1 qualified names', () => {
+  const nameOf = (n: string) => { const r = resolveWithVariant(lib, n); return r && lib.byId.get(r.id)!.name; };
+  // invented, in the style of real logs: "<exercise> (selector)", ", neutral grip", "(level 7)", "(plate-loaded, 70/side)"
+  const CASES: [string, string, string][] = [
+    ['Chest Press Machine (selector)', 'Machine Bench Press', 'selector'],
+    ['Pec Fly Machine, neutral grip', 'Butterfly', 'neutral grip'],
+    ['Seated Row Machine (level 7)', 'Seated Row Machine', 'level 7'],
+    ['Lat Pulldown (plate-loaded, 70/side)', 'Wide-Grip Lat Pulldown', 'plate-loaded, 70/side'],
+    ['Lat Pulldown, close grip', 'Close-Grip Front Lat Pulldown', ''],   // the words folded into the name
+
+    ['Leg Press (selector)', 'Leg Press', 'selector'],
+    ['Leg Curl (seated)', 'Seated Leg Curl', ''],
+    ['Squat (smith machine)', 'Smith Machine Squat', ''],
+    ['Back Squat, bodyweight', 'Barbell Squat', 'bodyweight'],
+    ['DB Shoulder Press (seated)', 'Dumbbell Shoulder Press', 'seated'],
+    ['Incline DB Bench Press, 30 degrees', 'Incline Dumbbell Press', '30 degrees'],
+    ['Romanian Deadlift (barbell)', 'Romanian Deadlift', 'barbell'],
+    ['Assisted Pull-Up Machine (selector)', 'Assisted Pull-Up Machine', 'selector'],
+    ['Pull-Up (assisted)', 'Assisted Pull-Up Machine', ''],
+    ['Assisted Dip Machine, wide', 'Assisted Dip Machine', 'wide'],
+    ['Hip Adduction Machine (selector)', 'Thigh Adductor', 'selector'],
+    ['Hip Abduction Machine', 'Thigh Abductor', ''],
+    ['Cable Lateral Raise, single-arm', 'Cable Seated Lateral Raise', 'single-arm'],
+    ['Cable Face Pull (rope)', 'Face Pull', 'rope'],
+    ['Triceps Pushdown (rope)', 'Triceps Pushdown', 'rope'],
+    ['Overhead Triceps Extension (cable)', 'Triceps Overhead Extension with Rope', ''],
+    ['Cable Curl (EZ bar)', 'Standing Biceps Cable Curl', 'EZ bar'],
+    ['Landmine Lunge (plate-loaded)', 'Landmine Lunge', 'plate-loaded'],
+    ['Stationary Bike (level 5)', 'Stationary Bike', 'level 5'],
+    ['Treadmill, incline 5', 'Treadmill', 'incline 5'],
+    ['Rower (damper 5)', 'Rowing Machine', 'damper 5'],
+    ['Calf Raise Machine (selector)', 'Calf Raise Machine', 'selector'],
+    ['Preacher Curl Machine (level 3)', 'Machine Preacher Curls', 'level 3'],
+    ['Chest Supported Row (plate-loaded)', 'Lying T-Bar Row', 'plate-loaded'],
+    ['Pushups, feet elevated', 'Pushups', 'feet elevated'],
+  ];
+
+  it.each(CASES)('%s', (logged, expected, variant) => {
+    expect(nameOf(logged)).toBe(expected);
+    if (variant) expect(resolveWithVariant(lib, logged)!.variant).toBe(variant);
+  });
+
+  it('keeps resolveExercise returning the id, and exact names still win with no variant', () => {
+    expect(resolveExercise(lib, 'Treadmill, incline 5')).toBe(resolveWithVariant(lib, 'treadmill')!.id);
+    expect(resolveWithVariant(lib, 'Leg Press')!.variant).toBe('');
+    expect(resolveWithVariant(lib, 'Barbell Bench Press - Medium Grip')!.variant).toBe('');
+  });
+
+  it('still returns null for names that are not exercises, and for fillers alone', () => {
+    for (const n of ['Cable Zottman (selector)', 'machine', 'Seated', '(level 7)', '']) expect(resolveWithVariant(lib, n)).toBeNull();
+  });
+
+  it('knows the cardio and machine staples we added, with sensible kinds', () => {
+    const kind = (n: string) => lib.byId.get(resolveWithVariant(lib, n)!.id)!.kind;
+    expect(kind('Treadmill')).toBe('timed');
+    expect(kind('Stationary Bike')).toBe('timed');
+    expect(kind('Assisted Dip Machine')).toBe('assisted');
+    expect(kind('Seated Row Machine')).toBe('weight');
   });
 });
