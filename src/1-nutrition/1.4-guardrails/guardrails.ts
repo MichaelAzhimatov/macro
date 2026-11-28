@@ -16,17 +16,22 @@ const DAY = 86_400_000;
 const dayNo = (iso: string) => Math.floor(Date.parse(iso + 'T00:00:00Z') / DAY);
 
 /** Complete = before today and at least one meal; an empty day is missing data, not 0 kcal. */
-const complete = (d: Day, today: string) => d.date < today && Array.isArray(d.meals) && d.meals.length > 0;
+const complete = (d: Day, today: string) =>
+  d.date < today && Array.isArray(d.meals) && d.meals.some((m) => !!m && typeof m === 'object');
 
 /** Days a rule averages: 1-day = yesterday only (none if not logged); N-day = complete days within the last N calendar days before today. */
 function pick(days: Day[], window: number, today: string): Day[] {
-  const done = days.filter((d) => complete(d, today)).sort((a, b) => (a.date < b.date ? -1 : 1));
+  const byDate = new Map<string, Day>();   // duplicate dates: the later entry wins
+  for (const d of days) if (d?.date) byDate.set(d.date, d);
+  const done = [...byDate.values()].filter((d) => complete(d, today)).sort((a, b) => (a.date < b.date ? -1 : 1));
   if (window === 1) return done.filter((d) => dayNo(d.date) === dayNo(today) - 1);
   return done.filter((d) => dayNo(d.date) >= dayNo(today) - window);
 }
 
 /** Flags for the complete days before `today`. Today's partial day never raises a flag. Returns every breach, [] if none. */
 export function guardrails(days: Day[], targets: Targets, today: string): Flag[] {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today) || new Date(today + 'T00:00:00Z').toISOString().slice(0, 10) !== today)
+    throw new Error(`guardrails: invalid today "${today}", expected a real YYYY-MM-DD date`);
   const flags: Flag[] = [];
   for (const r of RULES) {
     const used = pick(days, r.window, today);

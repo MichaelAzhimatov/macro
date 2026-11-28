@@ -76,4 +76,21 @@ describe('1.4 guardrails', () => {
     const f = g(run({ cal: 1000, protein: 10, carb: 10, fiber: 1 }));
     expect(f.map((x) => x.nutrient).sort()).toEqual(['cal', 'carb', 'fiber', 'protein']);
   });
+
+  it('a day whose meals are all null is not complete', () => {
+    const hollow = { ...emptyDay(iso(9)), meals: [null] as never };
+    expect(g([...run({}, 0, 8), hollow])).toEqual([]);
+    expect(g(run({ cal: 1000 }, 0, 8).concat(hollow))[0]).toMatchObject({ nutrient: 'cal', days: 6 });
+  });
+
+  it('counts a duplicated date once, the later entry winning', () => {
+    const f = g([...run({}, 0, 8), day(9, { protein: 10 }), day(9)]);
+    expect(f).toEqual([]);
+    expect(g([...run({}, 0, 8), day(9), day(9, { protein: 10 })])[0]).toMatchObject({ nutrient: 'protein', days: 1 });
+  });
+
+  it('throws a clear error for an invalid today', () => {
+    expect(() => guardrails(run(), T, '2026-02-30')).toThrow(/today/);
+    expect(() => guardrails(run(), T, 'nope')).toThrow(/today/);
+  });
 });
