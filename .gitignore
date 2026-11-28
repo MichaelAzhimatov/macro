@@ -1,0 +1,15 @@
+# personal data and local-only checks — never committed
+private/
+
+# downloaded raw data (rebuilt by scripts)
+data/raw/
+
+# dependencies and build output
+node_modules/
+dist/
+.wrangler/
+
+# secrets
+.env
+.env.*
+.dev.vars

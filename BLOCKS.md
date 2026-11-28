@@ -1,0 +1,33 @@
+# Block map
+
+Every piece of code belongs to one block. Status: `planned` · `building` · `done`.
+
+| # | Block | Group | Depends on | Status | Lane |
+|---|---|---|---|---|---|
+| 0.1 | data-model | Core | — | planned | |
+| 0.2 | storage-sync | Core | 0.1 | planned | |
+| 0.3 | import-export | Core | 0.1 | planned | |
+| 1.1 | parser | Nutrition | 1.2 | planned | |
+| 1.2 | food-table | Nutrition | 0.1 | planned | |
+| 1.3 | day-totals | Nutrition | 0.1 | planned | |
+| 1.4 | guardrails | Nutrition | 1.3 | planned | |
+| 1.5 | closer | Nutrition | 1.1, 1.3 | planned | |
+| 1.6 | anchoring | Nutrition | 1.1 | planned | |
+| 2.1 | exercise-library | Training | 0.1 | planned | |
+| 2.2 | routines | Training | 2.1 | planned | |
+| 2.3 | live-session | Training | 2.2 | planned | |
+| 2.4 | rest-timer | Training | — | planned | |
+| 2.5 | progression | Training | 2.3 | planned | |
+| 3.1 | weight-trend | Progress | 0.1 | planned | |
+| 3.2 | lift-progress | Progress | 2.3 | planned | |
+| 3.3 | review-data | Progress | 1.3, 3.1, 3.2 | planned | |
+| 4.1 | usda | Food data | 1.2 | planned | |
+| 4.2 | open-food-facts | Food data | 1.2 | planned | |
+| 4.3 | barcode | Food data | 4.1, 4.2 | planned | |
+| 5.1 | connector | Coach | 0.2 | planned | |
+| 5.2 | intake | Coach | 0.1 | planned | |
+| 5.3 | session-builder | Coach | 2.1, 2.2 | planned | |
+| 6.0 | design | App | — | planned | |
+| 6.1 | navigation | App | 6.0 | planned | |
+| 6.2 | log-box | App | 6.0, 1.1 | planned | |
+| 6.3 | screens | App | 6.0, features | planned | |
