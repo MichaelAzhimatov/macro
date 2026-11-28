@@ -22,6 +22,7 @@ export interface Food {
   aliases?: string[];     // other names for the same food, e.g. a brand ("chobani")
   bare?: number;          // grams assumed when named without a quantity ("tomato")
   note?: string;
+  rev?: number;           // bumped on each edit (sync)
   fdc_id?: number;        // USDA FoodData Central id, when the numbers came from there
   barcode?: string;       // digits only, as printed (UPC/EAN)
 }
@@ -30,9 +31,12 @@ export interface Food {
 export interface Composite {
   key: string;            // e.g. "regular lunch"
   expands: string;        // e.g. "230g chicken thigh + 200g quinoa + tomato"
+  rev?: number;
 }
 
 export interface Meal extends Macros {
+  id?: string;            // identity for sync; always set on anything read from the store
+  rev?: number;           // bumped on each edit; the higher rev wins a conflict
   at: string | null;      // "HH:MM"
   name: string;           // always the expanded ingredient list
   q: number;              // % of calories itemised from known foods (0–100)
@@ -41,6 +45,8 @@ export interface Meal extends Macros {
 export type SetEntry = [weight: number, reps: number];
 
 export interface Exercise {
+  id?: string;
+  rev?: number;
   at: string | null;
   exercise: string;       // the exact library name (so history resolves to the same exercise)
   variant?: string;       // optional qualifier, e.g. "tempo" or "neutral grip"
@@ -61,9 +67,14 @@ export interface Day {
   meals: Meal[];
   session: Session | null;
   training: Exercise[];
-  body: Record<string, number>;
+  body: Record<string, number>;   // measurement sites -> number
+  bodyAt: string | null;          // "HH:MM" the body measurements were taken
   notes: string;
+  deleted: string[];       // ids of deleted meals and exercises (tombstones, so a delete survives sync)
+  revs: Revs;             // one revision counter per group of fields; the higher wins a conflict
 }
+
+export type Revs = { weight: number; sleep: number; body: number; session: number; notes: number };
 
 /** Daily targets. Guardrail thresholds are derived from these, never hard-coded. */
 export interface Targets {

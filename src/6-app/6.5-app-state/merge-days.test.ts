@@ -37,7 +37,8 @@ describe('6.5 mergeDays', () => {
     const a = day('2026-01-05', { meals: [meal({ id: 'x1' })] });
     const r = mergeDays([a], [day('2026-01-05', { meals: [meal({ id: 'x1' }), meal({ id: 'x2' })] })]);
     expect(r.days[0]!.meals).toHaveLength(2);
-    expect(mergeDays([a], [day('2026-01-05', { meals: [meal({ id: 'other' })] })]).days[0]!.meals).toHaveLength(2);
+    // an id that matches nothing falls back to the content: the same meal, so not added twice (see the next test)
+    expect(mergeDays([a], [day('2026-01-05', { meals: [meal({ id: 'other' })] })]).days[0]!.meals).toHaveLength(1);
   });
 
   it('keeps your value for weight, session and notes, and lists the conflicts', () => {
@@ -82,5 +83,22 @@ describe('6.5 mergeDays', () => {
     expect(r.days[0]!.body).toEqual({ waist: 32, chest: 40 });
     expect(r.conflicts).toEqual(['2026-01-05: kept your waist 32 (file had 33)']);
     expect(r.changed).toHaveLength(1);
+  });
+
+  it('a file without ids (it gets made-up ids) does not double a meal the app logged', () => {
+    const logged = day('2026-01-05', { meals: [meal({ id: 'app-1700000000000' })] });
+    const fromFile = day('2026-01-05', { meals: [meal({ id: 'mxyz123' })] });         // same meal, an id made from its position
+    const r = mergeDays([logged], [fromFile]);
+    expect(r.days[0]!.meals).toHaveLength(1);
+    expect(r).toMatchObject({ newMeals: 0, changed: [] });
+  });
+  it('the app\'s own export imported again adds nothing, and ids still win when they match', () => {
+    const mine = day('2026-01-05', { meals: [meal({ id: 'a' }), meal({ id: 'b' })] });
+    expect(mergeDays([mine], [structuredClone(mine)])).toMatchObject({ newMeals: 0, changed: [] });
+  });
+  it('two identical meals in a file count as two against one stored', () => {
+    const r = mergeDays([day('2026-01-05', { meals: [meal({ id: 'app-1' })] })], [day('2026-01-05', { meals: [meal({ id: 'h1' }), meal({ id: 'h2' })] })]);
+    expect(r.days[0]!.meals).toHaveLength(2);
+    expect(r.newMeals).toBe(1);
   });
 });

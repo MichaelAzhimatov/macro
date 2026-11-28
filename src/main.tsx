@@ -75,7 +75,7 @@ function Home() {
           onHealth={() => setView('health')} onProgress={() => setView('progress')} onSettings={() => setView('settings')}
           onPlan={() => setView('plan')}
           plan={s.routines.length ? { title: s.routines.map((r) => r.name).join(' · ') } : undefined}
-          logBox={<LogBox table={s.table} onLog={(m) => { app.logMeal(m); refreshAll(); }}
+          logBox={<LogBox table={s.table} error={s.storageError} onLog={(m) => { const saved = app.logMeal(m); refreshAll(); return saved; }}
             onAddFood={(k) => { setPrefill(k); setView('foods'); }} />} />
       )}
     </>

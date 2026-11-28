@@ -22,3 +22,7 @@ describe('0.1 data model', () => {
     expect(weekday('2026-11-27')).toBe('Fri');
   });
 });
+
+it('a blank day has no body measurements and no measurement time', () => {
+  expect(emptyDay('2030-01-01')).toMatchObject({ body: {}, bodyAt: null });
+});

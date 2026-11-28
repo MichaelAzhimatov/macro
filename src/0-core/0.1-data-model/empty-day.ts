@@ -12,8 +12,21 @@ export function emptyDay(date: string): Day {
     session: null,
     training: [],
     body: {},
+    bodyAt: null,
     notes: '',
+    deleted: [],
+    revs: { weight: 0, sleep: 0, body: 0, session: 0, notes: 0 },
   };
+}
+
+let lastMs = 0, seq = 0;
+/** A fresh id for a meal or exercise. It starts with the creation time and a counter, so ids made here sort in the order they were made. */
+export function newId(): string {
+  const t = Date.now();
+  seq = t === lastMs ? seq + 1 : 0;
+  lastMs = t;
+  const rand = globalThis.crypto?.randomUUID?.().slice(0, 8) ?? Math.random().toString(36).slice(2, 10);
+  return `${t.toString(36).padStart(9, '0')}${seq.toString(36).padStart(3, '0')}-${rand}`;
 }
 
 /** Weekday label for an ISO date, computed in UTC so it never shifts by time zone. */

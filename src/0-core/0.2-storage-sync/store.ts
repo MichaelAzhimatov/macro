@@ -1,18 +1,26 @@
 // 0.2 storage-sync — the Store interface, the key-value Backend it sits on, and a test backend
-import type { Day, Food, Composite, Targets } from '../0.1-data-model';
+import type { Day, Targets } from '../0.1-data-model';
+import type { FoodsRecord } from './merge';
+
+export type { FoodsRecord };
 
 export interface Backend {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+  /** Every key stored. localStorage has no such method; the store reads its `length` and `key(i)` instead. */
+  keys?(): string[];
 }
 
 export interface Store {
   loadDays(): Day[];
   saveDay(day: Day): void;
   deleteDay(date: string): void;
-  loadFoods(): { foods: Food[]; composites: Composite[] };
-  saveFoods(data: { foods: Food[]; composites: Composite[] }): void;
+  loadFoods(): FoodsRecord;
+  /** Never deletes: a food missing from `data` stays. Delete with `deleteFood`. */
+  saveFoods(data: FoodsRecord): void;
+  /** Records a tombstone, so the delete survives sync and a stale copy cannot bring the food back. */
+  deleteFood(key: string): void;
   loadTargets(): Targets | null;
   saveTargets(t: Targets): void;
   /** Generic list under `macro.v1.<name>`; the caller supplies the validator for untrusted data. */
@@ -21,6 +29,25 @@ export interface Store {
   saveList<T>(name: string, items: T[], validate: (raw: unknown) => { items: T[]; errors: string[] }): void;
   /** Copy the blob stored under `name` (days, foods, targets or a list name) aside, so a save that drops entries loses nothing. */
   preserve(name: string): void;
+  // --- sync (see 0.5) ---
+  /** Merge a day that came from the server. Never bumps a rev and never marks anything dirty. */
+  absorbDay(day: Day): void;
+  absorbFoods(data: FoodsRecord): void;
+  absorbTargets(t: Targets): void;
+  /** What changed on this device since it was last synced: key -> position in the change order. */
+  dirty(): Record<string, number>;
+  mark(key: string): void;
+  /** Forget a dirty key, but only if it was not changed again since `stamp`. */
+  clean(key: string, stamp: number): void;
+  /** The server tag (updated_at) last seen for a record, for If-Match. */
+  seen(key: string): string | undefined;
+  setSeen(key: string, tag: string): void;
+  /** First sync only: everything stored before the journal existed counts as unsynced. Safe to call every time. */
+  initSync(): void;
+  /** Which kinds of data ('days', 'foods', 'targets') had something unreadable that nobody has acknowledged yet. Sync does not push these. */
+  damaged(): ('days' | 'foods' | 'targets')[];
+  /** The owner has seen the damage (the kept copies stay). Quiet until different damage turns up. */
+  acknowledgeProblems(): void;
   /** The raw text of every copy kept aside (`<name>.corrupt.<n>`) for the given blob names, e.g. for a full export. */
   kept(names: string[]): Record<string, string>;
   /** Everything unreadable found by loads so far, newest load per kind. */
@@ -33,5 +60,6 @@ export function memoryBackend(): Backend {
     getItem: (k) => m.get(k) ?? null,
     setItem: (k, v) => void m.set(k, v),
     removeItem: (k) => void m.delete(k),
+    keys: () => [...m.keys()],
   };
 }

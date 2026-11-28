@@ -10,11 +10,17 @@ const sameMeal = (a: Meal, b: Meal) => sameTime(a, b) && sameNumbers(a, b);
 const sameLift = (a: Exercise, b: Exercise) => sameTime(a, b) && a.exercise === b.exercise && (a.variant ?? '') === (b.variant ?? '') && JSON.stringify(a.sets) === JSON.stringify(b.sets);
 
 /** The items of `extra` that `have` is missing, counted: with 1 egg stored and 2 identical eggs in the file, 1 egg is new.
- *  An item matches one stored item at most. The same id (when both have one) or the same content is a match. */
+ *  An item matches one stored item at most. Ids match first; what is left matches by content, because a file without ids
+ *  gets made-up ones that never equal the app's. */
 function fresh<T>(have: T[], extra: T[], same: (a: T, b: T) => boolean): T[] {
   const pool = [...have];
-  return extra.filter((x) => {
-    const i = pool.findIndex((y) => ((x as Keyed).id && (y as Keyed).id ? (x as Keyed).id === (y as Keyed).id : same(x, y)));
+  const unmatched = extra.filter((x) => {
+    const i = (x as Keyed).id ? pool.findIndex((y) => (y as Keyed).id === (x as Keyed).id) : -1;
+    if (i >= 0) pool.splice(i, 1);
+    return i < 0;
+  });
+  return unmatched.filter((x) => {
+    const i = pool.findIndex((y) => same(x, y));
     if (i >= 0) pool.splice(i, 1);
     return i < 0;
   });

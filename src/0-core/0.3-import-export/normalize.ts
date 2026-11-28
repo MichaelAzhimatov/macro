@@ -1,71 +1,116 @@
 // 0.3 import-export — turns untrusted parsed records into clean Day objects; JSON in/out
 import { emptyDay } from '../0.1-data-model';
 import { isValidIso } from './validate';
+import { hash } from './hash';
 import type { Day, Meal, Exercise, SetEntry, Session } from '../0.1-data-model';
 
 type Obj = Record<string, unknown>;
+type Warn = (msg: string) => void;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
-const num = (v: unknown): number => (v === '' || v === null || v === undefined ? NaN : Number(v));
-const num0 = (v: unknown): number => { const n = num(v); return Number.isFinite(n) ? n : 0; };
-const numOrNull = (v: unknown): number | null => { const n = num(v); return Number.isFinite(n) ? n : null; };
-const timeOrNull = (v: unknown): string | null => (typeof v === 'string' && /^\d{1,2}:\d{2}$/.test(v) ? v : null);
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const str = (v: unknown, req = false): string => {
+const BLANK = new Set(['', '—', '-', '–']);   // "no value" as older logs wrote it
+
+/** A number, or `fallback` when absent. A value that is present but not a number is reported. */
+function numField<F extends number | null>(v: unknown, fallback: F, warn: Warn, path: string): number | F {
+  if (v === undefined || v === null || v === '') return fallback;
+  const n = Number(v);
+  if (Number.isFinite(n)) return n;
+  warn(`${path} ${JSON.stringify(v)} is not a number, set to ${fallback}`);
+  return fallback;
+}
+const timeField = (v: unknown, warn: Warn, path: string): string | null => {
+  if (v === undefined || v === null || (typeof v === 'string' && BLANK.has(v))) return null;
+  if (typeof v === 'string' && /^\d{1,2}:\d{2}$/.test(v)) return v;
+  warn(`${path} ${JSON.stringify(v)} is not a time (HH:MM), set to none`);
+  return null;
+};
+const text = (v: unknown, warn: Warn, path: string, required = false): string => {
   if (typeof v === 'string') return v;
-  if (req) throw new Error('expected text');
+  if (required) throw new Error(`${path} must be text`);
+  if (v !== undefined && v !== null) warn(`${path} ${JSON.stringify(v)} is not text, set to empty`);
   return '';
 };
+/** The object entries of a list. Dropped entries are reported, except nulls (holes carry no data). */
+function entries(v: unknown, warn: Warn, path: string): { item: Obj; i: number }[] {
+  if (v !== undefined && v !== null && !Array.isArray(v)) throw new Error(`${path} must be a list`);
+  const out: { item: Obj; i: number }[] = [];
+  (v as unknown[] | undefined | null)?.forEach((item, i) => {
+    if (isObj(item)) out.push({ item, i });
+    else if (item !== null && item !== undefined) warn(`${path}[${i}] is not an object, dropped`);
+  });
+  return out;
+}
 
-type Warn = (msg: string) => void;
+const rev = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0);
+/** The id a meal or exercise already has, else one made from where it sits, so re-imports give the same ids. */
+const idOf = (v: unknown, prefix: string, seed: string): string => (typeof v === 'string' && v ? v : prefix + hash(seed));
 
-function meal(m: Obj, warn: Warn): Meal {
-  const mac = (v: unknown) => { const n = num0(v); if (n < 0) { warn('negative value set to 0'); return 0; } return n; };
-  let q = mac(m.q);
-  if (q > 100) { warn('q above 100 set to 100'); q = 100; }
+function meal(m: Obj, warn: Warn, p: string, seed: string): Meal {
+  const mac = (k: string) => {
+    const n = numField(m[k], 0, warn, `${p}.${k}`);
+    if (n < 0) { warn(`${p}.${k} negative, set to 0`); return 0; }
+    return n;
+  };
+  let q = mac('q');
+  if (q > 100) { warn(`${p}.q above 100, set to 100`); q = 100; }
+  const at = timeField(m.at, warn, `${p}.at`), name = text(m.name, warn, `${p}.name`, true);
   return {
-    at: timeOrNull(m.at), name: str(m.name, true),
-    cal: mac(m.cal), protein: mac(m.protein), carb: mac(m.carb),
-    fat: mac(m.fat), sugar: mac(m.sugar), fiber: mac(m.fiber), q,
+    id: idOf(m.id, 'm', `${seed}|${at}|${name}`), rev: rev(m.rev), at, name,
+    cal: mac('cal'), protein: mac('protein'), carb: mac('carb'), fat: mac('fat'), sugar: mac('sugar'), fiber: mac('fiber'), q,
   };
 }
 
-function exercise(e: Obj): Exercise {
-  const sets = list(e.sets)
-    .filter((s): s is unknown[] => Array.isArray(s) && Number.isFinite(num(s[0])) && Number.isFinite(num(s[1])))
-    .map((s): SetEntry => [num(s[0]), num(s[1])]);
-  const variant = str(e.variant).trim();
-  return { at: timeOrNull(e.at), exercise: str(e.exercise, true), ...(variant ? { variant } : {}), sets };
+function exercise(e: Obj, warn: Warn, p: string, seed: string): Exercise {
+  const sets: SetEntry[] = [];
+  const raw = e.sets;
+  if (raw !== undefined && raw !== null && !Array.isArray(raw)) warn(`${p}.sets is not a list, dropped`);
+  (Array.isArray(raw) ? raw : []).forEach((s, i) => {
+    const [w, r] = Array.isArray(s) ? [Number(s[0]), Number(s[1])] : [NaN, NaN];
+    if (Number.isFinite(w) && Number.isFinite(r) && s[0] !== null && s[1] !== null) sets.push([w, r]);
+    else if (s !== null) warn(`${p}.sets[${i}] ${JSON.stringify(s)} is not [weight, reps], dropped`);
+  });
+  const at = timeField(e.at, warn, `${p}.at`), name = text(e.exercise, warn, `${p}.exercise`, true);
+  const variant = text(e.variant, warn, `${p}.variant`).trim();
+  return { id: idOf(e.id, 'x', `${seed}|${at}|${name}`), rev: rev(e.rev), at, exercise: name, ...(variant ? { variant } : {}), sets };
 }
 
-function session(s: unknown): Session | null {
-  if (!isObj(s)) return null;
-  return { name: str(s.name), start: timeOrNull(s.start), end: timeOrNull(s.end), minutes: numOrNull(s.minutes) };
+function session(s: unknown, warn: Warn): Session | null {
+  if (s === null || s === undefined) return null;
+  if (!isObj(s)) { warn('session is not an object, dropped'); return null; }
+  return {
+    name: text(s.name, warn, 'session.name'), start: timeField(s.start, warn, 'session.start'),
+    end: timeField(s.end, warn, 'session.end'), minutes: numField(s.minutes, null, warn, 'session.minutes'),
+  };
 }
 
-/** `warn` gets each distinct fix-up message (prefixed with the date) once per day. */
+/** `warn` gets one message (prefixed with the date) for each value it coerced or dropped, once per day. */
 export function normalizeDay(raw: unknown, warn: Warn = () => {}): Day {
-  if (!isObj(raw) || !isValidIso(raw.date)) {
-    throw new Error('missing or invalid date');
-  }
+  if (!isObj(raw) || !isValidIso(raw.date)) throw new Error('missing or invalid date');
   const day = emptyDay(raw.date);
   const seen = new Set<string>();
-  const once: Warn = (m) => { if (!seen.has(m)) { seen.add(m); warn(`${day.date}: ${m}`); } };
-  const w = isObj(raw.weight) ? raw.weight : {};
+  const w: Warn = (m) => { if (!seen.has(m)) { seen.add(m); warn(`${day.date}: ${m}`); } };
+  const wt = isObj(raw.weight) ? raw.weight : {};
   const sl = isObj(raw.sleep) ? raw.sleep : {};
-  day.weight = { lb: numOrNull(w.lb), at: timeOrNull(w.at) };
-  day.sleep = { bed: timeOrNull(sl.bed), wake: timeOrNull(sl.wake), hours: numOrNull(sl.hours) };
-  const items = (v: unknown) => {
-    if (v !== undefined && v !== null && !Array.isArray(v)) throw new Error('expected a list');
-    return list(v).filter(isObj);
+  day.weight = { lb: numField(wt.lb, null, w, 'weight.lb'), at: timeField(wt.at, w, 'weight.at') };
+  day.sleep = {
+    bed: timeField(sl.bed, w, 'sleep.bed'), wake: timeField(sl.wake, w, 'sleep.wake'), hours: numField(sl.hours, null, w, 'sleep.hours'),
   };
-  day.meals = items(raw.meals).map((m) => meal(m, once));
-  day.training = items(raw.training).map(exercise);
-  day.session = session(raw.session);
-  for (const [k, v] of Object.entries(isObj(raw.body) ? raw.body : {})) {
-    const n = num(v);
-    if (Number.isFinite(n)) day.body[k] = n;
+  const dead = new Set(Array.isArray(raw.deleted) ? raw.deleted.filter((x): x is string => typeof x === 'string') : []);
+  day.deleted = [...dead].sort();
+  const alive = <T extends { id?: string }>(xs: T[]) => xs.filter((x) => !dead.has(x.id!));
+  day.meals = alive(entries(raw.meals, w, 'meals').map(({ item, i }) => meal(item, w, `meals[${i}]`, `${day.date}|${i}`)));
+  day.training = alive(entries(raw.training, w, 'training').map(({ item, i }) => exercise(item, w, `training[${i}]`, `${day.date}|${i}`)));
+  const rv = isObj(raw.revs) ? raw.revs : {};
+  for (const g of Object.keys(day.revs) as (keyof Day['revs'])[]) day.revs[g] = rev(rv[g]);
+  day.session = session(raw.session, w);
+  const body = isObj(raw.body) ? raw.body : {};
+  // the measurement time: `bodyAt` in our own format, `body.at` in the legacy one; never a site
+  day.bodyAt = raw.bodyAt !== undefined ? timeField(raw.bodyAt, w, 'bodyAt') : timeField(body.at, w, 'body.at');
+  for (const [k, v] of Object.entries(body)) {
+    if (k === 'at') continue;
+    const n = numField(v, null, w, `body.${k}`);
+    if (n !== null) day.body[k] = n;
   }
-  day.notes = str(raw.notes);
+  day.notes = text(raw.notes, w, 'notes');
   return day;
 }
 

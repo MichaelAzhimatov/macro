@@ -17,14 +17,14 @@ describe('localStore days', () => {
     const d = { ...emptyDay('2030-01-02'), notes: 'v2' };
     s.saveDay(d);
     expect(s.loadDays().map((x) => x.date)).toEqual(['2030-01-01', '2030-01-02']);
-    expect(s.loadDays()[1]).toEqual(d);
-    s.deleteDay('2030-01-01');
-    expect(s.loadDays().map((x) => x.date)).toEqual(['2030-01-02']);
+    expect(s.loadDays()[1]).toMatchObject({ date: '2030-01-02', notes: 'v2' });
+    s.deleteDay('2030-01-01');                                        // the record stays (it carries the tombstones)
+    expect(s.loadDays().map((x) => x.date)).toEqual(['2030-01-01', '2030-01-02']);
   });
   it('persists across store instances on one backend, under versioned keys', () => {
     const b = memoryBackend();
     localStore(b).saveDay(emptyDay('2030-01-01'));
-    expect(b.getItem('macro.v1.days')).not.toBeNull();
+    expect(b.getItem('macro.v1.day.2030-01-01')).not.toBeNull();
     expect(localStore(b).loadDays()).toHaveLength(1);
   });
   it('reports a corrupt blob, survives, and keeps a copy instead of overwriting', () => {
@@ -59,16 +59,26 @@ describe('localStore days', () => {
   });
 });
 
+describe('localStore keeps the body measurement time', () => {
+  it('round-trips bodyAt with the sites', () => {
+    const s = localStore(memoryBackend());
+    const d = { ...emptyDay('2030-01-01'), body: { waist: 32 }, bodyAt: '13:30' };
+    s.saveDay(d);
+    expect(s.loadDays()).toEqual([{ ...d, revs: { ...d.revs, body: 1 } }]);
+    expect(s.problems()).toEqual([]);
+  });
+});
+
 describe('localStore foods and targets', () => {
   it('round-trips foods, composites and targets; null/empty when unset', () => {
     const s = localStore(memoryBackend());
-    expect(s.loadFoods()).toEqual({ foods: [], composites: [] });
+    expect(s.loadFoods()).toMatchObject({ foods: [], composites: [] });
     expect(s.loadTargets()).toBeNull();
     const data = { foods: [food('rice')], composites: [{ key: 'lunch', expands: '100g rice' }] };
     s.saveFoods(data);
     s.saveTargets(targets);
-    expect(s.loadFoods()).toEqual(data);
-    expect(s.loadTargets()).toEqual(targets);
+    expect(s.loadFoods()).toMatchObject({ foods: [{ ...food('rice'), rev: 0 }], composites: data.composites });
+    expect(s.loadTargets()).toEqual({ ...targets, rev: 0 });
   });
   it('skips and reports bad foods', () => {
     const b = memoryBackend();
@@ -81,7 +91,7 @@ describe('localStore foods and targets', () => {
     ];
     b.setItem('macro.v1.foods', JSON.stringify({ foods: bad, composites: [{ key: 1 }] }));
     const s = localStore(b);
-    expect(s.loadFoods()).toEqual({ foods: [food('good')], composites: [] });
+    expect(s.loadFoods()).toMatchObject({ foods: [food('good')], composites: [] });
     expect(s.problems()).toHaveLength(5);
   });
   it('reports corrupt targets and returns null', () => {
@@ -113,13 +123,13 @@ describe('generic lists', () => {
     b.setItem('macro.v1.health', JSON.stringify([{ id: 'a' }, 5]));
     const s = localStore(b);
     expect(s.loadList('health', validate)).toEqual([{ id: 'a' }]);
-    expect(s.problems()).toEqual(['macro.v1.health: bad row']);
+    expect(s.problems()).toContain('macro.v1.health: bad row');
     s.saveList('health', [{ id: 'a' }], validate);
     s.saveList('health', [{ id: 'a' }], validate);
     s.saveList('health', [{ id: 'a' }], validate);
     expect(b.getItem('macro.v1.health.corrupt.1')).toBeNull();
     expect(b.getItem('macro.v1.health.corrupt.0')).toBe(JSON.stringify([{ id: 'a' }, 5]));
-    expect(s.problems()).toEqual(['macro.v1.health: bad row']);
+    expect(s.problems()).toContain('macro.v1.health: bad row');
   });
   it('fresh store: a blob with bad rows is preserved before overwrite', () => {
     const b = memoryBackend();
@@ -138,7 +148,7 @@ describe('generic lists', () => {
 
 describe('preserving unreadable blobs on a fresh store (no load first)', () => {
   const cases: [string, (s: ReturnType<typeof localStore>) => void][] = [
-    ['macro.v1.days', (s) => s.saveDay(emptyDay('2030-01-01'))],
+    ['macro.v1.day.2030-01-01', (s) => s.saveDay(emptyDay('2030-01-01'))],
     ['macro.v1.foods', (s) => s.saveFoods({ foods: [], composites: [] })],
     ['macro.v1.targets', (s) => s.saveTargets(targets)],
     ['macro.v1.review', (s) => s.saveList('review', [], () => ({ items: [], errors: [] }))],

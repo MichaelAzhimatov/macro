@@ -39,10 +39,19 @@ function commit(store: Store, v: ReturnType<typeof validateFoods>, dropped: stri
 export function saveFood(store: Store, food: Food, oldKey?: string): FoodResult {
   const others = stored(store, oldKey);
   const next = validateFoods([...others.foods, normFood(food)], others.composites);
-  return next.errors.length ? { error: next.errors[0]!, dropped: [], table: null } : commit(store, next, others.errors);
+  if (next.errors.length) return { error: next.errors[0]!, dropped: [], table: null };
+  if (oldKey !== undefined && norm(oldKey) !== norm(food.key)) forget(store, oldKey);   // a rename deletes the old key
+  return commit(store, next, others.errors);
+}
+
+/** Delete by recording a tombstone (saving a list without a food never deletes it), so sync cannot bring it back. */
+function forget(store: Store, key: string) {
+  const f = store.loadFoods().foods.find((x) => norm(x.key) === norm(key));
+  if (f) store.deleteFood(f.key);
 }
 
 export function deleteFood(store: Store, key: string): FoodResult {
+  forget(store, key);
   const v = stored(store, key);
   return commit(store, v, v.errors);
 }

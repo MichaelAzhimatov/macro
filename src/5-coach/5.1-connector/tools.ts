@@ -1,5 +1,6 @@
 // 5.1 connector — the tools Claude can call: thin wrappers over 1.x and 3.x, with the same validators the app uses
-import { emptyDay, type Composite, type Day, type Food } from '../../0-core/0.1-data-model';
+import { emptyDay, newId, type Composite, type Day, type Food } from '../../0-core/0.1-data-model';
+import { normKey } from '../../0-core/0.2-storage-sync';
 import { getRow } from '../../0-core/0.4-sync-server';
 import { price } from '../../1-nutrition/1.1-parser';
 import { validateFoods } from '../../1-nutrition/1.2-food-table';
@@ -10,7 +11,7 @@ import { reviewData } from '../../3-progress/3.3-review-data';
 import { validateReviewItems } from '../../3-progress/3.4-review-items';
 import { validateHealth } from '../../3-progress/3.5-health';
 import { validateActions } from '../../3-progress/3.6-action-items';
-import { loadDay, loadDays, loadTable, loadTargets, modify, ToolError, type Ctx } from './context';
+import { loadDay, loadDays, loadTable, loadTargets, modify, stampedDay, stampedFoods, ToolError, type Ctx } from './context';
 
 type Args = Record<string, unknown>;
 export interface Tool {
@@ -63,7 +64,7 @@ export const DEFAULT_GRID: GridItem[] = [
   { key: 'egg', qty: [0, 1, 2, 3] }, { key: 'banana', qty: [0, 1, 2] },
 ];
 
-const modifyDay = (c: Ctx, change: (d: Day) => void) => modify(c.db, 'day', c.date, () => emptyDay(c.date), change);
+const modifyDay = (c: Ctx, change: (d: Day) => void) => modify(c.db, 'day', c.date, () => emptyDay(c.date), change, stampedDay);
 const list = async (c: Ctx, kind: ListKind) => ((await getRow(c.db, 'list', LIST_NAME[kind]))?.value as unknown[] | undefined) ?? [];
 
 export const TOOLS: Tool[] = [
@@ -74,7 +75,7 @@ export const TOOLS: Tool[] = [
     async run(a, c) {
       const r = price(str(a, 'text'), await loadTable(c.db));
       if (r.unmatched.length) throw new ToolError('not logged: some words are not in the food table', { unmatched: r.unmatched });
-      const meal = { at: optTime(a, c), name: r.label, ...r.macros, q: 100 };
+      const meal = { id: newId(), rev: 0, at: optTime(a, c), name: r.label, ...r.macros, q: 100 };
       const day = await modifyDay(c, (d) => void d.meals.push(meal));
       return { logged: meal, used: r.used, totals: dayTotals(day) };
     },
@@ -120,13 +121,14 @@ export const TOOLS: Tool[] = [
     inputSchema: { type: 'object', properties: { food: { type: 'object', description: '{key, per, macros:{cal,protein,carb,fat,sugar,fiber}, source, bare?, aliases?, note?}' } }, required: ['food'] },
     async run(a, c) {
       const food = pickFood(a.food);
-      const key = String(food.key ?? '').trim().toLowerCase();
-      const table = await modify(c.db, 'foods', '', () => ({ foods: [] as Food[], composites: [] as Composite[] }), (t) => {
-        const next = [...t.foods.filter((f) => f.key.toLowerCase() !== key), food];
+      const same = (k: string) => normKey(k) === normKey(String(food.key ?? ''));
+      const table = await modify(c.db, 'foods', '', () => ({ foods: [] as Food[], composites: [] as Composite[], deleted: {} as Record<string, number> }), (t) => {
+        const stored = t.foods.find((f) => same(f.key));   // the same food in another spelling: keep the spelling already stored
+        const next = [...t.foods.filter((f) => !same(f.key)), stored ? { ...food, key: stored.key } : food];
         const checked = validateFoods(next, t.composites);
         if (checked.errors.length || checked.foods.length !== next.length) throw new ToolError('food not added', { problems: checked.errors });
         t.foods = next;
-      });
+      }, stampedFoods);
       return { added: food.key, foodsInTable: table.foods.length };
     },
   },

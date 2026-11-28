@@ -35,7 +35,7 @@ Nothing here is automated, and no real ids or tokens ever go into git.
 - The client sends the **whole** record (a full Day, the whole foods blob, a whole list). The server validates it with
   the same readers the app uses, stores it, and returns `updated_at`.
 - The server decides conflicts: update with `If-Match: <updated_at you last read>`, create with `If-None-Match: *`,
-  send neither and you get 428. A stale or already-existing row gives 412 with the current `{ updated_at, value }`;
+  send neither and you get 428. A stale or already-existing row gives 412 with `{ error, current: { updated_at, value } | null }` (`current` is null when the row does not exist);
   merge and retry. There is no DELETE: a deletion is a tombstone inside the Day.
 - `PUT` answers 422 with the reader's problems when nothing readable was sent; fixes the server had to make come back as `warnings`.
 
