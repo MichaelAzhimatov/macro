@@ -1,0 +1,3 @@
+Safety rules: checks a plan (routines on weekdays) against the coach safety rules and says what is wrong, in words, with a fix.
+In: routines, a schedule (routine ids per weekday), a profile (experience, joint limits, red flags, current loads) and the 2.1 library. Out: findings `{ rule, severity: block | warn, where, reason, fix? }`; `safeSwap`; `limitsFromHealth`, which says which Health entry each joint came from so the user can confirm it.
+A red flag stops everything: "speak with a doctor first". Exercises with no safety data are reported, never assumed safe. Core is not ranged. Deload weeks and grip-heavy work before pulls are checked by the plan builder (5.3), not here.
