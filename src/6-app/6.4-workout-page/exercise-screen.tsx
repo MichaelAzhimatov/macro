@@ -37,32 +37,35 @@ export function ExerciseScreen({ session, lib, days, at, setAt, act, addAfter, o
     if (next.exercises[at]!.sets.every((r) => r.done)) open(next);   // last set done: the next exercise opens by itself
   };
   const clock = rest && restTimer?.(rest.seconds, () => setRest(null), rest.startedAt);
-  if (viewing && e) return <>{clock}<ExerciseProgress days={days} lib={lib} exerciseId={e.exerciseId} variant={e.variant} onBack={() => setViewing(false)} /></>;
   const move = (to: number) => { act((s) => moveExercise(s, at, to)); setAt(to); };
   return (
     <main>
       {clock}
-      <div>
-        <Button ghost onTap={() => setAt(Math.max(0, at - 1))}>‹</Button>
-        <Label>{n ? `${at + 1} / ${n}` : 'no exercises'}</Label>
-        <Button ghost onTap={() => setAt(Math.min(n - 1, at + 1))}>›</Button>
-      </div>
-      {e && <Heading>{exerciseHeader(e)}</Heading>}
-      {e && <Button ghost onTap={() => setViewing(true)}>Progress</Button>}
-      {e?.skipped && <div><Label>Skipped</Label> <Button ghost onTap={() => act((s) => skipExercise(s, at, false))}>Undo skip</Button></div>}
-      {e && e.sets.map((s, j) => (e.skipped && !s.done ? null : (
-        <SetLine key={j} n={j} set={s} bodyweight={!!e.bodyweight}
-          onChange={(v) => act((x) => editSet(x, at, j, v))} onDone={() => done(j)} />
-      )))}
-      {e && !e.skipped && <Button ghost onTap={() => act((s) => addSet(s, at))}>+ Add set</Button>}
-      {e && !e.skipped && <Button ghost onTap={() => { const s = skipExercise(session, at); act(() => s); open(s); }}>Skip exercise</Button>}
-      {e && at > 0 && <Button ghost onTap={() => move(at - 1)}>Move up</Button>}
-      {e && at < n - 1 && <Button ghost onTap={() => move(at + 1)}>Move down</Button>}
-      {adding
-        ? <AddExercise lib={lib} onPick={(id) => { addAfter(id, at + 1); setAdding(false); setAt(at + 1); }} onCancel={() => setAdding(false)} />
-        : <Button ghost onTap={() => setAdding(true)}>+ Add exercise</Button>}
-      {!currentPosition(session) && n > 0 && <div><Label>All sets done</Label></div>}
-      <Button onTap={onFinish}>Finish workout</Button>
+      {viewing && e
+        ? <ExerciseProgress inline days={days} lib={lib} exerciseId={e.exerciseId} variant={e.variant} onBack={() => setViewing(false)} />   // the clock above keeps its place in the tree, so +/-15 survives
+        : <>
+        <div>
+          <Button ghost onTap={() => setAt(Math.max(0, at - 1))}>‹</Button>
+          <Label>{n ? `${at + 1} / ${n}` : 'no exercises'}</Label>
+          <Button ghost onTap={() => setAt(Math.min(n - 1, at + 1))}>›</Button>
+        </div>
+        {e && <Heading>{exerciseHeader(e)}</Heading>}
+        {e && <Button ghost onTap={() => setViewing(true)}>Progress</Button>}
+        {e?.skipped && <div><Label>Skipped</Label> <Button ghost onTap={() => act((s) => skipExercise(s, at, false))}>Undo skip</Button></div>}
+        {e && e.sets.map((s, j) => (e.skipped && !s.done ? null : (
+          <SetLine key={j} n={j} set={s} bodyweight={!!e.bodyweight}
+            onChange={(v) => act((x) => editSet(x, at, j, v))} onDone={() => done(j)} />
+        )))}
+        {e && !e.skipped && <Button ghost onTap={() => act((s) => addSet(s, at))}>+ Add set</Button>}
+        {e && !e.skipped && <Button ghost onTap={() => { const s = skipExercise(session, at); act(() => s); open(s); }}>Skip exercise</Button>}
+        {e && at > 0 && <Button ghost onTap={() => move(at - 1)}>Move up</Button>}
+        {e && at < n - 1 && <Button ghost onTap={() => move(at + 1)}>Move down</Button>}
+        {adding
+          ? <AddExercise lib={lib} onPick={(id) => { addAfter(id, at + 1); setAdding(false); setAt(at + 1); }} onCancel={() => setAdding(false)} />
+          : <Button ghost onTap={() => setAdding(true)}>+ Add exercise</Button>}
+        {!currentPosition(session) && n > 0 && <div><Label>All sets done</Label></div>}
+        <Button onTap={onFinish}>Finish workout</Button>
+        </>}
     </main>
   );
 }
