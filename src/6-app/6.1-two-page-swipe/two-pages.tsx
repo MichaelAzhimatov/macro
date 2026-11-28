@@ -6,10 +6,13 @@ import { pageIndex } from './page-index';
 
 const NAMES = ['Home', 'Workout'];
 
-export function TwoPages({ home, workout }: { home: ComponentChildren; workout: ComponentChildren }) {
+interface Props { home: ComponentChildren; workout: ComponentChildren; onReady?: (goTo: (page: number) => void) => void }
+
+export function TwoPages({ home, workout, onReady }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);   // memory only: always opens on Home
   const show = (i: number) => box.current?.scrollTo({ left: i * box.current.clientWidth, behavior: 'smooth' });
+  onReady?.(show);   // lets the app switch pages (e.g. the Workout card)
   return (
     <>
       <div
