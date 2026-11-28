@@ -61,9 +61,24 @@ Rules (a data table, each with its reason in words):
   key ones (vitamin A, C, D, E, K, B12, folate, iron, calcium, magnesium, potassium, zinc,
   sodium, omega-3). Daily reference amounts (RDA/AI and upper limits) by age and sex from
   the published DRI tables.
-- **Gap report** over 14 days: "Vitamin D 35 % of reference; foods you already eat that
-  have it: eggs, salmon". Above an upper limit → warn. Unknown values stay unknown
-  (a food without vitamin data is not counted as zero; the report says how much is known).
+- **How the vitamin count stays honest (owner question, 2026-11-28)** — the way dietitians
+  and national surveys (NHANES / USDA FNDDS) do it:
+  1. **Fill gaps from a similar food, marked as estimated.** A food without vitamin data
+     (most branded foods, some of the user's own) is linked once to its closest USDA whole
+     food ("Chobani plain Greek yogurt" → "Yogurt, Greek, plain, whole milk"). The app
+     suggests the match, the user confirms it once, like exercise names. Values from the
+     match are "estimated", never "measured".
+  2. **Show a range, never a false 100 %.** Measured values give the floor; measured +
+     estimated gives the likely amount. "Zinc 9–12 mg of 11 mg."
+  3. **Judge over time, not a day.** Average of the last 14+ logged days (usual intake).
+  4. **Plain verdicts, with the standard cut-offs.** Below the EAR (the amount that covers
+     half of people) → "likely low"; at or above the RDA → "enough"; between → "probably
+     enough" / "possibly low". Nutrients with only an AI (vitamin K, potassium, omega-3) can
+     say "enough" when above the AI, otherwise only "can't be sure".
+  5. **Say what is behind it:** "measured 60 % · estimated 35 % · unknown 5 % of your
+     calories". If unknown is above a third, the verdict is "can't tell yet — confirm N
+     foods" with the foods listed.
+  6. Above a food-applicable upper limit → warn.
 - Allergies and diet limits filter every suggestion. No diagnosis, no supplement doses.
 
 ## 5. Talk through Claude (connector, 5.6)
