@@ -1,6 +1,7 @@
 // 6.2 log-box — tests for the decision logic (no DOM)
 import { describe, expect, it } from 'vitest';
-import { COMPOSITES, FOODS, makeTable } from '../../1-nutrition/1.2-food-table';
+import { makeTable } from '../../1-nutrition/1.2-food-table';
+import { COMPOSITES, FOODS } from '../../1-nutrition/1.2-food-table/fixtures';
 import { prepareMeal } from './index';
 
 const table = makeTable(FOODS, COMPOSITES);

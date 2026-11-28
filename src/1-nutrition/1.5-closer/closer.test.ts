@@ -1,7 +1,8 @@
 // 1.5 closer — tests
 import { describe, expect, it } from 'vitest';
 import type { Macros, Targets } from '../../0-core/0.1-data-model';
-import { COMPOSITES, FOODS, makeTable } from '../1.2-food-table';
+import { makeTable } from '../1.2-food-table';
+import { COMPOSITES, FOODS } from '../1.2-food-table/fixtures';
 import { closers } from './index';
 import type { GridItem } from './index';
 

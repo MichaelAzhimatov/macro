@@ -24,7 +24,11 @@ export function makeTable(foods: Food[], composites: Composite[]): FoodTable {
   };
   for (const f of foods) {
     for (const [name, v] of Object.entries(f.macros)) {
+      if (!Number.isFinite(v)) throw new Error(`food table: "${f.key}" has invalid ${name} (${v})`);
       if (v < 0) throw new Error(`food table: "${f.key}" has negative ${name} (${v})`);
+    }
+    if (f.bare !== undefined && !(Number.isFinite(f.bare) && f.bare > 0)) {
+      throw new Error(`food table: "${f.key}" has invalid bare (${f.bare})`);
     }
     foodMap.set(claim(f.key), f);
   }

@@ -1,6 +1,7 @@
 // 1.2 food-table — tests
 import { describe, expect, it } from 'vitest';
-import { COMPOSITES, FOODS, makeTable } from './index';
+import { COMPOSITES, FOODS } from './fixtures';
+import { makeTable } from './index';
 
 describe('1.2 food table', () => {
   const t = makeTable(FOODS, COMPOSITES);
@@ -27,5 +28,19 @@ describe('1.2 food table', () => {
   it('rejects negative macros naming the food', () => {
     const bad = { ...FOODS[0]!, macros: { ...FOODS[0]!.macros, fat: -1 } };
     expect(() => makeTable([bad], [])).toThrow(/"chicken thigh" has negative fat/);
+  });
+
+  it('rejects NaN and infinite macros', () => {
+    const nan = { ...FOODS[0]!, macros: { ...FOODS[0]!.macros, cal: NaN } };
+    expect(() => makeTable([nan], [])).toThrow(/"chicken thigh" has invalid cal/);
+    const inf = { ...FOODS[0]!, macros: { ...FOODS[0]!.macros, carb: Infinity } };
+    expect(() => makeTable([inf], [])).toThrow(/invalid carb/);
+  });
+
+  it('rejects a bare weight that is not a positive finite number', () => {
+    for (const bare of [0, -5, NaN, Infinity]) {
+      expect(() => makeTable([{ ...FOODS[0]!, bare }], [])).toThrow(/"chicken thigh" has invalid bare/);
+    }
+    expect(() => makeTable([{ ...FOODS[0]!, bare: 50 }], [])).not.toThrow();
   });
 });
