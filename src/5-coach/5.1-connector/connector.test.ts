@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, expect, it } from 'vitest';
+import { emptyDay } from '../../0-core/0.1-data-model';
 import { getRow, nodeDb, putRow, type Db } from '../../0-core/0.4-sync-server';
 import { handleMcp, TOOLS } from './index';
 
@@ -14,7 +15,7 @@ beforeEach(async () => {
   const raw = new DatabaseSync(':memory:');
   raw.exec(schema);
   db = nodeDb(raw);
-  await putRow(db, 'foods', '', { foods: [food('oats', 3.8, 0.13), food('rice', 1.3, 0.027)], composites: [] });
+  await putRow(db, 'foods', '', { foods: [food('oats', 3.8, 0.13), food('rice', 1.3, 0.027)], composites: [] }, null);
 });
 
 const ctx = () => ({ db, date: '2026-11-28', time: '09:05' });
@@ -67,7 +68,7 @@ it('today reports totals, what is left and itemised share', async () => {
 
 it('closers returns options built from foods in the table', async () => {
   expect((await tool('closers')).isError).toBe(false);
-  await putRow(db, 'foods', '', { foods: [food('mystery', 1, 1)], composites: [] });
+  await putRow(db, 'foods', '', { foods: [food('mystery', 1, 1)], composites: [] }, (await getRow(db, 'foods', ''))!.updated_at);
   expect((await tool('closers')).isError).toBe(true);
 });
 
@@ -90,4 +91,28 @@ it('saves coach items through the 3.x validators and lists them', async () => {
   expect(ok.data.count).toBe(1);
   expect((await tool('get_lists')).data.health).toHaveLength(1);
   expect((await tool('review_data')).isError).toBe(false);
+});
+
+it('merges with a write that lands between its read and its write, then retries', async () => {
+  let raced = false;
+  const racing: Db = { all: async (sql, params) => {
+    if (!raced && /^(insert into|update) user_data/.test(sql)) { // someone else (the phone) saves the same day first
+      raced = true;
+      const day = ((await getRow(db, 'day', '2026-11-28'))?.value as { meals: unknown[] } | undefined) ?? { ...emptyDay('2026-11-28') };
+      await putRow(db, 'day', '2026-11-28', { ...day, meals: [...day.meals, { at: '07:00', name: 'phone meal', cal: 100, protein: 1, carb: 1, fat: 1, sugar: 0, fiber: 0, q: 100 }] }, (await getRow(db, 'day', '2026-11-28'))?.updated_at ?? null);
+    }
+    return db.all(sql, params);
+  } };
+  const r = await handleMcp(new Request('https://w.test/mcp', { method: 'POST', body: JSON.stringify(rpc('tools/call', { name: 'log_meal', arguments: { text: '100g oats' } })) }), TOOLS, { db: racing, date: '2026-11-28', time: '09:05' }, []);
+  expect(((await r.json()) as { result: { isError: boolean } }).result.isError).toBe(false);
+  const names = ((await getRow(db, 'day', '2026-11-28'))!.value as { meals: { name: string }[] }).meals.map((m) => m.name);
+  expect(names).toEqual(['phone meal', '100g oats']);
+});
+
+it('gives up after three lost races and says so', async () => {
+  const always: Db = { all: async (sql, params) => (/^(insert into|update) user_data/.test(sql) ? [] : db.all(sql, params)) };
+  const r = await handleMcp(new Request('https://w.test/mcp', { method: 'POST', body: JSON.stringify(rpc('tools/call', { name: 'log_weight', arguments: { lb: 180 } })) }), TOOLS, { db: always, date: '2026-11-28', time: '09:05' }, []);
+  const res = ((await r.json()) as { result: { isError: boolean; content: { text: string }[] } }).result;
+  expect(res.isError).toBe(true);
+  expect(res.content[0]!.text).toContain('try again');
 });

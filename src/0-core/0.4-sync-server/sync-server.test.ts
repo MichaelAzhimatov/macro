@@ -15,11 +15,17 @@ beforeEach(() => {
   db = nodeDb(raw);
 });
 
-const call = (path: string, method = 'GET', body?: unknown, token: string | null = 'secret-token', e = env) =>
+const call = (path: string, method = 'GET', body?: unknown, token: string | null = 'secret-token', e = env, ifMatch?: string, create = false) =>
   handle(new Request(`https://x.test/api/data${path}`, {
     method, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
-    headers: token ? { authorization: `Bearer ${token}`, origin: 'https://app.test' } : { origin: 'https://app.test' },
+    headers: { origin: 'https://app.test', ...(token ? { authorization: `Bearer ${token}` } : {}), ...(ifMatch ? { 'if-match': ifMatch } : {}), ...(create ? { 'if-none-match': '*' } : {}) },
   }), db, e, lists);
+/** PUT that follows the rule: If-None-Match: * to create, If-Match with the current updated_at to update. */
+const put = async (path: string, body: unknown) => {
+  const cur = await call(path);
+  const tag = cur.status === 200 ? ((await cur.json()) as { updated_at: string }).updated_at : undefined;
+  return call(path, 'PUT', body, 'secret-token', env, tag, tag === undefined);
+};
 const day = (date: string, name = 'oats') => ({ ...emptyDay(date), meals: [{ at: '08:00', name, cal: 300, protein: 20, carb: 40, fat: 5, sugar: 2, fiber: 6, q: 100 }] });
 
 it('refuses missing, wrong and unconfigured tokens', async () => {
@@ -29,38 +35,37 @@ it('refuses missing, wrong and unconfigured tokens', async () => {
   expect((await call('/days')).status).toBe(200);
 });
 
-it('stores a day, returns updated_at, overwrites it, lists a range, deletes it', async () => {
-  const put = await call('/days/2026-11-28', 'PUT', day('2026-11-28'));
-  const { updated_at } = await put.json() as { updated_at: string };
-  expect(put.status).toBe(200);
+it('stores a day, returns updated_at, overwrites it, lists a range', async () => {
+  const first = await put('/days/2026-11-28', day('2026-11-28'));
+  const { updated_at } = await first.json() as { updated_at: string };
+  expect(first.status).toBe(200);
   expect(new Date(updated_at).toISOString()).toBe(updated_at);
-  await call('/days/2026-11-28', 'PUT', day('2026-11-28', 'eggs'));
-  await call('/days/2026-11-30', 'PUT', day('2026-11-30'));
+  await put('/days/2026-11-28', day('2026-11-28', 'eggs'));
+  await put('/days/2026-11-30', day('2026-11-30'));
   const one = await (await call('/days/2026-11-28')).json() as { value: { meals: { name: string }[] } };
   expect(one.value.meals[0]?.name).toBe('eggs');
   const range = await (await call('/days?from=2026-11-29')).json() as { value: { date: string }[] };
   expect(range.value.map((d) => d.date)).toEqual(['2026-11-30']);
-  expect((await call('/days/2026-11-28', 'DELETE')).status).toBe(200);
-  expect((await call('/days/2026-11-28')).status).toBe(404);
+  expect((await call('/days/2026-11-28', 'DELETE')).status).toBe(405); // deletes are tombstones inside the Day
 });
 
 it('rejects what the app could not read, and stores nothing', async () => {
-  expect((await call('/days/2026-11-28', 'PUT', day('2026-11-27'))).status).toBe(422); // date mismatch
-  expect((await call('/days/2026-11-28', 'PUT', '{nope')).status).toBe(422);
-  expect((await call('/targets', 'PUT', { cal: 'lots' })).status).toBe(422);
-  expect((await call('/lists/review', 'PUT', { not: 'a list' })).status).toBe(422);
+  expect((await put('/days/2026-11-28', day('2026-11-27'))).status).toBe(422); // date mismatch
+  expect((await put('/days/2026-11-28', '{nope')).status).toBe(422);
+  expect((await put('/targets', { cal: 'lots' })).status).toBe(422);
+  expect((await put('/lists/review', { not: 'a list' })).status).toBe(422);
   expect((await call('/days/2026-11-28')).status).toBe(404);
-  expect((await call('/days/2026-13-45', 'PUT', {})).status).toBe(404);
-  expect((await call('/days/2026-11-28', 'PUT', 'x'.repeat(1_000_001))).status).toBe(413);
+  expect((await put('/days/2026-13-45', {})).status).toBe(404);
+  expect((await put('/days/2026-11-28', 'x'.repeat(1_000_001))).status).toBe(413);
 });
 
 it('round-trips foods, targets and lists; unknown lists and routes are 404', async () => {
   const targets = { cal: 2500, protein: 150, carb: 300, fat: 80, sugarMax: 60, fiberMin: 30 };
-  await call('/targets', 'PUT', targets);
+  await put('/targets', targets);
   expect(((await (await call('/targets')).json()) as { value: unknown }).value).toEqual(targets);
-  await call('/foods', 'PUT', { foods: [], composites: [{ key: 'lunch', expands: '100g rice' }] });
+  await put('/foods', { foods: [], composites: [{ key: 'lunch', expands: '100g rice' }] });
   expect(((await (await call('/foods')).json()) as { value: { composites: unknown[] } }).value.composites).toHaveLength(1);
-  await call('/lists/review', 'PUT', [{ id: 'a' }]);
+  await put('/lists/review', [{ id: 'a' }]);
   expect(((await (await call('/lists/review')).json()) as { value: unknown[] }).value).toHaveLength(1);
   expect((await call('/lists/secrets')).status).toBe(404);
   expect((await call('/other')).status).toBe(404);
@@ -71,28 +76,28 @@ it('answers preflight without a token, for the configured origin only', async ()
   const r = await call('/days', 'OPTIONS', undefined, null);
   expect(r.status).toBe(204);
   expect(r.headers.get('access-control-allow-origin')).toBe('https://app.test');
-  expect(r.headers.get('access-control-allow-headers')).toBe('authorization, content-type');
+  expect(r.headers.get('access-control-allow-headers')).toBe('authorization, content-type, if-match, if-none-match');
   const other = await handle(new Request('https://x.test/api/data/days', { method: 'OPTIONS', headers: { origin: 'https://evil.test' } }), db, env);
   expect(other.headers.get('access-control-allow-origin')).toBeNull();
 });
 
 it('never wipes stored foods with unreadable or empty input', async () => {
   const good = { foods: [{ key: 'oats', per: 'g', macros: { cal: 3.8, protein: 0.13, carb: 0.67, fat: 0.07, sugar: 0, fiber: 0.1 }, source: 'usda' }], composites: [] };
-  expect((await call('/foods', 'PUT', good)).status).toBe(200);
+  expect((await put('/foods', good)).status).toBe(200);
   for (const bad of ['{nope', 'null', '{}', '[]', '{"foods":"x","composites":[]}', '{"foods":[{"key":1}],"composites":[]}'])
-    expect((await call('/foods', 'PUT', bad)).status, bad).toBe(422);
+    expect((await put('/foods', bad)).status, bad).toBe(422);
   expect(((await (await call('/foods')).json()) as { value: { foods: unknown[] } }).value.foods).toHaveLength(1);
 });
 
 it('refuses a day sent as a list or anything but one object', async () => {
-  expect((await call('/days/2026-11-28', 'PUT', [day('2026-11-28')])).status).toBe(422);
-  expect((await call('/days/2026-11-28', 'PUT', 'null')).status).toBe(422);
+  expect((await put('/days/2026-11-28', [day('2026-11-28')])).status).toBe(422);
+  expect((await put('/days/2026-11-28', 'null')).status).toBe(422);
 });
 
 it('caps the body in bytes, before and while reading', async () => {
   const big = await handle(new Request('https://x.test/api/data/foods', { method: 'PUT', body: 'x', headers: { authorization: 'Bearer secret-token', 'content-length': '1000001' } }), db, env);
   expect(big.status).toBe(413);
-  expect((await call('/foods', 'PUT', 'é'.repeat(600_000))).status).toBe(413); // 600k characters, 1.2 MB
+  expect((await put('/foods', 'é'.repeat(600_000))).status).toBe(413); // 600k characters, 1.2 MB
 });
 
 it('treats list names as data, not object properties', async () => {
@@ -104,7 +109,7 @@ it('treats list names as data, not object properties', async () => {
 });
 
 it('stores only the six target keys', async () => {
-  await call('/targets', 'PUT', { cal: 2500, protein: 150, carb: 300, fat: 80, sugarMax: 60, fiberMin: 30, evil: '<script>' });
+  await put('/targets', { cal: 2500, protein: 150, carb: 300, fat: 80, sugarMax: 60, fiberMin: 30, evil: '<script>' });
   expect(((await (await call('/targets')).json()) as { value: object }).value).not.toHaveProperty('evil');
 });
 
@@ -115,4 +120,33 @@ it('always varies on origin and hides internal errors', async () => {
   const r = await handle(new Request('https://x.test/api/data/days', { headers: { authorization: 'Bearer secret-token' } }), broken, env);
   expect(r.status).toBe(500);
   expect(await r.text()).toBe('{"error":"internal error"}');
+});
+
+it('decides conflicts on the server: If-None-Match to create, If-Match to update, 412 with the current row, 428', async () => {
+  const d = day('2026-11-28');
+  expect((await call('/days/2026-11-28', 'PUT', d)).status).toBe(428);          // neither header: refused, even when nothing is stored
+  const created = await call('/days/2026-11-28', 'PUT', d, 'secret-token', env, undefined, true);
+  expect(created.status).toBe(200);
+  const { updated_at: v1 } = await created.json() as { updated_at: string };
+  expect((await call('/days/2026-11-28', 'PUT', d)).status).toBe(428);
+  const again = await call('/days/2026-11-28', 'PUT', d, 'secret-token', env, undefined, true); // create when it exists
+  expect(again.status).toBe(412);
+  expect(((await again.json()) as { current: { updated_at: string } }).current.updated_at).toBe(v1);
+  const next = await call('/days/2026-11-28', 'PUT', day('2026-11-28', 'eggs'), 'secret-token', env, v1);
+  expect(next.status).toBe(200);
+  const { updated_at: v2 } = await next.json() as { updated_at: string };
+  expect(v2 > v1).toBe(true);                                                   // strictly newer, even within one millisecond
+  const stale = await call('/days/2026-11-28', 'PUT', day('2026-11-28', 'stale'), 'secret-token', env, v1);
+  expect(stale.status).toBe(412);
+  const body = await stale.json() as { current: { updated_at: string; value: { meals: { name: string }[] } } };
+  expect(body.current.updated_at).toBe(v2);
+  expect(body.current.value.meals[0]?.name).toBe('eggs');
+  expect((await call('/days/2026-11-29', 'PUT', day('2026-11-29'), 'secret-token', env, v1)).status).toBe(412); // If-Match on a row that is gone
+  expect(((await (await call('/days/2026-11-28')).json()) as { value: { meals: { name: string }[] } }).value.meals[0]?.name).toBe('eggs');
+});
+
+it('allows If-Match through CORS preflight', async () => {
+  const r = await call('/days', 'OPTIONS', undefined, null);
+  expect(r.headers.get('access-control-allow-headers')).toBe('authorization, content-type, if-match, if-none-match');
+  expect(r.headers.get('access-control-allow-methods')).toBe('GET, PUT');
 });

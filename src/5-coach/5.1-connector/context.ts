@@ -1,8 +1,13 @@
 // 5.1 connector — what every tool needs: the database, the owner's local date/time, and loaders
 import { emptyDay, type Day, type Targets } from '../../0-core/0.1-data-model';
-import { getDays, getRow, type Db } from '../../0-core/0.4-sync-server';
+import { getDays, getRow, putRow, type Db } from '../../0-core/0.4-sync-server';
 import { makeTable, validateFoods, type FoodTable } from '../../1-nutrition/1.2-food-table';
 import type { Composite, Food } from '../../0-core/0.1-data-model';
+
+/** A refusal the coach should read and act on (shown as a tool error, with optional extra data). */
+export class ToolError extends Error {
+  constructor(message: string, readonly data: Record<string, unknown> = {}) { super(message); }
+}
 
 export interface Ctx { db: Db; date: string; time: string }
 
@@ -30,7 +35,7 @@ export async function loadDay(db: Db, date: string): Promise<Day> {
 export async function loadTargets(db: Db): Promise<Targets> {
   return ((await getRow(db, 'targets', ''))?.value as Targets | undefined) ?? DEFAULT_TARGETS;
 }
-export async function loadFoods(db: Db): Promise<{ foods: Food[]; composites: Composite[] }> {
+async function loadFoods(db: Db): Promise<{ foods: Food[]; composites: Composite[] }> {
   return ((await getRow(db, 'foods', ''))?.value as { foods: Food[]; composites: Composite[] } | undefined) ?? { foods: [], composites: [] };
 }
 /** The owner's food table, keeping every food that validates (a bad entry never blocks logging). */
@@ -38,4 +43,18 @@ export async function loadTable(db: Db): Promise<FoodTable> {
   const { foods, composites } = await loadFoods(db);
   const ok = validateFoods(foods, composites);
   return makeTable(ok.foods, ok.composites);
+}
+
+/**
+ * Read the current value, apply `change`, write it only if nobody saved in between (If-Match rule); retry up to 3 times.
+ * `change` runs on the freshly read value each time, so it merges with whatever landed meanwhile.
+ */
+export async function modify<T>(db: Db, kind: string, key: string, empty: () => T, change: (value: T) => void): Promise<T> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const row = await getRow(db, kind, key);
+    const value = (row?.value as T | undefined) ?? empty();
+    change(value);
+    if (await putRow(db, kind, key, value, row?.updated_at ?? null)) return value;
+  }
+  throw new ToolError('not saved: the log kept changing under me, try again');
 }

@@ -9,17 +9,19 @@ export async function getRow(db: Db, kind: string, key: string): Promise<{ value
   return row && { value: JSON.parse(row.body), updated_at: row.updated_at };
 }
 
-/** Stores a cleaned value (last write wins) and returns its updated_at. */
-export async function putRow(db: Db, kind: string, key: string, value: unknown): Promise<string> {
-  const updated_at = new Date().toISOString();
-  await db.all(
-    'insert into user_data (owner_id, kind, key, body, updated_at) values (?, ?, ?, ?, ?) on conflict (owner_id, kind, key) do update set body = excluded.body, updated_at = excluded.updated_at',
-    [OWNER, kind, key, JSON.stringify(value), updated_at]);
-  return updated_at;
-}
-
-export async function deleteRow(db: Db, kind: string, key: string): Promise<void> {
-  await db.all('delete from user_data where owner_id = ? and kind = ? and key = ?', [OWNER, kind, key]);
+/**
+ * Conditional write: `expected` is the updated_at the caller last saw, or null to create.
+ * Returns the new updated_at, or null when the row is not at that version (lost race): nothing is written then.
+ * The new updated_at is always strictly newer than `expected`, so two writes in one millisecond still differ.
+ */
+export async function putRow(db: Db, kind: string, key: string, value: unknown, expected: string | null): Promise<string | null> {
+  let updated_at = new Date().toISOString();
+  if (expected && updated_at <= expected) updated_at = new Date(Date.parse(expected) + 1).toISOString();
+  const body = JSON.stringify(value);
+  const rows = expected === null
+    ? await db.all('insert into user_data (owner_id, kind, key, body, updated_at) values (?, ?, ?, ?, ?) on conflict (owner_id, kind, key) do nothing returning updated_at', [OWNER, kind, key, body, updated_at])
+    : await db.all('update user_data set body = ?, updated_at = ? where owner_id = ? and kind = ? and key = ? and updated_at = ? returning updated_at', [body, updated_at, OWNER, kind, key, expected]);
+  return rows.length ? updated_at : null;
 }
 
 /** Stored days with from <= date <= to (inclusive), oldest first. */

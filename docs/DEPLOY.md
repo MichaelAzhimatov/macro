@@ -31,8 +31,10 @@ Nothing here is automated, and no real ids or tokens ever go into git.
 ## How the data routes behave
 - All of `/api/data/*` needs `Authorization: Bearer <OWNER_TOKEN>`; `/api/usda/*` is public reference data.
 - The client sends the **whole** record (a full Day, the whole foods blob, a whole list). The server validates it with
-  the same readers the app uses, stores it, and returns `updated_at`. Last write wins; merging is the client's job.
-  Compare `updated_at` to detect that another device wrote in between.
+  the same readers the app uses, stores it, and returns `updated_at`.
+- The server decides conflicts: update with `If-Match: <updated_at you last read>`, create with `If-None-Match: *`,
+  send neither and you get 428. A stale or already-existing row gives 412 with the current `{ updated_at, value }`;
+  merge and retry. There is no DELETE: a deletion is a tombstone inside the Day.
 - `PUT` answers 422 with the reader's problems when nothing readable was sent; fixes the server had to make come back as `warnings`.
 
 ## Connecting Claude (block 5.1)

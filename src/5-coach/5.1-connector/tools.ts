@@ -1,6 +1,6 @@
 // 5.1 connector — the tools Claude can call: thin wrappers over 1.x and 3.x, with the same validators the app uses
-import { emptyDay, type Day, type Food } from '../../0-core/0.1-data-model';
-import { getRow, putRow } from '../../0-core/0.4-sync-server';
+import { emptyDay, type Composite, type Day, type Food } from '../../0-core/0.1-data-model';
+import { getRow } from '../../0-core/0.4-sync-server';
 import { price } from '../../1-nutrition/1.1-parser';
 import { validateFoods } from '../../1-nutrition/1.2-food-table';
 import { dayTotals, itemisedShare, remaining } from '../../1-nutrition/1.3-day-totals';
@@ -10,7 +10,7 @@ import { reviewData } from '../../3-progress/3.3-review-data';
 import { validateReviewItems } from '../../3-progress/3.4-review-items';
 import { validateHealth } from '../../3-progress/3.5-health';
 import { validateActions } from '../../3-progress/3.6-action-items';
-import { loadDay, loadDays, loadFoods, loadTable, loadTargets, type Ctx } from './context';
+import { loadDay, loadDays, loadTable, loadTargets, modify, ToolError, type Ctx } from './context';
 
 type Args = Record<string, unknown>;
 export interface Tool {
@@ -18,10 +18,7 @@ export interface Tool {
   inputSchema: { type: 'object'; properties: Record<string, unknown>; required?: string[] };
   run(args: Args, c: Ctx): Promise<unknown>;
 }
-/** A refusal the coach should read and act on (shown as a tool error, with optional extra data). */
-export class ToolError extends Error {
-  constructor(message: string, readonly data: Record<string, unknown> = {}) { super(message); }
-}
+export { ToolError };
 
 const str = (a: Args, k: string, max = 500): string => {
   const v = a[k];
@@ -48,7 +45,7 @@ export const DEFAULT_GRID: GridItem[] = [
   { key: 'egg', qty: [0, 1, 2, 3] }, { key: 'banana', qty: [0, 1, 2] },
 ];
 
-const putDay = (c: Ctx, day: Day) => putRow(c.db, 'day', day.date, day);
+const modifyDay = (c: Ctx, change: (d: Day) => void) => modify(c.db, 'day', c.date, () => emptyDay(c.date), change);
 const list = async (c: Ctx, kind: ListKind) => ((await getRow(c.db, 'list', LIST_NAME[kind]))?.value as unknown[] | undefined) ?? [];
 
 export const TOOLS: Tool[] = [
@@ -60,9 +57,7 @@ export const TOOLS: Tool[] = [
       const r = price(str(a, 'text'), await loadTable(c.db));
       if (r.unmatched.length) throw new ToolError('not logged: some words are not in the food table', { unmatched: r.unmatched });
       const meal = { at: optTime(a, c), name: r.label, ...r.macros, q: 100 };
-      const day = await loadDay(c.db, c.date);
-      day.meals.push(meal);
-      await putDay(c, day);
+      const day = await modifyDay(c, (d) => void d.meals.push(meal));
       return { logged: meal, used: r.used, totals: dayTotals(day) };
     },
   },
@@ -96,10 +91,9 @@ export const TOOLS: Tool[] = [
     async run(a, c) {
       const lb = a.lb;
       if (typeof lb !== 'number' || !Number.isFinite(lb) || lb < 30 || lb > 700) throw new ToolError('lb must be a number from 30 to 700');
-      const day = await loadDay(c.db, c.date);
-      day.weight = { lb, at: optTime(a, c) };
-      await putDay(c, day);
-      return { date: c.date, weight: day.weight };
+      const weight = { lb, at: optTime(a, c) };
+      await modifyDay(c, (d) => { d.weight = weight; });
+      return { date: c.date, weight };
     },
   },
   {
@@ -108,13 +102,14 @@ export const TOOLS: Tool[] = [
     inputSchema: { type: 'object', properties: { food: { type: 'object', description: '{key, per, macros:{cal,protein,carb,fat,sugar,fiber}, source, bare?, aliases?, note?}' } }, required: ['food'] },
     async run(a, c) {
       const food = plainObject(a.food, 'food') as unknown as Food;
-      const { foods, composites } = await loadFoods(c.db);
       const key = String(food.key ?? '').trim().toLowerCase();
-      const next = [...foods.filter((f) => f.key.toLowerCase() !== key), food];
-      const checked = validateFoods(next, composites);
-      if (checked.errors.length || checked.foods.length !== next.length) throw new ToolError('food not added', { problems: checked.errors });
-      await putRow(c.db, 'foods', '', { foods: next, composites });
-      return { added: food.key, foodsInTable: next.length };
+      const table = await modify(c.db, 'foods', '', () => ({ foods: [] as Food[], composites: [] as Composite[] }), (t) => {
+        const next = [...t.foods.filter((f) => f.key.toLowerCase() !== key), food];
+        const checked = validateFoods(next, t.composites);
+        if (checked.errors.length || checked.foods.length !== next.length) throw new ToolError('food not added', { problems: checked.errors });
+        t.foods = next;
+      });
+      return { added: food.key, foodsInTable: table.foods.length };
     },
   },
   {
@@ -141,11 +136,12 @@ export const TOOLS: Tool[] = [
       if (typeof a.kind !== 'string' || !Object.hasOwn(LISTS, a.kind)) throw new ToolError('kind must be review, health or action');
       const kind = a.kind as ListKind;
       const item = { id: crypto.randomUUID(), ...plainObject(a.item, 'item') } as Args & { id: string };
-      const next = [...(await list(c, kind) as { id: string }[]).filter((x) => x.id !== item.id), item];
-      const checked = LISTS[kind](next);
-      if (checked.errors.length) throw new ToolError('item not saved', { problems: checked.errors });
-      await putRow(c.db, 'list', LIST_NAME[kind], checked.items);
-      return { saved: item.id, count: checked.items.length };
+      const saved = await modify<unknown[]>(c.db, 'list', LIST_NAME[kind], () => [], (items) => {
+        const checked = LISTS[kind]([...(items as { id: string }[]).filter((x) => x.id !== item.id), item]);
+        if (checked.errors.length) throw new ToolError('item not saved', { problems: checked.errors });
+        items.splice(0, items.length, ...checked.items);
+      });
+      return { saved: item.id, count: saved.length };
     },
   },
 ];

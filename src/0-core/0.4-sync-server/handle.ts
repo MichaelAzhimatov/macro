@@ -1,9 +1,9 @@
-// 0.4 sync-server — GET/PUT/DELETE for days, foods, targets and lists; stores only what the app's readers accept
+// 0.4 sync-server — GET/PUT (If-Match conditional) for days, foods, targets and lists; stores only what the app's readers accept
 import { daysReader, foodsReader, targetsReader, listReader } from '../0.2-storage-sync';
 import { isValidIso } from '../0.3-import-export';
 import { authorized } from './auth';
 import type { Db } from './db';
-import { deleteRow, getDays, getRow, putRow } from './repo';
+import { getDays, getRow, putRow } from './repo';
 
 export interface DataEnv { OWNER_TOKEN?: string; APP_ORIGIN?: string }
 /** One validator per list name, injected so core never imports feature blocks. */
@@ -66,7 +66,7 @@ async function route(request: Request, db: Db, env: DataEnv, lists: ListValidato
   const origin = request.headers.get('origin');
   const cors: Record<string, string> = env.APP_ORIGIN && origin === env.APP_ORIGIN ? { 'access-control-allow-origin': origin, vary: 'origin' } : { vary: 'origin' };
   if (request.method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: { ...cors, 'access-control-allow-methods': 'GET, PUT, DELETE', 'access-control-allow-headers': 'authorization, content-type' } });
+    return new Response(null, { status: 204, headers: { ...cors, 'access-control-allow-methods': 'GET, PUT', 'access-control-allow-headers': 'authorization, content-type, if-match, if-none-match' } });
   }
   if (!(await authorized(request, env.OWNER_TOKEN))) return reply({ error: 'unauthorized' }, 401, { ...cors, 'www-authenticate': 'Bearer' });
   const url = new URL(request.url);
@@ -85,11 +85,7 @@ async function route(request: Request, db: Db, env: DataEnv, lists: ListValidato
     const row = await getRow(db, t.kind, t.key);
     return row ? reply(row, 200, cors) : reply({ error: 'not found' }, 404, cors);
   }
-  if (request.method === 'DELETE' && t.kind === 'day') {
-    await deleteRow(db, t.kind, t.key);
-    return reply({ deleted: t.key }, 200, cors);
-  }
-  if (request.method !== 'PUT') return reply({ error: 'method not allowed' }, 405, { ...cors, allow: t.kind === 'day' ? 'GET, PUT, DELETE' : 'GET, PUT' });
+  if (request.method !== 'PUT') return reply({ error: 'method not allowed' }, 405, { ...cors, allow: 'GET, PUT' });
 
   const text = await readBody(request);
   if (text === null) return reply({ error: 'body over 1 MB' }, 413, cors);
@@ -99,6 +95,13 @@ async function route(request: Request, db: Db, env: DataEnv, lists: ListValidato
   // refuse when nothing readable survived, so a bad request can never replace good data with an empty value
   const empty = r.value == null || (r.errors.length > 0 && isEmpty(r.value));
   if (empty) return reply({ error: 'unreadable', problems: r.errors }, 422, cors);
-  const updated_at = await putRow(db, t.kind, t.key, r.value);
+  // the server decides conflicts: update the version you saw (If-Match), or create the row (If-None-Match: *)
+  const current = await getRow(db, t.kind, t.key);
+  const ifMatch = request.headers.get('if-match');
+  const create = !ifMatch && request.headers.get('if-none-match') === '*';
+  if (!ifMatch && !create) return reply({ error: 'send If-Match: <updated_at> to update, or If-None-Match: * to create' }, 428, cors);
+  if ((create && current) || (ifMatch && ifMatch !== current?.updated_at)) return reply({ error: 'changed since you read it', current: current ?? null }, 412, cors);
+  const updated_at = await putRow(db, t.kind, t.key, r.value, current?.updated_at ?? null);
+  if (!updated_at) return reply({ error: 'changed since you read it', current: (await getRow(db, t.kind, t.key)) ?? null }, 412, cors);
   return reply({ updated_at, warnings: r.errors }, 200, cors);
 }

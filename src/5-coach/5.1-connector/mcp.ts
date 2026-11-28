@@ -1,6 +1,6 @@
 // 5.1 connector — stateless MCP over Streamable HTTP: JSON-RPC in a POST, JSON out; no sessions, no streams
-import type { Ctx } from './context';
-import { ToolError, type Tool } from './tools';
+import { ToolError, type Ctx } from './context';
+import type { Tool } from './tools';
 
 const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
 const MAX_BODY = 100_000;
