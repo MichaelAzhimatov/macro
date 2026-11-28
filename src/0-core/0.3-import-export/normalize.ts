@@ -89,7 +89,11 @@ export function normalizeDay(raw: unknown, warn: Warn = () => {}): Day {
   day.meals = entries(raw.meals, w, 'meals').map(({ item, i }) => meal(item, w, `meals[${i}]`));
   day.training = entries(raw.training, w, 'training').map(({ item, i }) => exercise(item, w, `training[${i}]`));
   day.session = session(raw.session, w);
-  for (const [k, v] of Object.entries(isObj(raw.body) ? raw.body : {})) {
+  const body = isObj(raw.body) ? raw.body : {};
+  // the measurement time: `bodyAt` in our own format, `body.at` in the legacy one; never a site
+  day.bodyAt = raw.bodyAt !== undefined ? timeField(raw.bodyAt, w, 'bodyAt') : timeField(body.at, w, 'body.at');
+  for (const [k, v] of Object.entries(body)) {
+    if (k === 'at') continue;
     const n = numField(v, null, w, `body.${k}`);
     if (n !== null) day.body[k] = n;
   }

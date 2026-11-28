@@ -130,6 +130,22 @@ describe('normalisation says what it changes', () => {
   it('clean data gives no messages', () => {
     expect(imp({ meals: [m], training: [{ at: '07:00', exercise: 'a', sets: [[1, 2]] }], weight: { lb: 150, at: '07:00' } }).errors).toEqual([]);
   });
+  it('body.at is the measurement time: kept silently when valid, reported when not, never a site', () => {
+    const ok = imp({ body: { at: '13:30', waist: 32 } });
+    expect(ok.errors).toEqual([]);
+    expect(ok.days[0]).toMatchObject({ body: { waist: 32 }, bodyAt: '13:30' });
+    expect(ok.days[0]!.body).not.toHaveProperty('at');
+    const bad = imp({ body: { at: 'lunchtime', waist: 32 } });
+    expect(bad.days[0]).toMatchObject({ body: { waist: 32 }, bodyAt: null });
+    expect(bad.errors.join('\n')).toContain('body.at');
+    expect(imp({ body: null }).days[0]!.bodyAt).toBeNull();
+  });
+  it('bodyAt survives export and import, and the legacy importer', () => {
+    const d = importLegacyLog('const SEED = [ {date:"2030-04-01", body:{at:"13:30", waist:32}} ];');
+    expect(d.errors).toEqual([]);
+    expect(d.days[0]!.bodyAt).toBe('13:30');
+    expect(importJson(exportJson(d.days)).days).toEqual(d.days);
+  });
   it('an unreadable number is set to 0 or null, and named with its date and field', () => {
     const r = imp({ meals: [{ ...m, cal: 'abc' }], weight: { lb: 'heavy' }, sleep: { hours: {} }, body: { waist: 'x', hips: 30 } });
     expect(r.days[0]!.meals[0]!.cal).toBe(0);
