@@ -1,5 +1,7 @@
 // 5.1 connector — what every tool needs: the database, the owner's local date/time, and loaders
 import { emptyDay, type Day, type Targets } from '../../0-core/0.1-data-model';
+import { stampDay, stampFoods, type FoodsRecord } from '../../0-core/0.2-storage-sync';
+import { normalizeDay } from '../../0-core/0.3-import-export';
 import { getDays, getRow, putRow, TooLargeError, type Db } from '../../0-core/0.4-sync-server';
 import { makeTable, validateFoods, type FoodTable } from '../../1-nutrition/1.2-food-table';
 import type { Composite, Food } from '../../0-core/0.1-data-model';
@@ -45,17 +47,25 @@ export async function loadTable(db: Db): Promise<FoodTable> {
   return makeTable(ok.foods, ok.composites);
 }
 
+/** Marks what `change` altered, so a phone merging this copy knows it is the newer edit (see 0.2 `stampDay`). */
+export type Finish<T> = (changed: T, before: T | undefined) => T;
+export const stampedDay: Finish<Day> = (next, before) => stampDay(normalizeDay(next), normalizeDay(before ?? { date: next.date }));
+export const stampedFoods: Finish<FoodsRecord> = (next, before) => stampFoods(next, before ?? { foods: [], composites: [], deleted: {} });
+
 /**
  * Read the current value, apply `change`, write it only if nobody saved in between (If-Match rule); retry up to 3 times.
  * `change` runs on the freshly read value each time, so it merges with whatever landed meanwhile.
+ * `finish` stamps revs on what changed, for records the phones also edit (days, foods).
  */
-export async function modify<T>(db: Db, kind: string, key: string, empty: () => T, change: (value: T) => void): Promise<T> {
+export async function modify<T>(db: Db, kind: string, key: string, empty: () => T, change: (value: T) => void, finish?: Finish<T>): Promise<T> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const row = await getRow(db, kind, key);
+    const before = row ? structuredClone(row.value as T) : undefined;
     const value = (row?.value as T | undefined) ?? empty();
     change(value);
+    const out = finish ? finish(value, before) : value;
     try {
-      if (await putRow(db, kind, key, value, row?.updated_at ?? null)) return value;
+      if (await putRow(db, kind, key, out, row?.updated_at ?? null)) return out;
     } catch (e) {
       if (e instanceof TooLargeError) throw new ToolError('not saved: too large (over 1 MB); remove old entries first');
       throw e;
