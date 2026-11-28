@@ -20,6 +20,26 @@ describe('validatePrices', () => {
   });
 });
 
+describe('keys, finiteness, matching unit', () => {
+  it('lowercases and trims food_key on validation and in lookups', () => {
+    const rows = validatePrices([row({ food_key: '  Greek Yogurt ' })]).items;
+    expect(rows[0]?.food_key).toBe('greek yogurt');
+    expect(currentPrice(rows, ' GREEK yogurt')?.id).toBe('p1');
+    expect(costOf([{ key: 'Greek Yogurt', amount: 100, unit: 'g' }], rows).unpriced).toEqual([]);
+  });
+  it('rejects a row whose per_100 is not finite', () => {
+    const r = validatePrices([row({ price: 1e308, amount: 1e-300 }), row({ id: 'ok' })]);
+    expect(r.items.map((i) => i.id)).toEqual(['ok']);
+    expect(r.errors).toHaveLength(1);
+  });
+  it('costOf uses the newest row in the part\'s own unit, even if a newer row is another unit', () => {
+    const rows = validatePrices([row({ id: 'g1', date: '2030-01-01' }), row({ id: 'e1', date: '2030-02-01', unit: 'each', price: 1, amount: 1 })]).items;
+    expect(costOf([{ key: 'rice', amount: 100, unit: 'g' }], rows)).toMatchObject({ total: 0.3, unpriced: [] });
+    expect(costOf([{ key: 'rice', amount: 2, unit: 'each' }], rows).total).toBe(2);
+    expect(costOf([{ key: 'rice', amount: 100, unit: 'ml' }], rows).unpriced).toEqual(['rice']);
+  });
+});
+
 describe('currentPrice', () => {
   const rows = validatePrices([
     row({ id: 'a', date: '2030-01-05', price: 5 }),
