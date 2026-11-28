@@ -1,0 +1,79 @@
+// 6.7 my-foods — tests for the pure form logic (no DOM)
+import { describe, expect, it } from 'vitest';
+import type { Food } from '../../0-core/0.1-data-model';
+import { blankForm, filterFoods, fromFood, listLine, sourceOptions, toFood, type FormValues } from './index';
+
+const form = (o: Partial<FormValues> = {}): FormValues =>
+  ({ ...blankForm(), key: 'Honey', cal: '304', protein: '0.3', carb: '82', sugar: '82', ...o });
+const ok = (f: FormValues, old?: Food) => {
+  const r = toFood(f, old);
+  if ('error' in r) throw new Error(r.error);
+  return r.food;
+};
+const err = (f: FormValues, old?: Food) => (toFood(f, old) as { error: string }).error;
+
+describe('6.7 toFood', () => {
+  it('turns label numbers per 100 g into per gram', () => {
+    const f = ok(form());
+    expect(f).toMatchObject({ key: 'honey', per: 'g', source: 'label' });
+    expect(f.macros).toEqual({ cal: 3.04, protein: 0.003, carb: 0.82, fat: 0, sugar: 0.82, fiber: 0 });
+  });
+
+  it('keeps per-item numbers as typed and ignores bare grams', () => {
+    const f = ok(form({ key: 'egg', per: 'unit', cal: '72', bare: '50' }));
+    expect(f.macros.cal).toBe(72);
+    expect(f.bare).toBeUndefined();
+  });
+
+  it('cleans the key, splits aliases and reads bare grams', () => {
+    const f = ok(form({ aliases: ' Hny, , manuka ', bare: '20' }));
+    expect(f.aliases).toEqual(['hny', 'manuka']);
+    expect(f.bare).toBe(20);
+    expect(ok(form({ aliases: '' })).aliases).toBeUndefined();
+  });
+
+  it('treats a blank number as 0 and rejects bad input with a message', () => {
+    expect(ok(form({ fat: '' })).macros.fat).toBe(0);
+    expect(err(form({ key: '  ' }))).toMatch(/name/i);
+    expect(err(form({ cal: 'lots' }))).toMatch(/cal.*number/i);
+    expect(err(form({ protein: '-1' }))).toMatch(/negative protein/);
+    expect(err(form({ bare: '0' }))).toMatch(/bare/i);
+    expect(err(form({ bare: 'x' }))).toMatch(/bare/i);
+    expect(err(form({ aliases: 'a, A' }))).toMatch(/duplicate key "a"/);
+  });
+
+  it('allows usda as a source only when editing a usda food', () => {
+    expect(err(form({ source: 'usda' }))).toMatch(/usda/);
+    const old: Food = { ...ok(form()), source: 'usda', note: 'n' };
+    expect(ok(form({ source: 'usda' }), old)).toMatchObject({ source: 'usda', note: 'n' });
+    expect(sourceOptions()).toEqual(['label', 'measured', 'reference']);
+    expect(sourceOptions(old)).toEqual(['label', 'measured', 'reference', 'usda']);
+  });
+});
+
+describe('6.7 fromFood, listLine, filterFoods', () => {
+  const oats: Food = { key: 'oats', per: 'g', macros: { cal: 3.8, protein: 0.57, carb: 0.66, fat: 0.07, sugar: 0.01, fiber: 0.1 }, source: 'reference', aliases: ['porridge'], bare: 40 };
+  const egg: Food = { key: 'egg', per: 'unit', macros: { cal: 72, protein: 6.3, carb: 0.4, fat: 4.8, sugar: 0.2, fiber: 0 }, source: 'label' };
+
+  it('shows per-gram foods per 100 g without float noise, and round-trips', () => {
+    const v = fromFood(oats);
+    expect(v).toMatchObject({ cal: '380', protein: '57', carb: '66', aliases: 'porridge', bare: '40' });
+    expect(ok(v)).toEqual(oats);
+    expect(ok(fromFood(egg))).toEqual(egg);
+  });
+
+  it('describes a food in one line', () => {
+    expect(listLine(oats)).toBe('380 cal · 57 g protein · per 100 g');
+    expect(listLine(egg)).toBe('72 cal · 6.3 g protein · per item');
+  });
+
+  it('starts a new form with a prefilled key', () => {
+    expect(blankForm('honey')).toMatchObject({ key: 'honey', per: 'g', source: 'label', cal: '' });
+  });
+
+  it('filters by key or alias, ignoring case', () => {
+    expect(filterFoods([oats, egg], 'PORR')).toEqual([oats]);
+    expect(filterFoods([oats, egg], 'eg')).toEqual([egg]);
+    expect(filterFoods([oats, egg], '  ')).toEqual([oats, egg]);
+  });
+});
