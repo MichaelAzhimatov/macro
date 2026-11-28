@@ -11,14 +11,15 @@ let db: DatabaseSync;
 let counts: { clamped: number };
 beforeAll(async () => {
   const out = join(mkdtempSync(join(tmpdir(), 'usda-')), 'u.sqlite');
-  counts = await buildUsda({ branded: join(fx, 'branded'), sr: join(fx, 'sr'), foundation: join(fx, 'foundation.json') }, out);
+  counts = await buildUsda({ branded: join(fx, 'branded'), sr: join(fx, 'sr'), foundation: join(fx, 'foundation.json'),
+    releases: { branded: '2026-10-29', foundation: '2026-10-29', sr: '2018-04-01' } }, out);
   db = new DatabaseSync(out);
 });
 
 it('keeps newest per barcode, skips foods missing energy or protein, dedupes generic', () => {
   const n = (k: string) => (db.prepare('select count(*) c from usda_foods where kind=?').get(k) as { c: number }).c;
-  expect(n('branded')).toBe(3); // fdc 1 superseded by 2; fdc 4 has no energy
-  expect(n('generic')).toBe(5); // foundation oats wins over SR oats; 901 has no energy; SR milk, cheese, two chickens
+  expect(n('branded')).toBe(5); // fdc 1 superseded by 2; fdc 4 has no energy; fdc 7 (newest of its barcode) is empty so older 6 survives
+  expect(n('generic')).toBe(6); // foundation oats wins over SR oats; 901 has no energy; SR milk, cheese, two chickens, creme fraiche
   expect((db.prepare("select carb from usda_foods where fdc_id=14").get() as { carb: number }).carb).toBe(0); // negative clamped
   expect(counts.clamped).toBe(1);
   const oats = db.prepare("select * from usda_foods where name='Oats, rolled'").all() as { fdc_id: number; cal: number }[];
@@ -44,9 +45,30 @@ it('ranks generic foods first and respects limit', () => {
 
 it('fills dataset, category, serving text and date', () => {
   const row = (id: number) => db.prepare('select * from usda_foods where fdc_id = ?').get(id);
-  expect(row(2)).toMatchObject({ dataset: 'branded', category: 'Yogurt', serving_text: '1 container (170 g)', usda_date: '2021-01-01' });
+  expect(row(2)).toMatchObject({ dataset: 'branded', category: 'Yogurt', serving_text: '1 container (170 g)', usda_date: '2026-10-29' });
   expect(row(900)).toMatchObject({ brand: null, dataset: 'foundation', category: 'Cereal Grains and Pasta', usda_date: '2026-10-29' });
-  expect(row(11)).toMatchObject({ dataset: 'sr_legacy', category: 'Dairy and Egg Products', serving_text: null });
+  expect(row(11)).toMatchObject({ dataset: 'sr_legacy', category: 'Dairy and Egg Products', serving_text: null, usda_date: '2018-04-01' });
+});
+
+it('keeps the older complete record when the newest one for a barcode is empty', () => {
+  expect(db.prepare('select fdc_id from usda_foods where barcode = ?').all('555')).toEqual([{ fdc_id: 6 }]);
+});
+
+it('stores missing nutrients as NULL and toFood names them', () => {
+  const r = searchUsda(db, 'latte mix')[0]!;
+  expect(r).toMatchObject({ carb: null, fat: null, sugar: null, fiber: null });
+  const { food, missing } = toFood(r, 'latte');
+  expect(missing).toEqual(['carb', 'fat', 'sugar', 'fiber']);
+  expect(food.macros).toMatchObject({ cal: 1, protein: 0.05, carb: 0, fiber: 0 });
+  expect(toFood(searchUsda(db, 'plain rice')[0]!, 'rice').missing).toEqual([]);
+});
+
+it('copes with NULL brands, GRM units, FTS content and odd queries', () => {
+  expect(searchUsda(db, 'plain rice')[0]).toMatchObject({ brand: null, serving_g: 50 });
+  expect(db.prepare('select name from usda_foods_fts where usda_foods_fts match ?').all('"rice"*')).toHaveLength(1);
+  expect(searchUsda(db, 'Crème fraîche')[0]?.fdc_id).toBe(15);
+  expect(searchUsda(db, 'the creme and fraiche')[0]?.fdc_id).toBe(15);
+  expect(searchUsda(db, 'the a of')).toEqual([]);
 });
 
 it('ranks the plain food above a food merely containing the words', () => {
@@ -55,7 +77,7 @@ it('ranks the plain food above a food merely containing the words', () => {
 });
 
 it('converts a row to a per-gram Food', () => {
-  const f = toFood(searchUsda(db, 'whole milk')[0]!, 'whole milk');
+  const { food: f } = toFood(searchUsda(db, 'whole milk')[0]!, 'whole milk');
   expect(f).toMatchObject({ key: 'whole milk', per: 'g', source: 'usda' });
   expect(f.macros.cal).toBeCloseTo(0.61);
   expect(f.macros.fat).toBeCloseTo(0.033);
