@@ -45,7 +45,7 @@ it('ranks generic foods first and respects limit', () => {
 it('fills dataset, category, serving text and date', () => {
   const row = (id: number) => db.prepare('select * from usda_foods where fdc_id = ?').get(id);
   expect(row(2)).toMatchObject({ dataset: 'branded', category: 'Yogurt', serving_text: '1 container (170 g)', usda_date: '2021-01-01' });
-  expect(row(900)).toMatchObject({ dataset: 'foundation', category: 'Cereal Grains and Pasta', usda_date: '2026-10-29' });
+  expect(row(900)).toMatchObject({ brand: null, dataset: 'foundation', category: 'Cereal Grains and Pasta', usda_date: '2026-10-29' });
   expect(row(11)).toMatchObject({ dataset: 'sr_legacy', category: 'Dairy and Egg Products', serving_text: null });
 });
 

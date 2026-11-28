@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Food } from '../../0-core/0.1-data-model';
 
 export interface UsdaRow {
-  fdc_id: number; name: string; brand: string; barcode: string | null; dataset: string; category: string | null;
+  fdc_id: number; name: string; brand: string | null; barcode: string | null; dataset: string; category: string | null;
   serving_g: number | null; serving_text: string | null; usda_date: string;
   cal: number; protein: number; carb: number; fat: number; sugar: number; fiber: number;
   kind: 'branded' | 'generic';
@@ -32,7 +32,7 @@ export function searchUsda(db: DatabaseSync, query: string, limit = 10): UsdaRow
   ).all(match) as unknown as (UsdaRow & { rank: number })[];
   // generics get their own pool so short branded names cannot crowd them out
   const rows = new Map([...pool(''), ...pool("and f.kind = 'generic'")].map((r) => [r.fdc_id, r]));
-  const first = (r: UsdaRow) => r.kind === 'generic' || (r.brand !== '' && q.join(' ').includes(r.brand.toLowerCase())) ? 0 : 1;
+  const first = (r: UsdaRow) => r.kind === 'generic' || (r.brand && q.join(' ').includes(r.brand.toLowerCase())) ? 0 : 1;
   return [...rows.values()]
     .map((r) => ({ r, k: [first(r), tier(r.name, q)] as const }))
     .sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.r.rank - b.r.rank || a.r.name.length - b.r.name.length)

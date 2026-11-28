@@ -28,7 +28,7 @@ async function stageSr(dir: string, db: DatabaseSync, put: Put): Promise<void> {
   const cats = new Map<string, string>();
   for await (const r of readCsv(join(dir, 'food_category.csv'))) cats.set(r.id, r.description);
   const ins = db.prepare(`insert or ignore into usda_foods(fdc_id, name, brand, kind, dataset, category, usda_date, stamp)
-    values (?,?,'','generic','sr_legacy',?,'${RELEASE}','b')`);
+    values (?,?,null,'generic','sr_legacy',?,'${RELEASE}','b')`);
   for await (const r of readCsv(join(dir, 'food.csv'))) ins.run(+r.fdc_id, r.description, cats.get(r.food_category_id) ?? null);
   await put(join(dir, 'food_nutrient.csv'));
 }
@@ -38,7 +38,7 @@ function stageFoundation(path: string, db: DatabaseSync, apply: (fdc: number, ni
     fdcId: number; description: string; foodCategory?: { description: string }; foodNutrients: { nutrient?: { id: number }; amount?: number }[];
   }[];
   const ins = db.prepare(`insert or ignore into usda_foods(fdc_id, name, brand, kind, dataset, category, usda_date, stamp)
-    values (?,?,'','generic','foundation',?,'${RELEASE}','a')`);
+    values (?,?,null,'generic','foundation',?,'${RELEASE}','a')`);
   for (const f of foods) {
     ins.run(f.fdcId, f.description, f.foodCategory?.description ?? null);
     for (const x of f.foodNutrients) if (x.nutrient && x.amount != null) apply(f.fdcId, x.nutrient.id, x.amount);
