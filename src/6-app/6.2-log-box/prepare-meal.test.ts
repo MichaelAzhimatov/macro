@@ -31,8 +31,24 @@ describe('6.2 prepareMeal', () => {
       { key: 'oats', source: 'reference' }, { key: 'banana', source: 'label' }]);
   });
 
-  it('refuses to log when anything is unmatched', () => {
+  it('refuses to log when something with an amount is unmatched', () => {
     expect(prepareMeal('50g oats and 3 widgets', table, at)).toEqual({ unmatched: ['3 widgets'] });
+    expect(prepareMeal('80g pita', table, at)).toEqual({ unmatched: ['80g pita'] });
+    expect(prepareMeal('1 egg and wild honey and 3 widgets', table, at))
+      .toEqual({ unmatched: ['3 widgets', 'wild honey'] });
+  });
+
+  it('offers a meal with the unknown words listed when none carries an amount', () => {
+    const r = prepareMeal('200g greek yogurt with honey', table, at);
+    if (!('meal' in r)) throw new Error('expected a meal');
+    expect(r.unknown).toEqual(['honey']);
+    expect(r.meal.protein).toBe(20);
+    expect((prepareMeal('50g oats', table, at) as { unknown: string[] }).unknown).toEqual([]);
+  });
+
+  it('keeps one source entry per matched food, with its real key', () => {
+    const r = prepareMeal('1 egg and 1 egg', table, at);
+    expect('meal' in r && r.sources.map(s => s.key)).toEqual(['egg', 'egg']);
   });
 
   it('refuses to log when nothing is recognised, or the text is empty', () => {
