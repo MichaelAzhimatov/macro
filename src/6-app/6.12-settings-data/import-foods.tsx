@@ -3,8 +3,8 @@ import { useState } from 'preact/hooks';
 import type { Composite, Food } from '../../0-core/0.1-data-model/index';
 import { importLegacyFoods } from '../../0-core/0.3-import-export/index';
 import type { App } from '../6.5-app-state/index';
-import { Button, Card, Flag, Heading, Label } from '../6.0-design/index';
-import { FilePicker } from './file-pick';
+import { Button, Card, FilePicker, Flag, Heading, Label } from '../6.0-design/index';
+
 import { previewFoods } from './preview';
 
 type Parsed = { foods: Food[]; composites: Composite[]; errors: string[] };
@@ -28,7 +28,7 @@ export function ImportFoods({ app, onChange }: { app: App; onChange: () => void 
           {p.warnings.map((w) => <Flag key={w}>{w}</Flag>)}
           <Button onTap={() => {
             const r = app.importFoods(parsed.foods, parsed.composites);
-            setResult([`Saved ${r.saved} foods.`, ...r.dropped.map((d) => `Not saved: ${d}`)]);
+            setResult([`Saved ${r.saved} entries.`, ...r.dropped]);
             setParsed(null);
             onChange();
           }}>Import</Button>

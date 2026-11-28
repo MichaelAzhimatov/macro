@@ -2,17 +2,19 @@
 import { useState } from 'preact/hooks';
 import { searchExercises } from '../../2-training/2.1-exercise-library/index';
 import type { App, Snapshot } from '../6.5-app-state/index';
-import { Button, Card, Heading, Label, Row, TextBox } from '../6.0-design/index';
+import { Button, Card, Flag, Heading, Label, Row, TextBox } from '../6.0-design/index';
 import { nameRows } from './preview';
 
 export function NamesSection({ snapshot: s, app, onChange }: { snapshot: Snapshot; app: App; onChange: () => void }) {
   const [picking, setPicking] = useState<string | null>(null);   // the logged name being matched by hand
   const [q, setQ] = useState('');
+  const [refused, setRefused] = useState('');
   const rows = nameRows(s.days, s.lib);
-  const settle = (f: () => void) => { f(); setPicking(null); setQ(''); onChange(); };
+  const settle = (f: () => { error: string | null }) => { const r = f(); setRefused(r.error ?? ''); if (!r.error) { setPicking(null); setQ(''); } onChange(); };
   return (
     <Card>
       <Heading>Exercise names</Heading>
+      {refused && <Flag>{refused}</Flag>}
       {rows.length === 0 && <div><Label>Every exercise name in your log is recognised.</Label></div>}
       {rows.map((r) => (
         <div key={r.name}>

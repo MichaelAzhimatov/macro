@@ -3,8 +3,8 @@ import { useState } from 'preact/hooks';
 import type { Day } from '../../0-core/0.1-data-model/index';
 import { importLegacyLog } from '../../0-core/0.3-import-export/index';
 import type { App, Snapshot } from '../6.5-app-state/index';
-import { Button, Card, Flag, Heading, Label } from '../6.0-design/index';
-import { downloadText, FilePicker } from './file-pick';
+import { Button, Card, FilePicker, Flag, Heading, Label } from '../6.0-design/index';
+import { downloadText } from './download';
 import { exportFileName, previewLog } from './preview';
 
 export function ImportLog({ snapshot: s, app, onChange }: { snapshot: Snapshot; app: App; onChange: () => void }) {

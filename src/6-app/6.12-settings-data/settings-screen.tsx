@@ -1,7 +1,7 @@
 // 6.12 settings-data — Settings: bring your history in, settle exercise names, take everything out
 import type { App, Snapshot } from '../6.5-app-state/index';
 import { Button, Card, Heading, Label } from '../6.0-design/index';
-import { downloadText } from './file-pick';
+import { downloadText } from './download';
 import { ImportFoods } from './import-foods';
 import { ImportLog } from './import-log';
 import { NamesSection } from './names-screen';
