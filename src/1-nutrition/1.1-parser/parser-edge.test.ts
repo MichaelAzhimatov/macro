@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { makeTable } from '../1.2-food-table';
 import { COMPOSITES, FOODS } from '../1.2-food-table/fixtures';
 import type { Food } from '../../0-core/0.1-data-model';
-import { price } from './index';
+import { price as priced } from './index';
+
+/** price() with unmatched flattened to its text, to keep expectations short. */
+const price = (text: string, t: Parameters<typeof priced>[1]) => {
+  const r = priced(text, t);
+  return { ...r, unmatched: r.unmatched.map(u => u.text) };
+};
+
 
 const table = makeTable(FOODS, COMPOSITES);
 
@@ -105,5 +112,16 @@ describe('1.1 parser edge cases', () => {
       expect(r.macros.protein).toBe(20);
       expect(r.used.map(u => u.key)).toEqual(['greek yogurt']);
     }
+  });
+
+  it('tells quantity, no-amount and unknown misses apart', () => {
+    const kinds = (text: string) => priced(text, table).unmatched.map(u => `${u.kind}:${u.text}`);
+    expect(kinds('3 widgets')).toEqual(['quantity:3 widgets']);
+    expect(kinds('80g pita')).toEqual(['quantity:80g pita']);
+    expect(kinds('3 oats')).toEqual(['quantity:3 oats']);
+    expect(kinds('some quinoa')).toEqual(['no-amount:quinoa']);
+    expect(kinds('egg yolks')).toEqual(['no-amount:egg yolks']);
+    expect(kinds('1 egg with honey')).toEqual(['unknown:honey']);
+    expect(kinds('2 regular lunch')).toEqual(['quantity:2']);
   });
 });
