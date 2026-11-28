@@ -39,21 +39,29 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
   const keyOf = (f: Food) => f.key.trim().toLowerCase();
   const load = (without?: string) => {   // re-read: another tab may have saved; keep only what 1.2 accepts
     const { foods, composites } = store.loadFoods();
-    return validateFoods(foods.filter((f) => keyOf(f) !== without?.trim().toLowerCase()), composites);
+    const v = validateFoods(foods.filter((f) => keyOf(f) !== without?.trim().toLowerCase()), composites);
+    const skipped = store.problems().filter((p) => p.startsWith('macro.v1.foods:'));   // dropped by the store's own reader
+    return { ...v, errors: [...skipped, ...v.errors] };
   };
   const commit = (v: ReturnType<typeof validateFoods>) => {
     store.saveFoods({ foods: v.foods, composites: v.composites });
     table = makeTable(v.foods, v.composites);
   };
+  /** `dropped`: saved entries that could not be read and were set aside (the store keeps a copy of the old blob). */
+  type Saved = { error: string | null; dropped: string[] };
   /** Add or replace a food (`oldKey` when renaming or editing). Returns the 1.2 error, saving nothing, if invalid. */
-  const saveFood = (food: Food, oldKey?: string): { error: string | null } => {
+  const saveFood = (food: Food, oldKey?: string): Saved => {
     const others = load(oldKey);
     const next = validateFoods([...others.foods, food], others.composites);
-    if (next.errors.length) return { error: next.errors[0]! };
+    if (next.errors.length) return { error: next.errors[0]!, dropped: [] };
     commit(next);
-    return { error: null };
+    return { error: null, dropped: others.errors };
   };
-  const deleteFood = (key: string) => commit(load(key));
+  const deleteFood = (key: string): Saved => {
+    const v = load(key);
+    commit(v);
+    return { error: null, dropped: v.errors };
+  };
   const reload = () => { days = store.loadDays(); };   // call on focus / visibilitychange
   return { snapshot, logMeal, saveFood, deleteFood, reload };
 }

@@ -94,7 +94,7 @@ describe('6.5 saveFood / deleteFood', () => {
 
   it('adds a food, persists it and updates the table', () => {
     const { backend, app } = fresh();
-    expect(app.saveFood(food('honey', { aliases: ['hny'] }))).toEqual({ error: null });
+    expect(app.saveFood(food('honey', { aliases: ['hny'] }))).toEqual({ error: null, dropped: [] });
     expect(app.snapshot().table.foods.get('hny')?.key).toBe('honey');
     expect(localStore(backend).loadFoods().foods.map((f) => f.key)).toEqual(['honey']);
   });
@@ -121,6 +121,19 @@ describe('6.5 saveFood / deleteFood', () => {
     const saved = localStore(backend).loadFoods();
     expect(saved.foods.map((f) => f.key).sort()).toEqual(['honey', 'oats']);
     expect(saved.composites).toHaveLength(1);
+  });
+
+  it('reports saved foods it could not read instead of dropping them silently', () => {
+    const { backend, app } = fresh();
+    const bad = { ...food('stew'), per: 'bowl' };
+    backend.setItem('macro.v1.foods', JSON.stringify({ foods: [food('oats'), food('oats'), bad], composites: [] }));
+    const r = app.saveFood(food('honey'));
+    expect(r.error).toBeNull();
+    expect(r.dropped).toHaveLength(2);
+    expect(r.dropped.join(' ')).toMatch(/stew/);
+    expect(r.dropped.join(' ')).toMatch(/duplicate key "oats"/);
+    expect(app.deleteFood('honey').dropped).toEqual([]);
+    expect(app.saveFood(food('milk')).dropped).toEqual([]);
   });
 
   it('deletes a food', () => {
