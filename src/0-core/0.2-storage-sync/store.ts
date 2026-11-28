@@ -25,6 +25,8 @@ export interface Store {
   clean(key: string, stamp: string): void;
   /** Run writes that came from sync, without marking them dirty. */
   quietly<T>(fn: () => T): T;
+  /** Copy the blob stored under `name` (days, foods, targets or a list name) aside, so a save that drops entries loses nothing. */
+  preserve(name: string): void;
   /** Everything unreadable found by loads so far, newest load per kind. */
   problems(): string[];
 }

@@ -39,4 +39,6 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 6.5 | app-state | App | 0.2, 1.2, 6.1–6.3 | done | B |
 | 6.8 | section-screens | App | 3.1, 3.4–3.6, 6.0 | done | C |
 | 6.6 | today-screen | App | 1.3, 6.0, 6.5 | done | B |
+| 6.7 | my-foods | App | 1.2, 6.0, 6.5 | done | A |
+| 6.9 | onboarding | App | 5.2, 6.0, 6.5 | done | A |
 | 6.4 | workout-page | App | 6.0, 2.3, 2.4 | planned | |

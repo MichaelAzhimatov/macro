@@ -36,6 +36,20 @@ describe('localStore days', () => {
     s.saveDay(emptyDay('2030-01-01'));
     expect(b.getItem('macro.v1.days.corrupt.0')).toBe('{broken');
   });
+  it('preserve copies the stored blob aside once, and does nothing when nothing is stored', () => {
+    const b = memoryBackend();
+    const s = localStore(b);
+    s.preserve('foods');
+    expect(b.getItem('macro.v1.foods.corrupt.0')).toBeNull();
+    b.setItem('macro.v1.foods', '{"foods":[],"composites":[]}');
+    s.preserve('foods');
+    s.preserve('foods');
+    expect(b.getItem('macro.v1.foods.corrupt.0')).toBe('{"foods":[],"composites":[]}');
+    expect(b.getItem('macro.v1.foods.corrupt.1')).toBeNull();
+    b.setItem('macro.v1.foods', '[1]');
+    s.preserve('foods');
+    expect(b.getItem('macro.v1.foods.corrupt.1')).toBe('[1]');
+  });
   it('keeps good days when one record is bad, and reports it', () => {
     const b = memoryBackend();
     b.setItem('macro.v1.days', JSON.stringify([{ date: '2030-01-01' }, { date: 'bad' }]));

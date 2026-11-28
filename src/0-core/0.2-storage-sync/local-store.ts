@@ -8,14 +8,21 @@ import { journal } from './journal';
 
 const KEY = { days: 'macro.v1.days', foods: 'macro.v1.foods', targets: 'macro.v1.targets' };
 
-/** Overwrite `key`, first copying whatever is stored now to `<key>.corrupt.<n>` if it is not fully readable. */
+/** Copy what is stored at `key` to `<key>.corrupt.<n>`, unless an identical copy is already there. */
+function copyAside(backend: Backend, key: string) {
+  const old = backend.getItem(key);
+  if (old === null) return;
+  let n = 0;
+  for (let c = backend.getItem(`${key}.corrupt.${n}`); c !== null; c = backend.getItem(`${key}.corrupt.${++n}`)) {
+    if (c === old) return;
+  }
+  backend.setItem(`${key}.corrupt.${n}`, old);
+}
+
+/** Overwrite `key`, first copying whatever is stored now aside if it is not fully readable. */
 function guardedSave(backend: Backend, key: string, read: Reader<unknown>, text: string) {
   const old = backend.getItem(key);
-  if (old !== null && read(old).errors.length > 0) {
-    let n = 0;
-    while (backend.getItem(`${key}.corrupt.${n}`) !== null) n++;
-    backend.setItem(`${key}.corrupt.${n}`, old);
-  }
+  if (old !== null && read(old).errors.length > 0) copyAside(backend, key);
   backend.setItem(key, text);
 }
 
@@ -47,6 +54,7 @@ export function localStore(backend: Backend = globalThis.localStorage, now = () 
     saveTargets: (t) => { save(KEY.targets, targetsReader, JSON.stringify(t)); j.mark('targets'); },
     loadList: (name, validate) => load(`macro.v1.${name}`, listReader(validate), []),
     saveList: (name, items, validate) => { save(`macro.v1.${name}`, listReader(validate), JSON.stringify(items)); j.mark(`list:${name}`); },
+    preserve: (name) => copyAside(backend, `macro.v1.${name}`),
     dirty: j.dirty, clean: j.clean, quietly: j.quietly,
     problems: () => [...problems.values()].flat(),
   };
