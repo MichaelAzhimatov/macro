@@ -35,5 +35,5 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 6.0 | design | App | — | planned | |
 | 6.1 | two-page-swipe | App | 6.0 | planned | |
 | 6.2 | log-box | App | 6.0, 1.1 | planned | |
-| 6.3 | home-page | App | 6.0, 6.2, features 1, 3 | planned | |
+| 6.3 | home-page | App | 6.0, 6.2, features 1, 3 | done | B |
 | 6.4 | workout-page | App | 6.0, 2.3, 2.4 | planned | |
