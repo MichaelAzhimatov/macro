@@ -6,9 +6,10 @@ import { sessionPoints, setRows, type Metric } from '../../3-progress/3.7-workou
 import { Button, Card, Chart, Choice, Heading, Label } from '../6.0-design';
 import { availableMetrics, exerciseView, pointLines, skippedNote } from './progress-view';
 
-interface Props { days: Day[]; lib: Library; exerciseId: string; variant?: string | null; onBack: () => void }
+interface Props { days: Day[]; lib: Library; exerciseId: string; variant?: string | null; onBack: () => void }   // variant: undefined or null is the plain lift
 
-export function ExerciseProgress({ days, lib, exerciseId, variant = null, onBack }: Props) {
+export function ExerciseProgress({ days, lib, exerciseId, variant: v0 = null, onBack }: Props) {
+  const variant = v0?.trim().toLowerCase() || null;   // rows keep variants lower-cased
   const { rows, skipped } = useMemo(() => setRows(days, lib), [days, lib]);
   const points = useMemo(() => sessionPoints(rows, exerciseId, variant), [rows, exerciseId, variant]);
   const name = `${lib.byId.get(exerciseId)?.name ?? exerciseId}${variant ? ` (${variant})` : ''}`;
