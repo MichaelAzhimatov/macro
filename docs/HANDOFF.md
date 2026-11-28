@@ -1,6 +1,6 @@
 # Handoff — how to continue this project in a new session
 
-Read this first in any new session. It is kept up to date by the controller.
+Read this first in any new session. The coach plan (owner request) is docs/COACH.md. It is kept up to date by the controller.
 Last updated: 2026-11-28.
 
 ## 1. Start a new session in four steps
