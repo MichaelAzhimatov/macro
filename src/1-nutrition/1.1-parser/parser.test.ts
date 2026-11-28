@@ -2,7 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import { makeTable } from '../1.2-food-table';
 import { COMPOSITES, FOODS } from '../1.2-food-table/fixtures';
-import { price } from './index';
+import { price as priced } from './index';
+
+/** price() with unmatched flattened to its text, to keep expectations short. */
+const price = (text: string, t: Parameters<typeof priced>[1]) => {
+  const r = priced(text, t);
+  return { ...r, unmatched: r.unmatched.map(u => u.text) };
+};
+
 
 const table = makeTable(FOODS, COMPOSITES);
 const f = (k: string) => table.foods.get(k)!.macros;

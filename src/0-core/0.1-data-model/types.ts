@@ -19,6 +19,7 @@ export interface Food {
   per: 'g' | 'unit';
   macros: Macros;
   source: Provenance;
+  aliases?: string[];     // other names for the same food, e.g. a brand ("chobani")
   bare?: number;          // grams assumed when named without a quantity ("tomato")
   note?: string;
 }

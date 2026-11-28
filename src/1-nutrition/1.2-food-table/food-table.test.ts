@@ -1,7 +1,7 @@
 // 1.2 food-table — tests
 import { describe, expect, it } from 'vitest';
 import { COMPOSITES, FOODS } from './fixtures';
-import { makeTable } from './index';
+import { makeTable, validateFoods } from './index';
 
 describe('1.2 food table', () => {
   const t = makeTable(FOODS, COMPOSITES);
@@ -30,6 +30,23 @@ describe('1.2 food table', () => {
     expect(() => makeTable([bad], [])).toThrow(/"chicken thigh" has negative fat/);
   });
 
+  it('registers aliases as extra keys for the same food', () => {
+    const yogurt = { ...FOODS.find(f => f.key === 'greek yogurt')!, aliases: ['Greek', 'chobani'] };
+    const al = makeTable([yogurt, ...FOODS.filter(f => f.key !== 'greek yogurt')], COMPOSITES);
+    expect(al.foods.get('greek')).toBe(yogurt);
+    expect(al.foods.get('chobani')).toBe(yogurt);
+    expect(al.gramKeys).toContain('chobani');
+    const lens = al.gramKeys.map(k => k.length);
+    expect(lens).toEqual([...lens].sort((a, b) => b - a));
+  });
+
+  it('rejects an alias that duplicates any key or alias', () => {
+    const f0 = FOODS[0]!;
+    expect(() => makeTable([{ ...f0, aliases: ['oats'] }, FOODS.find(f => f.key === 'oats')!], [])).toThrow(/duplicate key "oats"/);
+    expect(() => makeTable([{ ...f0, aliases: ['x', 'X'] }], [])).toThrow(/duplicate key "x"/);
+    expect(() => makeTable([{ ...f0, aliases: ['regular lunch'] }], COMPOSITES)).toThrow(/duplicate/);
+  });
+
   it('rejects NaN and infinite macros', () => {
     const nan = { ...FOODS[0]!, macros: { ...FOODS[0]!.macros, cal: NaN } };
     expect(() => makeTable([nan], [])).toThrow(/"chicken thigh" has invalid cal/);
@@ -42,5 +59,28 @@ describe('1.2 food table', () => {
       expect(() => makeTable([{ ...FOODS[0]!, bare }], [])).toThrow(/"chicken thigh" has invalid bare/);
     }
     expect(() => makeTable([{ ...FOODS[0]!, bare: 50 }], [])).not.toThrow();
+  });
+
+  it('validates aliases: an array of non-empty strings, trimmed and lower-cased', () => {
+    const f0 = FOODS.find(f => f.key === 'oats')!;
+    for (const aliases of ['porridge', [''], ['  '], [5], [null]]) {
+      expect(() => makeTable([{ ...f0, aliases } as never], [])).toThrow(/"oats" aliases/);
+    }
+    const t = makeTable([{ ...f0, aliases: ['  Porridge '] }], []);
+    expect(t.foods.get('porridge')).toBeDefined();
+    expect(() => makeTable([{ ...f0, aliases: [' Mush', 'mush '] }], [])).toThrow(/duplicate key "mush"/);
+  });
+
+  it('validateFoods drops bad and duplicate entries instead of throwing', () => {
+    const [chicken, oats, milk] = [FOODS[0]!, FOODS[3]!, FOODS[4]!];
+    const r = validateFoods(
+      [chicken, { ...oats, macros: { ...oats.macros, cal: -1 } }, chicken, { ...milk, aliases: [''] } as never, milk],
+      [{ key: 'chicken thigh', expands: 'x' }, { key: 'brunch', expands: '1 egg' }],
+    );
+    expect(r.foods).toEqual([chicken, milk]);
+    expect(r.composites).toEqual([{ key: 'brunch', expands: '1 egg' }]);
+    expect(r.errors).toHaveLength(4);
+    expect(r.errors.join(' ')).toMatch(/oats.*negative cal/);
+    expect(() => makeTable(r.foods, r.composites)).not.toThrow();
   });
 });

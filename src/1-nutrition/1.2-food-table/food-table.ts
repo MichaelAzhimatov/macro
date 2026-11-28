@@ -1,8 +1,8 @@
-// 1.2 food-table — the source of truth for every number: validated lookups, keys sorted longest-first
+// 1.2 food-table — the source of truth for every number: validated lookups (keys and aliases), longest-first
 import type { Composite, Food } from '../../0-core/0.1-data-model';
 
 export interface FoodTable {
-  foods: Map<string, Food>;
+  foods: Map<string, Food>;  // every key and alias -> its food
   composites: Map<string, string>;
   compositeKeys: string[];   // longest first
   gramKeys: string[];        // per-gram foods, longest first
@@ -10,31 +10,64 @@ export interface FoodTable {
 }
 
 const longestFirst = (a: string, b: string) => b.length - a.length || a.localeCompare(b);
+const norm = (s: string) => s.trim().toLowerCase();
+const isName = (s: unknown): s is string => typeof s === 'string' && s.trim() !== '';
 
-/** Build a table, or throw an Error naming the first duplicate key or negative macro. */
-export function makeTable(foods: Food[], composites: Composite[]): FoodTable {
-  const foodMap = new Map<string, Food>();
-  const compMap = new Map<string, string>();
-  const seen = new Set<string>();
-  const claim = (key: string) => {
-    const k = key.toLowerCase();
-    if (seen.has(k)) throw new Error(`food table: duplicate key "${k}"`);
-    seen.add(k);
-    return k;
-  };
-  for (const f of foods) {
-    for (const [name, v] of Object.entries(f.macros)) {
-      if (!Number.isFinite(v)) throw new Error(`food table: "${f.key}" has invalid ${name} (${v})`);
-      if (v < 0) throw new Error(`food table: "${f.key}" has negative ${name} (${v})`);
-    }
-    if (f.bare !== undefined && !(Number.isFinite(f.bare) && f.bare > 0)) {
-      throw new Error(`food table: "${f.key}" has invalid bare (${f.bare})`);
-    }
-    foodMap.set(claim(f.key), f);
+/** Why this food cannot go in the table (given the names already taken), or null. */
+function foodError(f: Food, seen: Set<string>): string | null {
+  if (!isName(f.key)) return 'food table: a food has no key';
+  const who = `food table: "${f.key}"`;
+  if (f.per !== 'g' && f.per !== 'unit') return `${who} has invalid per (${f.per})`;
+  if (!f.macros || typeof f.macros !== 'object') return `${who} has no macros`;
+  for (const [name, v] of Object.entries(f.macros)) {
+    if (!Number.isFinite(v)) return `${who} has invalid ${name} (${v})`;
+    if (v < 0) return `${who} has negative ${name} (${v})`;
   }
-  for (const c of composites) compMap.set(claim(c.key), c.expands);
+  if (f.bare !== undefined && !(Number.isFinite(f.bare) && f.bare > 0)) return `${who} has invalid bare (${f.bare})`;
+  if (f.aliases !== undefined && !(Array.isArray(f.aliases) && f.aliases.every(isName))) {
+    return `${who} aliases must be an array of non-empty strings`;
+  }
+  const own = new Set<string>();
+  for (const n of [f.key, ...(f.aliases ?? [])].map(norm)) {
+    if (seen.has(n) || own.has(n)) return `food table: duplicate key "${n}"`;
+    own.add(n);
+  }
+  return null;
+}
+
+const compositeError = (c: Composite, seen: Set<string>): string | null => {
+  if (!isName(c.key) || !isName(c.expands)) return 'food table: a composite needs a key and an expansion';
+  return seen.has(norm(c.key)) ? `food table: duplicate key "${norm(c.key)}"` : null;
+};
+
+/** Keep every good food and composite, drop the rest, and say why. For starting the app with what works. */
+export function validateFoods(foods: Food[], composites: Composite[]) {
+  const seen = new Set<string>();
+  const errors: string[] = [];
+  const keptFoods = foods.filter(f => {
+    const err = foodError(f, seen);
+    if (err) errors.push(err);
+    else [f.key, ...(f.aliases ?? [])].forEach(n => seen.add(norm(n)));
+    return !err;
+  });
+  const keptComposites = composites.filter(c => {
+    const err = compositeError(c, seen);
+    if (err) errors.push(err);
+    else seen.add(norm(c.key));
+    return !err;
+  });
+  return { foods: keptFoods, composites: keptComposites, errors };
+}
+
+/** Build a table, or throw an Error naming the first problem (a bad entry is a programmer error here). */
+export function makeTable(foods: Food[], composites: Composite[]): FoodTable {
+  const { foods: ok, composites: okC, errors } = validateFoods(foods, composites);
+  if (errors.length) throw new Error(errors[0]);
+  const foodMap = new Map<string, Food>();
+  for (const f of ok) for (const n of [f.key, ...(f.aliases ?? [])]) foodMap.set(norm(n), f);
+  const compMap = new Map(okC.map(c => [norm(c.key), c.expands] as const));
   const keysOf = (per: Food['per']) =>
-    [...foodMap.values()].filter(f => f.per === per).map(f => f.key.toLowerCase()).sort(longestFirst);
+    [...foodMap].filter(([, f]) => f.per === per).map(([k]) => k).sort(longestFirst);
   return {
     foods: foodMap,
     composites: compMap,

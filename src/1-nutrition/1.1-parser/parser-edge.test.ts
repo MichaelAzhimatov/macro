@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { makeTable } from '../1.2-food-table';
 import { COMPOSITES, FOODS } from '../1.2-food-table/fixtures';
 import type { Food } from '../../0-core/0.1-data-model';
-import { price } from './index';
+import { price as priced } from './index';
+
+/** price() with unmatched flattened to its text, to keep expectations short. */
+const price = (text: string, t: Parameters<typeof priced>[1]) => {
+  const r = priced(text, t);
+  return { ...r, unmatched: r.unmatched.map(u => u.text) };
+};
+
 
 const table = makeTable(FOODS, COMPOSITES);
 
@@ -84,5 +91,50 @@ describe('1.1 parser edge cases', () => {
     expect(price('ate some pizza', table).unmatched).toEqual(['pizza']);
     expect(price('1 egg and wild honey', table).unmatched).toEqual(['wild honey']);
     expect(price('had oats for breakfast', table).unmatched).toEqual(['oats']);
+  });
+
+  it('matches y to ies plurals', () => {
+    const f = (key: string, per: 'g' | 'unit', cal: number): Food =>
+      ({ key, per, macros: { cal, protein: 0, carb: 0, fat: 0, sugar: 0, fiber: 0 }, source: 'label' });
+    const t = makeTable([f('blueberry', 'g', 0.6), f('raspberry', 'unit', 2), f('tray', 'unit', 9)], []);
+    expect(price('200g blueberries', t)).toMatchObject({ macros: { cal: 120 }, unmatched: [] });
+    expect(price('200g blueberry', t).macros.cal).toBe(120);
+    expect(price('30 raspberries', t)).toMatchObject({ macros: { cal: 60 }, unmatched: [] });
+    expect(price('2 trays', t).macros.cal).toBe(18);
+    expect(price('200g blueberries', t).used).toEqual([{ key: 'blueberry', text: '200g blueberries' }]);
+  });
+
+  it('prices an alias as its food and reports the real key', () => {
+    const yogurt = { ...table.foods.get('greek yogurt')!, aliases: ['greek', 'chobani'] };
+    const t = makeTable([...FOODS.filter(f => f.key !== 'greek yogurt'), yogurt], COMPOSITES);
+    for (const name of ['greek yogurt', 'greek', 'chobani']) {
+      const r = price(`200g ${name}`, t);
+      expect(r.macros.protein).toBe(20);
+      expect(r.used.map(u => u.key)).toEqual(['greek yogurt']);
+    }
+  });
+
+  it('tells quantity, no-amount and unknown misses apart', () => {
+    const kinds = (text: string) => priced(text, table).unmatched.map(u => `${u.kind}:${u.text}`);
+    expect(kinds('3 widgets')).toEqual(['quantity:3 widgets']);
+    expect(kinds('80g pita')).toEqual(['quantity:80g pita']);
+    expect(kinds('3 oats')).toEqual(['quantity:3 oats']);
+    expect(kinds('some quinoa')).toEqual(['no-amount:quinoa']);
+    expect(kinds('egg yolks')).toEqual(['no-amount:egg yolks']);
+    expect(kinds('1 egg with honey')).toEqual(['unknown:honey']);
+    expect(kinds('2 regular lunch')).toEqual(['quantity:2']);
+  });
+
+  it('treats number words as quantities, so the meal is blocked', () => {
+    const kinds = (text: string) => priced(text, table).unmatched.map(u => `${u.kind}:${u.text}`);
+    expect(kinds('three eggs')).toEqual(['quantity:three']);
+    expect(kinds('a dozen eggs')).toEqual(['quantity:dozen']);
+    expect(kinds('two bananas and 50g oats')).toEqual(['quantity:two']);
+    expect(kinds('no eggs today')).toEqual(['quantity:no']);
+    expect(kinds('a few sardines')).toEqual(['quantity:few']);
+    expect(kinds('a couple of eggs')).toEqual(['quantity:couple']);
+    expect(kinds('double egg')).toEqual(['quantity:double']);
+    expect(kinds('half-dozen eggs')).toEqual(['quantity:half', 'quantity:dozen']);
+    expect(kinds('1 egg with honey')).toEqual(['unknown:honey']);
   });
 });
