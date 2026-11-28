@@ -17,7 +17,7 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 1.7 | prices | Nutrition | 0.3 | done | C |
 | 2.1 | exercise-library | Training | 0.1 | done | A |
 | 2.2 | routines | Training | 2.1 | done | A |
-| 2.3 | live-session | Training | 2.2 | planned | |
+| 2.3 | live-session | Training | 2.2 | done | B |
 | 2.4 | rest-timer | Training | — | done | C |
 | 2.5 | progression | Training | 2.3 | planned | |
 | 3.1 | weight-trend | Progress | 0.1 | done | B |
@@ -42,4 +42,4 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 6.6 | today-screen | App | 1.3, 6.0, 6.5 | done | B |
 | 6.7 | my-foods | App | 1.2, 6.0, 6.5 | done | A |
 | 6.9 | onboarding | App | 5.2, 6.0, 6.5 | done | A |
-| 6.4 | workout-page | App | 6.0, 2.3, 2.4 | planned | |
+| 6.4 | workout-page | App | 6.0, 2.3, 2.4 | done | B |
