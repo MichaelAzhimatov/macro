@@ -3,7 +3,7 @@
 
 :root {
   --paper: #EFF2F1;  --card: #FFFFFF;  --ink: #141A18;  --ink-2: #5C6764;  --ink-3: #93A09C;
-  --rule: #D6DCDA;   --accent: #1D4E89; --good: #2F6B4F; --over: #B8860B;
+  --rule: #D6DCDA;   --accent: #1D4E89; --good: #2F6B4F; --over: #B8860B; --low: #7A4E8C;
   --accent-tint: rgba(29, 78, 137, 0.10);  --over-tint: rgba(184, 134, 11, 0.12);
 
   --f-head: 'Barlow Condensed', system-ui, sans-serif;
@@ -18,7 +18,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --paper: #0F1413; --card: #1A2120; --ink: #E8EDEB; --ink-2: #A3AEAB; --ink-3: #6E7A77;
-    --rule: #2A3331;  --accent: #6FA3E0; --good: #5FB088; --over: #E0B040;
+    --rule: #2A3331;  --accent: #6FA3E0; --good: #5FB088; --over: #E0B040; --low: #C29AD6;
     --accent-tint: rgba(111, 163, 224, 0.14); --over-tint: rgba(224, 176, 64, 0.14);
   }
 }
@@ -83,3 +83,23 @@ label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; 
 .chart text   { font: 600 var(--t-xs) var(--f-num); fill: var(--ink-3); }
 .chart .val   { fill: var(--ink); }
 .chart .hit   { fill: transparent; cursor: pointer; }
+
+/* macro meters and the calorie split */
+.meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3) var(--s-4); }
+.meter-head { flex-wrap: wrap; }
+.block > * + * { margin-top: var(--s-3); }
+.block { margin-block: var(--s-4); }
+.head-row { display: flex; justify-content: space-between; align-items: center; gap: var(--s-2); }
+.head-row .btn { min-height: 32px; padding: 0 var(--s-3); font-size: var(--t-xs); }
+.meter-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-2); }
+.meter-head .num { font: 600 var(--t-s)/1.2 var(--f-num); white-space: nowrap; }
+.meter-bar { height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; margin-top: var(--s-1); }
+.meter-bar i { display: block; height: 100%; border-radius: 3px; }
+.meter-bar .good { background: var(--good); } .meter-bar .high { background: var(--over); } .meter-bar .low { background: var(--low); }
+.split { display: flex; height: 10px; border-radius: 3px; overflow: hidden; background: var(--rule); }
+.split i { display: block; height: 100%; }
+.split .p, .split-key .p::before { background: var(--accent); }
+.split .c, .split-key .c::before { background: var(--good); }
+.split .f, .split-key .f::before { background: var(--over); }
+.split-key { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-1); font-size: var(--t-xs); color: var(--ink-2); }
+.split-key span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: var(--s-1); }

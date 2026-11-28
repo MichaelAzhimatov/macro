@@ -85,3 +85,30 @@ export const FilePicker = ({ label, accept, onText }: { label: string; accept: s
       }} />
   </label>
 );
+
+/** One macro against its target: name, numbers, and a bar. `state` colours the bar. */
+export const Meter = ({ label, text, ratio, state }: { label: string; text: string; ratio: number; state: 'good' | 'high' | 'low' }) => (
+  <div class="meter">
+    <div class="meter-head"><Label>{label}</Label><span class="num">{text}</span></div>
+    <div class="meter-bar"><i class={state} style={{ width: `${Math.round(Math.min(1, Math.max(0, ratio)) * 100)}%` }} /></div>
+  </div>
+);
+
+/** Where the calories come from: protein, carbs, fat as one bar with a key. Shares are 0–100. */
+export const Split = ({ protein, carb, fat }: { protein: number; carb: number; fat: number }) => (
+  <div>
+    <div class="split" role="img" aria-label={`Protein ${protein}%, carbs ${carb}%, fat ${fat}%`}>
+      <i class="p" style={{ width: `${protein}%` }} /><i class="c" style={{ width: `${carb}%` }} /><i class="f" style={{ width: `${fat}%` }} />
+    </div>
+    <div class="split-key"><span class="p">Protein {protein}%</span><span class="c">Carbs {carb}%</span><span class="f">Fat {fat}%</span></div>
+  </div>
+);
+
+/** A group of related pieces with even spacing inside and a gap around it. */
+export const Block = ({ children }: Kids) => <div class="block">{children}</div>;
+
+/** Meters laid out two per row. */
+export const Meters = ({ children }: Kids) => <div class="meters">{children}</div>;
+
+/** A heading with a small action on the right (e.g. "Home" + Settings). */
+export const HeadRow = ({ children }: Kids) => <div class="head-row">{children}</div>;
