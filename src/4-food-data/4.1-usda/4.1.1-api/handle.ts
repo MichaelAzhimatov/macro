@@ -1,5 +1,6 @@
 // 4.1.1 usda-api — fetch handler: GET /search, /food/:id, /barcode/:code (runs on Cloudflare Workers)
-import { searchUsda, type Db, type UsdaRow } from '../index';
+import { searchUsda, type UsdaRow } from '../search';
+import type { Db } from '../db';
 
 export interface ApiConfig { origin?: string }
 
