@@ -1,5 +1,5 @@
 // 1.2 food-table — the source of truth for every number: validated lookups (keys and aliases), longest-first
-import type { Composite, Food } from '../../0-core/0.1-data-model';
+import { MICRO_KEYS, type Composite, type Food } from '../../0-core/0.1-data-model';
 
 export interface FoodTable {
   foods: Map<string, Food>;  // every key and alias -> its food
@@ -26,6 +26,13 @@ function foodError(f: Food, seen: Set<string>): string | null {
   for (const [name, v] of Object.entries(f.macros)) {
     if (!Number.isFinite(v)) return `${who} has invalid ${name} (${v})`;
     if (v < 0) return `${who} has negative ${name} (${v})`;
+  }
+  if (f.micros !== undefined) {   // vitamins and minerals: optional, a missing key means unknown
+    if (!f.micros || typeof f.micros !== 'object' || Array.isArray(f.micros)) return `${who} micros must be an object`;
+    for (const [k, v] of Object.entries(f.micros)) {
+      if (!(MICRO_KEYS as readonly string[]).includes(k)) return `${who} has an unknown nutrient (${k})`;
+      if (!Number.isFinite(v) || (v as number) < 0) return `${who} has invalid ${k} (${v})`;
+    }
   }
   if (f.bare !== undefined && !(Number.isFinite(f.bare) && f.bare > 0)) return `${who} has invalid bare (${f.bare})`;
   if (f.aliases !== undefined && !(Array.isArray(f.aliases) && f.aliases.every(isName))) {

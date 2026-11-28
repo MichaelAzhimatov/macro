@@ -103,3 +103,24 @@ describe('1.2 food table', () => {
     expect(() => makeTable(r.foods, r.composites)).not.toThrow();
   });
 });
+
+describe('1.2 micros (vitamins and minerals)', () => {
+  const base = { key: 'x', per: 'g', source: 'label', macros: { cal: 1, protein: 0, carb: 0, fat: 0, sugar: 0, fiber: 0 } } as const;
+  const check = (micros: unknown) => validateFoods([{ ...base, micros } as never], []);
+
+  it('accepts optional micros, and none at all', () => {
+    expect(check({ vitD: 0.2, iron: 0, omega3: 0.01 }).errors).toEqual([]);
+    expect(check({}).errors).toEqual([]);
+    expect(check(undefined).errors).toEqual([]);
+    expect(check({ vitD: 0.2 }).foods[0]!.micros).toEqual({ vitD: 0.2 });
+  });
+  it('refuses negative, non-finite, unknown-key or non-object micros, with a reason', () => {
+    expect(check({ iron: -1 }).errors[0]).toMatch(/invalid iron/);
+    expect(check({ iron: NaN }).errors[0]).toMatch(/invalid iron/);
+    expect(check({ iron: null }).errors[0]).toMatch(/invalid iron/);   // unknown is a missing key, never null or 0
+    expect(check({ biotin: 5 }).errors[0]).toMatch(/unknown nutrient \(biotin\)/);
+    expect(check([1]).errors[0]).toMatch(/micros must be an object/);
+    expect(check('x').errors[0]).toMatch(/micros must be an object/);
+  });
+});
+
