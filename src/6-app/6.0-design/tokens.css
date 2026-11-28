@@ -70,3 +70,12 @@ label.btn { display: inline-flex; align-items: center; justify-content: center; 
 .setrow .label { min-width: 3.2em; }
 .setrow .btn { padding: 0 var(--s-3); }
 .setrow .btn:last-child { margin-left: auto; min-width: var(--tap); }
+
+.chart        { display: block; width: 100%; height: auto; touch-action: manipulation; outline-offset: 2px; }
+.chart .line  { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.chart .dot   { fill: var(--accent); }
+.chart .sel   { fill: var(--card); stroke: var(--accent); stroke-width: 3; }
+.chart .grid  { stroke: var(--rule); }
+.chart text   { font: 600 var(--t-xs) var(--f-num); fill: var(--ink-3); }
+.chart .val   { fill: var(--ink); }
+.chart .hit   { fill: transparent; cursor: pointer; }
