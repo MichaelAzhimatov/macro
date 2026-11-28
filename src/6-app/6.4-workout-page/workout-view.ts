@@ -1,0 +1,47 @@
+// 6.4 workout-page — what each Workout screen shows, as plain text and numbers
+import type { Day } from '../../0-core/0.1-data-model/index';
+import { searchExercises, type Library } from '../../2-training/2.1-exercise-library/index';
+import type { Routine } from '../../2-training/2.2-routines/index';
+import type { Session, SessionExercise, SessionSet } from '../../2-training/2.3-live-session/index';
+
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const daysBefore = (iso: string, n: number) => new Date(Date.parse(iso + 'T00:00:00Z') - n * 86_400_000).toISOString().slice(0, 10);
+const names = (day: Day) => (day.session?.name ?? '').split(' + ');   // a day with two workouts has "A + B"
+
+/** The cover: saved routines (with last-done date), the last workout, and sessions in the last 7 days. */
+export function coverView(routines: Routine[], days: Day[], today: string) {
+  const done = days.filter((d) => d.session && d.date <= today).sort((a, b) => b.date.localeCompare(a.date));
+  const last = done[0];
+  return {
+    routines: routines.map((r) => {
+      const when = done.find((d) => names(d).includes(r.name))?.date;
+      return { id: r.id, title: r.name, meta: `${plural(r.exercises.length, 'exercise')} · ${when ? `last done ${when}` : 'never done'}` };
+    }),
+    empty: routines.length ? null : 'No saved workouts yet — start a new one.',
+    last: last?.session ? `${last.session.name} · ${last.date}` : 'No workouts yet',
+    thisWeek: done.filter((d) => d.date > daysBefore(today, 7)).length,
+  };
+}
+
+/** Routine rows: exercise name, then "3 × 8-12 · 100 lb" (bodyweight when there is no load). */
+export const routineView = (r: Routine, lib: Library) =>
+  r.exercises.map((e) => ({
+    text: lib.byId.get(e.exerciseId)?.name ?? e.exerciseId,
+    meta: `${e.sets} × ${e.reps} · ${e.load ? `${e.load} lb` : 'bodyweight'}`,
+  }));
+
+/** "Set 1 · 145 lb × 10 · ✓" (bodyweight sets show reps only). */
+export const setLine = (s: SessionSet, j: number, bodyweight: boolean): string =>
+  `Set ${j + 1} · ${bodyweight ? `${s.reps} reps` : `${s.weight} lb × ${s.reps}`}${s.done ? ' · ✓' : ''}`;
+
+export const exerciseHeader = (e: SessionExercise): string => (e.variant ? `${e.name} (${e.variant})` : e.name);
+
+/** Exercises with a done set, done sets, and volume (weight × reps over done sets). */
+export function summaryView(s: Session) {
+  const used = s.exercises.filter((e) => !e.skipped && e.sets.some((r) => r.done));
+  const sets = used.flatMap((e) => e.sets.filter((r) => r.done));
+  return { exercises: used.length, sets: sets.length, volume: sets.reduce((v, r) => v + r.weight * r.reps, 0) };
+}
+
+export const searchRows = (lib: Library, q: string) =>
+  searchExercises(lib, q, 8).map((e) => ({ id: e.id, text: e.name, meta: `${e.equipment} · ${e.primary.join(', ')}` }));

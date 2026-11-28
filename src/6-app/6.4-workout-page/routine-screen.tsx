@@ -1,0 +1,43 @@
+// 6.4 workout-page — the Workout cover (routines, highlights) and a routine's own screen
+import { useState } from 'preact/hooks';
+import type { Library } from '../../2-training/2.1-exercise-library/index';
+import type { Routine } from '../../2-training/2.2-routines/index';
+import { Button, Card, Heading, Label, Row, Stat, StatGrid } from '../6.0-design/index';
+import { AddExercise } from './add-exercise';
+import { coverView, routineView } from './workout-view';
+import type { Day } from '../../0-core/0.1-data-model/index';
+
+export function Cover({ routines, days, today, onOpen, onNew }: {
+  routines: Routine[]; days: Day[]; today: string; onOpen: (id: string) => void; onNew: () => void;
+}) {
+  const v = coverView(routines, days, today);
+  return (
+    <main>
+      <Heading>Workout</Heading>
+      <StatGrid><Stat value={String(v.thisWeek)} caption="sessions this week" /></StatGrid>
+      <div><Label>Last: {v.last}</Label></div>
+      {v.empty && <div><Label>{v.empty}</Label></div>}
+      {v.routines.map((r) => <Card key={r.id} onTap={() => onOpen(r.id)}><Heading>{r.title}</Heading><Label>{r.meta}</Label></Card>)}
+      <Button onTap={onNew}>+ New workout</Button>
+    </main>
+  );
+}
+
+/** `extras` are exercises added for this session only (offered for saving at the end). */
+export function RoutineScreen({ routine, lib, extras, onAdd, onStart, onBack }: {
+  routine: Routine; lib: Library; extras: string[]; onAdd: (id: string) => void; onStart: () => void; onBack: () => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  return (
+    <main>
+      <Button ghost onTap={onBack}>← Workout</Button>
+      <Heading>{routine.name}</Heading>
+      {routineView(routine, lib).map((r, i) => <Row key={i} text={r.text} meta={r.meta} />)}
+      {extras.map((id, i) => <Row key={`x${i}`} text={lib.byId.get(id)?.name ?? id} meta="added for today" />)}
+      {adding
+        ? <AddExercise lib={lib} onPick={(id) => { onAdd(id); setAdding(false); }} onCancel={() => setAdding(false)} />
+        : <Button ghost onTap={() => setAdding(true)}>+ Add exercise</Button>}
+      <Button onTap={onStart}>Start</Button>
+    </main>
+  );
+}

@@ -1,0 +1,59 @@
+// 6.4 workout-page — one exercise per screen: set lines, add set, skip, move, add exercise, finish
+import type { ComponentChildren } from 'preact';
+import { useState } from 'preact/hooks';
+import type { Library } from '../../2-training/2.1-exercise-library/index';
+import {
+  addSet, completeSet, currentPosition, editSet, moveExercise, skipExercise, type Session,
+} from '../../2-training/2.3-live-session/index';
+import { Button, Heading, Label } from '../6.0-design/index';
+import { AddExercise } from './add-exercise';
+import { SetLine } from './set-line';
+import { exerciseHeader } from './workout-view';
+
+interface Props {
+  session: Session; lib: Library; at: number; setAt: (i: number) => void;
+  act: (f: (s: Session) => Session) => void; addAfter: (id: string, at: number) => void;
+  onFinish: () => void;
+  /** TODO(2.4): pass the rest timer once lane C's block is merged; it gets the rest seconds and a way to dismiss itself. */
+  restTimer?: (seconds: number, dismiss: () => void) => ComponentChildren;
+}
+
+export function ExerciseScreen({ session, lib, at, setAt, act, addAfter, onFinish, restTimer }: Props) {
+  const [rest, setRest] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false);
+  const n = session.exercises.length, e = session.exercises[at];
+  const open = (s: Session) => { const p = currentPosition(s); if (p) setAt(p.exercise); };   // the next undone set's exercise
+  const done = (j: number) => {
+    const s = e!.sets[j]!;
+    const next = completeSet(session, at, j, { weight: s.weight, reps: s.reps }, new Date());
+    act(() => next);
+    setRest(e!.target.restSec);
+    if (next.exercises[at]!.sets.every((r) => r.done)) open(next);   // last set done: the next exercise opens by itself
+  };
+  const move = (to: number) => { act((s) => moveExercise(s, at, to)); setAt(to); };
+  return (
+    <main>
+      <div>
+        <Button ghost onTap={() => setAt(Math.max(0, at - 1))}>‹</Button>
+        <Label>{n ? `${at + 1} / ${n}` : 'no exercises'}</Label>
+        <Button ghost onTap={() => setAt(Math.min(n - 1, at + 1))}>›</Button>
+      </div>
+      {e && <Heading>{exerciseHeader(e)}</Heading>}
+      {rest !== null && restTimer?.(rest, () => setRest(null))}
+      {e?.skipped && <div><Label>Skipped</Label> <Button ghost onTap={() => act((s) => skipExercise(s, at, false))}>Undo skip</Button></div>}
+      {e && !e.skipped && e.sets.map((s, j) => (
+        <SetLine key={j} n={j} set={s} bodyweight={!!e.bodyweight}
+          onChange={(v) => act((x) => editSet(x, at, j, v))} onDone={() => done(j)} />
+      ))}
+      {e && !e.skipped && <Button ghost onTap={() => act((s) => addSet(s, at))}>+ Add set</Button>}
+      {e && !e.skipped && <Button ghost onTap={() => { const s = skipExercise(session, at); act(() => s); open(s); }}>Skip exercise</Button>}
+      {e && at > 0 && <Button ghost onTap={() => move(at - 1)}>Move up</Button>}
+      {e && at < n - 1 && <Button ghost onTap={() => move(at + 1)}>Move down</Button>}
+      {adding
+        ? <AddExercise lib={lib} onPick={(id) => { addAfter(id, at + 1); setAdding(false); setAt(at + 1); }} onCancel={() => setAdding(false)} />
+        : <Button ghost onTap={() => setAdding(true)}>+ Add exercise</Button>}
+      {!currentPosition(session) && n > 0 && <div><Label>All sets done</Label></div>}
+      <Button onTap={onFinish}>Finish workout</Button>
+    </main>
+  );
+}

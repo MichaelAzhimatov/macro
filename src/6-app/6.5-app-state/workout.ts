@@ -29,6 +29,8 @@ export function addWorkout(days: Day[], date: string, patch: { training: Day['tr
   return { days: [...days.filter((d) => d.date !== date), day].sort((a, b) => a.date.localeCompare(b.date)), day };
 }
 
+export type WorkoutApi = ReturnType<typeof workoutActions>;
+
 export function workoutActions(store: Store, now: () => Date, setDays: (d: Day[]) => void) {
   const lib = makeLibrary();
   let routines = store.loadList('routines', validateRoutines);
