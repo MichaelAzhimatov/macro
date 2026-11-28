@@ -1,0 +1,41 @@
+// 2.3 live-session — the shape of a workout in progress, and how one starts (prefilled from last time)
+import type { Day } from '../../0-core/0.1-data-model/index';
+import type { Library } from '../2.1-exercise-library/index';
+import { lastPerformance, type Routine, type RoutineExercise } from '../2.2-routines/index';
+
+// Everything here is plain JSON (ISO time strings, no Dates or Maps), so a running session can be stored and restored.
+export interface SessionSet { weight: number; reps: number; done: boolean; at?: string }
+export type Target = Omit<RoutineExercise, 'exerciseId'>;
+export interface SessionExercise {
+  exerciseId: string; name: string; variant?: string; target: Target; sets: SessionSet[];
+  bodyweight?: true;   // logged with weight 0
+  skipped?: true;
+}
+export interface Session { routineId?: string; name: string; startedAt: string; exercises: SessionExercise[]; finishedAt?: string }
+
+/** Reps for a new row: the number, or the low end of a range like "8-12". */
+const lowEnd = (r: number | string) => (typeof r === 'number' ? r : parseInt(r, 10));
+const row = (weight: number, reps: number): SessionSet => ({ weight, reps, done: false });
+
+/** One exercise with `target.sets` empty rows (the routine's load, or 0, and its reps). */
+export function makeEntry(lib: Library, exerciseId: string, target: Target, variant?: string): SessionExercise {
+  const info = lib.byId.get(exerciseId);
+  return {
+    exerciseId, name: info?.name ?? exerciseId, ...(variant ? { variant } : {}), target,
+    sets: Array.from({ length: target.sets }, () => row(target.load ?? 0, lowEnd(target.reps))),
+    ...(info?.kind === 'bodyweight' ? { bodyweight: true as const } : {}),
+  };
+}
+
+/** A session with no routine ("just train"). */
+export const newSession = (name: string, now: Date): Session => ({ name, startedAt: now.toISOString(), exercises: [] });
+
+/** One entry per routine exercise; rows copy last time's sets (exact matches only), else the routine's target. */
+export function startSession(routine: Routine, days: Day[], lib: Library, now: Date): Session {
+  const exercises = routine.exercises.map(({ exerciseId, ...target }) => {
+    const entry = makeEntry(lib, exerciseId, target);
+    const last = lastPerformance(days, lib, exerciseId);
+    return last ? { ...entry, sets: last.sets.map(([w, r]) => row(w, r)) } : entry;
+  });
+  return { ...newSession(routine.name, now), routineId: routine.id, exercises };
+}
