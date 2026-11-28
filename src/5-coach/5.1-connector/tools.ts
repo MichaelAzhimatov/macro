@@ -34,6 +34,22 @@ const plainObject = (v: unknown, what: string): Args => {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) throw new ToolError(`${what} must be an object`);
   return v as Args;
 };
+const MACRO_KEYS = ['cal', 'protein', 'carb', 'fat', 'sugar', 'fiber'] as const;
+const SOURCES = ['label', 'measured', 'usda', 'reference'];
+/** Copy only the fields a Food has, so nothing else the caller sent is ever stored. */
+function pickFood(raw: unknown): Food {
+  const f = plainObject(raw, 'food');
+  const m = plainObject(f.macros, 'food.macros');
+  if (!MACRO_KEYS.every((k) => typeof m[k] === 'number')) throw new ToolError(`food.macros needs numbers for ${MACRO_KEYS.join(', ')}`);
+  if (!SOURCES.includes(f.source as string)) throw new ToolError(`food.source must be one of ${SOURCES.join(', ')}`);
+  return {
+    key: f.key as string, per: f.per as Food['per'], source: f.source as Food['source'],
+    macros: Object.fromEntries(MACRO_KEYS.map((k) => [k, m[k]])) as unknown as Food['macros'],
+    ...(f.bare === undefined ? {} : { bare: f.bare as number }),
+    ...(f.aliases === undefined ? {} : { aliases: f.aliases as string[] }),
+    ...(f.note === undefined ? {} : { note: f.note as string }),
+  };
+}
 const LISTS = { review: validateReviewItems, health: validateHealth, action: validateActions } as const;
 const LIST_NAME = { review: 'review', health: 'health', action: 'actions' } as const;
 type ListKind = keyof typeof LISTS;
@@ -101,7 +117,7 @@ export const TOOLS: Tool[] = [
     description: 'Add or replace one food in the owner\'s food table. Macros are per gram (per "g") or per item (per "unit"); source is label, measured, usda or reference.',
     inputSchema: { type: 'object', properties: { food: { type: 'object', description: '{key, per, macros:{cal,protein,carb,fat,sugar,fiber}, source, bare?, aliases?, note?}' } }, required: ['food'] },
     async run(a, c) {
-      const food = plainObject(a.food, 'food') as unknown as Food;
+      const food = pickFood(a.food);
       const key = String(food.key ?? '').trim().toLowerCase();
       const table = await modify(c.db, 'foods', '', () => ({ foods: [] as Food[], composites: [] as Composite[] }), (t) => {
         const next = [...t.foods.filter((f) => f.key.toLowerCase() !== key), food];

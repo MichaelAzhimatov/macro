@@ -116,3 +116,30 @@ it('gives up after three lost races and says so', async () => {
   expect(res.isError).toBe(true);
   expect(res.content[0]!.text).toContain('try again');
 });
+
+it('stores only the known, validated fields of a food', async () => {
+  const messy = { ...food('banana', 1, 0.01), evil: 'x'.repeat(5000), macros: { cal: 1, protein: 0.01, carb: 0, fat: 0, sugar: 0, fiber: 0, junk: 99 }, note: 'ripe' };
+  expect((await tool('add_food', { food: messy })).isError).toBe(false);
+  const stored = ((await getRow(db, 'foods', ''))!.value as { foods: Record<string, unknown>[] }).foods.find((f) => f.key === 'banana')!;
+  expect(stored).toEqual({ key: 'banana', per: 'g', macros: { cal: 1, protein: 0.01, carb: 0, fat: 0, sugar: 0, fiber: 0 }, source: 'label', note: 'ripe' });
+  for (const bad of [{ ...food('x', 1, 1), source: 'rumour' }, { ...food('x', 1, 1), note: 'n'.repeat(501) }, { ...food('x', 1, 1), macros: { cal: 1 } }, { ...food('k'.repeat(81), 1, 1) }])
+    expect((await tool('add_food', { food: bad })).isError, JSON.stringify(bad).slice(0, 60)).toBe(true);
+});
+
+it('stops a list from growing past 1 MB, keeping what was saved', async () => {
+  let refused = false;
+  for (let i = 0; i < 14 && !refused; i++) {
+    const r = await tool('save_item', { kind: 'health', item: { id: `h${i}`, kind: 'protocol', title: 't', status: 'active', start: '2026-11-01', notes: 'n'.repeat(90_000) } });
+    refused = r.isError;
+    if (refused) expect(r.data.error).toMatch(/too large/i);
+  }
+  expect(refused).toBe(true);
+  expect(((await getRow(db, 'list', 'health'))!.value as unknown[]).length).toBeGreaterThan(5);
+});
+
+it('counts the /mcp body in bytes and caps batches at 20', async () => {
+  expect((await post('é'.repeat(60_000))).status).toBe(413); // 60k characters, 120 KB
+  const ping = (n: number) => Array.from({ length: n }, (_, i) => ({ jsonrpc: '2.0', id: i, method: 'ping' }));
+  expect((await post(ping(20))).status).toBe(200);
+  expect((await post(ping(21))).status).toBe(400);
+});

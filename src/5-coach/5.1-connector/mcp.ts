@@ -1,9 +1,11 @@
 // 5.1 connector — stateless MCP over Streamable HTTP: JSON-RPC in a POST, JSON out; no sessions, no streams
+import { readBody } from '../../0-core/0.4-sync-server';
 import { ToolError, type Ctx } from './context';
 import type { Tool } from './tools';
 
 const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26'];
-const MAX_BODY = 100_000;
+const MAX_BODY = 100_000; // bytes
+const MAX_BATCH = 20;
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: unknown; params?: Record<string, unknown> };
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -45,13 +47,13 @@ export async function handleMcp(request: Request, tools: Tool[], c: Ctx, origins
   const origin = request.headers.get('origin');
   if (origin && !origins.includes(origin)) return json({ error: 'origin not allowed' }, 403);
   if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405, { allow: 'POST' });
-  if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY) return json({ error: 'body too large' }, 413);
-  const body = await request.text();
-  if (body.length > MAX_BODY) return json({ error: 'body too large' }, 413);
+  const body = await readBody(request, MAX_BODY);
+  if (body === null) return json({ error: 'body too large' }, 413);
   let parsed: unknown;
   try { parsed = JSON.parse(body); } catch { return json(fail(null, -32700, 'parse error'), 400); }
   const batch = Array.isArray(parsed);
   const msgs = (batch ? parsed : [parsed]) as Rpc[];
+  if (msgs.length > MAX_BATCH) return json(fail(null, -32600, `at most ${MAX_BATCH} requests per batch`), 400);
   const replies = [];
   for (const m of msgs) {
     const isNotification = typeof m === 'object' && m !== null && !('id' in m) && typeof m.method === 'string';

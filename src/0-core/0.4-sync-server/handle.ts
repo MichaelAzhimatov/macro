@@ -3,7 +3,8 @@ import { daysReader, foodsReader, targetsReader, listReader } from '../0.2-stora
 import { isValidIso } from '../0.3-import-export';
 import { authorized } from './auth';
 import type { Db } from './db';
-import { getDays, getRow, putRow } from './repo';
+import { readBody } from './body';
+import { getDays, getRow, putRow, TooLargeError } from './repo';
 
 export interface DataEnv { OWNER_TOKEN?: string; APP_ORIGIN?: string }
 /** One validator per list name, injected so core never imports feature blocks. */
@@ -11,7 +12,6 @@ export type ListValidators = Record<string, (raw: unknown) => { items: unknown[]
 /** Reads one parsed PUT body into a clean value; `value: null` means "refuse". */
 type Read = (body: unknown) => { value: unknown; errors: string[] };
 
-const MAX_BODY = 1_000_000; // bytes
 const isPlain = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** True for a cleaned value that holds nothing: no items, or foods and composites both empty. */
 const isEmpty = (v: unknown): boolean =>
@@ -42,24 +42,11 @@ function target(seg: string[], lists: ListValidators): { kind: string; key: stri
   return null;
 }
 
-/** The body as text, or null when it is over MAX_BODY bytes (checked up front and while streaming). */
-async function readBody(request: Request): Promise<string | null> {
-  if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY) return null;
-  const reader = request.body?.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  while (reader) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > MAX_BODY) { await reader.cancel(); return null; }
-    chunks.push(value);
-  }
-  return new TextDecoder().decode(await new Blob(chunks as BlobPart[]).arrayBuffer());
-}
-
 export async function handle(request: Request, db: Db, env: DataEnv, lists: ListValidators = {}): Promise<Response> {
-  try { return await route(request, db, env, lists); } catch { return reply({ error: 'internal error' }, 500, { vary: 'origin' }); }
+  try { return await route(request, db, env, lists); } catch (e) {
+    if (e instanceof TooLargeError) return reply({ error: 'value over 1 MB' }, 413, { vary: 'origin' });
+    return reply({ error: 'internal error' }, 500, { vary: 'origin' });
+  }
 }
 
 async function route(request: Request, db: Db, env: DataEnv, lists: ListValidators): Promise<Response> {

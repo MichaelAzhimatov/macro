@@ -11,10 +11,10 @@
     "check": "npm run typecheck && npm test"
   },
   "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.4.0",
     "preact": "^10.29.8"
   },
   "devDependencies": {
-    "@cloudflare/workers-oauth-provider": "1.4.0",
     "@preact/preset-vite": "^2.10.6",
     "@types/node": "^22.20.7",
     "typescript": "^5.9.3",

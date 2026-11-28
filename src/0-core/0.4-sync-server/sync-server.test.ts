@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, expect, it } from 'vitest';
 import { emptyDay } from '../0.1-data-model';
-import { handle, nodeDb, type DataEnv, type Db } from './index';
+import { getRow, handle, nodeDb, putRow, type DataEnv, type Db } from './index';
 
 const env: DataEnv = { OWNER_TOKEN: 'secret-token', APP_ORIGIN: 'https://app.test' };
 const lists = { review: (raw: unknown) => (Array.isArray(raw) ? { items: raw, errors: [] } : { items: [], errors: ['no list'] }) };
@@ -149,4 +149,10 @@ it('allows If-Match through CORS preflight', async () => {
   const r = await call('/days', 'OPTIONS', undefined, null);
   expect(r.headers.get('access-control-allow-headers')).toBe('authorization, content-type, if-match, if-none-match');
   expect(r.headers.get('access-control-allow-methods')).toBe('GET, PUT');
+});
+
+it('refuses to store a value over 1 MB, whoever asks', async () => {
+  const huge = { foods: [], composites: [], pad: 'x'.repeat(1_000_001) };
+  await expect(putRow(db, 'foods', '', huge, null)).rejects.toThrow(/too large/i);
+  expect(await getRow(db, 'foods', '')).toBeUndefined();
 });

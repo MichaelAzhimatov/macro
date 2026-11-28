@@ -1,6 +1,6 @@
 // 5.1 connector — what every tool needs: the database, the owner's local date/time, and loaders
 import { emptyDay, type Day, type Targets } from '../../0-core/0.1-data-model';
-import { getDays, getRow, putRow, type Db } from '../../0-core/0.4-sync-server';
+import { getDays, getRow, putRow, TooLargeError, type Db } from '../../0-core/0.4-sync-server';
 import { makeTable, validateFoods, type FoodTable } from '../../1-nutrition/1.2-food-table';
 import type { Composite, Food } from '../../0-core/0.1-data-model';
 
@@ -54,7 +54,12 @@ export async function modify<T>(db: Db, kind: string, key: string, empty: () => 
     const row = await getRow(db, kind, key);
     const value = (row?.value as T | undefined) ?? empty();
     change(value);
-    if (await putRow(db, kind, key, value, row?.updated_at ?? null)) return value;
+    try {
+      if (await putRow(db, kind, key, value, row?.updated_at ?? null)) return value;
+    } catch (e) {
+      if (e instanceof TooLargeError) throw new ToolError('not saved: too large (over 1 MB); remove old entries first');
+      throw e;
+    }
   }
   throw new ToolError('not saved: the log kept changing under me, try again');
 }

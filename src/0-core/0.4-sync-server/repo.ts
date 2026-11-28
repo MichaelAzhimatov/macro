@@ -1,7 +1,12 @@
 // 0.4 sync-server — the only SQL on user_data; shared by the HTTP routes and the 5.1 connector
+import { MAX_BODY } from './body';
 import type { Db } from './db';
 
 const OWNER = 'owner'; // single owner until sharing arrives
+/** A value is over the size every door allows. */
+export class TooLargeError extends Error {
+  constructor() { super('value too large to store (over 1 MB)'); }
+}
 type Row = { body: string; updated_at: string };
 
 export async function getRow(db: Db, kind: string, key: string): Promise<{ value: unknown; updated_at: string } | undefined> {
@@ -18,6 +23,7 @@ export async function putRow(db: Db, kind: string, key: string, value: unknown, 
   let updated_at = new Date().toISOString();
   if (expected && updated_at <= expected) updated_at = new Date(Date.parse(expected) + 1).toISOString();
   const body = JSON.stringify(value);
+  if (new TextEncoder().encode(body).length > MAX_BODY) throw new TooLargeError(); // checked here so no door can bypass it
   const rows = expected === null
     ? await db.all('insert into user_data (owner_id, kind, key, body, updated_at) values (?, ?, ?, ?, ?) on conflict (owner_id, kind, key) do nothing returning updated_at', [OWNER, kind, key, body, updated_at])
     : await db.all('update user_data set body = ?, updated_at = ? where owner_id = ? and kind = ? and key = ? and updated_at = ? returning updated_at', [body, updated_at, OWNER, kind, key, expected]);
