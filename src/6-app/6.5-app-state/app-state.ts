@@ -75,3 +75,5 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
   const reload = () => { days = store.loadDays(); };   // call on focus / visibilitychange
   return { snapshot, logMeal, deleteMeal, logWeight, saveFood, deleteFood, saveTargets, reload, workout: w, importDays, importFoods, exportAll, confirmAlias: names.confirmAlias, addCustomExercise: names.addCustomExercise };
 }
+
+export type App = ReturnType<typeof createApp>;
