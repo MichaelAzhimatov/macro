@@ -41,14 +41,39 @@ three levels deep.
 
 ### Home
 
+Modelled on the original "Training Brief": a cover with the key numbers and what
+needs doing, then one card per section. Each card shows a one-line summary; tap to
+go in.
+
 ```
 HOME (cover)
-  highlights: calories left · protein left · warnings (only if any)
+  highlights: calories left · protein left · weight (14-day mean) · goal
+  action items: next decision + date · open to-dos (only if any)
   [ what did you eat? ]
-  ├─ Food      → today's meals → one meal (edit / delete)
-  ├─ Today     → training brief, weigh-in, sleep, notes
-  └─ Progress  → weight · body · lifts · 14-day review data
+  │
+  ├─ 1 Today     → today's meals, macros left, warnings, weigh-in, sleep, notes
+  │                └ My foods: food table with provenance, standard meals
+  ├─ 2 Workout   → opens the Workout page (same as swiping right)
+  ├─ 3 Plan      → current program: split, routines, loads, progression rules,
+  │                staged additions, return-to-training phases
+  ├─ 4 Review    → the whole system: each input marked settled or open,
+  │                with what to do; supplements keep / skip
+  ├─ 5 Health    → injuries and illnesses (tagged in the log), protocols,
+  │                red flags, appointments and tests to book
+  └─ 6 Progress  → weight trend, body measurements, photos, lift progress,
+                   check-in protocol, history and archive
 ```
+
+**Where sections 3–5 come from:** the coach (the user's Claude chat, through the
+connector) writes them during the 14-day review, as structured items, not free
+pages. The app only stores and shows them. Nothing personal is hard-coded.
+
+| Item type | Fields |
+|---|---|
+| Review item | title, status (settled / open), summary, what to do, date |
+| Action item | title, due date, status |
+| Health entry | kind (injury / illness / protocol), status, start, end, notes |
+| Plan | routines, rules, staged additions with start weeks |
 
 ### Workout
 

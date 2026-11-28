@@ -21,6 +21,9 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 3.1 | weight-trend | Progress | 0.1 | planned | |
 | 3.2 | lift-progress | Progress | 2.3 | planned | |
 | 3.3 | review-data | Progress | 1.3, 3.1, 3.2 | planned | |
+| 3.4 | review-items | Progress | 0.1 | planned | |
+| 3.5 | health | Progress | 0.1 | planned | |
+| 3.6 | action-items | Progress | 0.1 | planned | |
 | 4.1 | usda | Food data | 1.2 | planned | |
 | 4.2 | open-food-facts | Food data | 1.2 | planned | |
 | 4.3 | barcode | Food data | 4.1, 4.2 | planned | |
