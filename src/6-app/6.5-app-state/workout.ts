@@ -6,6 +6,7 @@ import { validateRoutines, type Routine } from '../../2-training/2.2-routines/in
 import {
   addExercise, applyToRoutine, finishSession, makeEntry, newSession, startSession, type Session,
 } from '../../2-training/2.3-live-session/index';
+import { routineActions } from './routine-save';
 import { validateSession } from './session-store';
 import { localDate } from './state';
 
@@ -64,5 +65,6 @@ export function workoutActions(store: Store, now: () => Date, setDays: (d: Day[]
     }
     keep(null);
   };
-  return { lib, routines: () => routines, session: () => session, start, change, addToSession, finish, discard };
+  const { saveRoutine, deleteRoutine } = routineActions(store, (r) => { routines = r; });
+  return { lib, routines: () => routines, session: () => session, start, change, addToSession, finish, discard, saveRoutine, deleteRoutine };
 }
