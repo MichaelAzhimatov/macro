@@ -37,6 +37,8 @@ button, input { font: inherit; color: inherit; }
 label.btn { display: inline-flex; align-items: center; justify-content: center; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fields4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-2); }
+.fields4 .input { width: 100%; min-width: 0; }
 .input  { width: 100%; min-height: var(--tap); padding: 0 var(--s-3); border: 1px solid var(--rule);
           border-radius: var(--radius); background: var(--card); font-size: var(--t-m); }
 .h      { font: 700 var(--t-l)/1 var(--f-head); text-transform: uppercase; letter-spacing: .02em; margin: 0; }
