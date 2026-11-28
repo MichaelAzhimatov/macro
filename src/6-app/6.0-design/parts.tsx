@@ -44,3 +44,23 @@ export const TextBox = ({ placeholder, onSubmit }: { placeholder: string; onSubm
     <input class="input" name="t" placeholder={placeholder} autocomplete="off" enterkeyhint="done" />
   </form>
 );
+
+/** A labelled, controlled text input for forms. */
+export const Field = ({ label, value, onInput, hint, inputMode }: {
+  label: string; value: string; onInput: (v: string) => void; hint?: string; inputMode?: 'text' | 'decimal';
+}) => (
+  <label>
+    <Label>{label}</Label>
+    <input class="input" value={value} placeholder={hint} inputMode={inputMode} autocomplete="off"
+      onInput={(e) => onInput(e.currentTarget.value)} />
+  </label>
+);
+
+/** A row of options, one selected. */
+export const Choice = ({ options, value, onPick }: { options: string[]; value: string; onPick: (v: string) => void }) => (
+  <div class="tabs" role="group">
+    {options.map((o) => (
+      <button key={o} class={o === value ? 'btn' : 'btn ghost'} aria-pressed={o === value} onClick={() => onPick(o)}>{o}</button>
+    ))}
+  </div>
+);
