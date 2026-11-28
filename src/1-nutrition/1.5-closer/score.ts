@@ -1,14 +1,17 @@
 // 1.5 closer — scores an end-of-day total against targets and words what it misses
 import type { Macros, Targets } from '../../0-core/0.1-data-model';
 
+/** A miss as a share of its target; a target of 0 has no scale, so that term is skipped. */
+const rel = (miss: number, target: number) => (target > 0 ? miss / target : 0);
+
 /** Lower is better. */
 export function score(e: Macros, t: Targets, parts: number): number {
-  return 3 * Math.abs(e.cal - t.cal) / t.cal
-    + 3 * Math.max(0, t.protein - e.protein) / t.protein
-    + Math.abs(e.carb - t.carb) / t.carb
-    + 1.5 * Math.max(0, e.fat - t.fat) / t.fat
-    + Math.max(0, e.sugar - t.sugarMax) / t.sugarMax
-    + Math.max(0, t.fiberMin - e.fiber) / t.fiberMin
+  return 3 * rel(Math.abs(e.cal - t.cal), t.cal)
+    + 3 * rel(Math.max(0, t.protein - e.protein), t.protein)
+    + rel(Math.abs(e.carb - t.carb), t.carb)
+    + 1.5 * rel(Math.max(0, e.fat - t.fat), t.fat)
+    + rel(Math.max(0, e.sugar - t.sugarMax), t.sugarMax)
+    + rel(Math.max(0, t.fiberMin - e.fiber), t.fiberMin)
     + 0.04 * parts;
 }
 

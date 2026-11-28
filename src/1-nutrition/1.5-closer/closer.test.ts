@@ -1,5 +1,6 @@
 // 1.5 closer — tests
 import { describe, expect, it } from 'vitest';
+import { ZERO } from '../../0-core/0.1-data-model';
 import type { Macros, Targets } from '../../0-core/0.1-data-model';
 import { makeTable } from '../1.2-food-table';
 import { COMPOSITES, FOODS } from '../1.2-food-table/fixtures';
@@ -64,6 +65,25 @@ describe('1.5 closer', () => {
     expect(() => closers(current, targets, table, [{ key: 'nope', qty: [1] }])).toThrow(/nope/);
   });
 
+  it('returns nothing for topN of 0 or less', () => {
+    expect(closers(current, targets, table, grid, 0)).toEqual([]);
+    expect(closers(current, targets, table, grid, -2)).toEqual([]);
+  });
+
+  it('skips a score term whose target is 0 instead of dividing by it', () => {
+    const r = closers(current, { ...targets, sugarMax: 0 }, table, grid, 5);
+    expect(r).toHaveLength(5);
+    for (const c of r) for (const v of Object.values(c.end)) expect(Number.isFinite(v)).toBe(true);
+  });
+
+  it('sums exact values and rounds only for display', () => {
+    const two = [{ key: 'milk', qty: [0, 161] }, { key: 'oats', qty: [0, 21] }];
+    const both = closers(ZERO, { ...targets, cal: 160 }, table, two, 10)
+      .find(c => c.parts.length === 2)!;
+    expect(both.add.cal).toBe(160);          // 80.5 + 79.8 = 160.3, not 81 + 80
+    expect(both.end.cal).toBe(160);
+  });
+
   it('is fast on a 7-item grid', () => {
     const big = ['chicken', 'greek yogurt', 'oats', 'banana', 'egg', 'apple', 'rice']
       .map(key => ({ key, qty: [0, 1, 2, 3].map(n => n * (table.foods.get(key)!.per === 'g' ? 40 : 1)) }));
@@ -72,6 +92,6 @@ describe('1.5 closer', () => {
     const ms = performance.now() - t0;
     console.log(`closer 4^7 combos: ${ms.toFixed(1)} ms`);
     expect(r.length).toBe(3);
-    expect(ms).toBeLessThan(500);
+    expect(ms).toBeLessThan(150);
   });
 });

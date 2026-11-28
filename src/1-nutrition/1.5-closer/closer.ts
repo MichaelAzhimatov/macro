@@ -11,6 +11,10 @@ interface Option { part: string; m: Macros }
 
 const KEYS = Object.keys(ZERO) as (keyof Macros)[];
 
+/** Round for display only: whole numbers, fiber to 1 decimal. */
+const show = (m: Macros): Macros =>
+  ({ ...Object.fromEntries(KEYS.map(k => [k, Math.round(m[k])])), fiber: Math.round(m.fiber * 10) / 10 }) as unknown as Macros;
+
 /** Price every non-zero quantity of every grid item once. */
 function options(grid: GridItem[], table: FoodTable): Option[][] {
   return grid.map(({ key, qty }) => {
@@ -20,12 +24,13 @@ function options(grid: GridItem[], table: FoodTable): Option[][] {
       const part = food.per === 'g' ? `${q}g ${key}` : `${q} ${key}`;
       const r = price(part, table);
       if (r.unmatched.length) throw new Error(`closer: cannot price "${part}"`);
-      return { part, m: r.macros };
+      return { part, m: r.exact };
     });
   });
 }
 
 export function closers(current: Macros, t: Targets, table: FoodTable, grid: GridItem[], topN = 3): Closer[] {
+  if (topN <= 0) return [];
   const opts = options(grid, table);
   const best: (Closer & { s: number })[] = [];
   const seen = new Set<string>();
@@ -42,7 +47,7 @@ export function closers(current: Macros, t: Targets, table: FoodTable, grid: Gri
     const id = [...stack].sort().join('|');
     if (seen.has(id)) return;
     seen.add(id);
-    best.push({ parts: [...stack], add: { ...add }, end, misses: misses(end, t), s });
+    best.push({ parts: [...stack], add: show(add), end: show(end), misses: misses(end, t), s });
     best.sort((a, b) => a.s - b.s);
     if (best.length > topN) seen.delete([...best.pop()!.parts].sort().join('|'));
   };
