@@ -13,7 +13,10 @@ export function LogBox({ table, onLog, now = () => new Date() }: Props) {
   const log = (meal: Meal) => { onLog(meal); setText(''); };
   return (
     <div>
-      <TextBox placeholder="what did you eat?" onSubmit={setText} />
+      <TextBox
+        placeholder="what did you eat?"
+        onSubmit={(t) => { setText(t); return 'meal' in prepareMeal(t, table, now()); }}
+      />
       {result && 'unmatched' in result && (
         <Flag>Not in your foods: {result.unmatched.join(', ') || text}</Flag>
       )}
