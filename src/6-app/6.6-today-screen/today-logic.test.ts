@@ -1,17 +1,17 @@
 // 6.6 today-screen — tests for the pure logic (the component is not rendered: no jsdom)
 import { describe, expect, it } from 'vitest';
 import type { Meal, Targets } from '../../0-core/0.1-data-model/index';
-import { mealLine, todayRows } from './index';
+import { mealMeta, todayRows } from './index';
 
 const T: Targets = { cal: 2000, protein: 100, carb: 200, fat: 70, sugarMax: 40, fiberMin: 30 };
 const meal = (o: Partial<Meal> = {}): Meal => ({ at: '08:00', name: 'oats', cal: 300, protein: 10, carb: 50, fat: 5, sugar: 1, fiber: 4, q: 100, ...o });
 
-describe('6.6 mealLine', () => {
-  it('shows time, name and macros', () => {
-    expect(mealLine(meal())).toBe('08:00 · oats · 300 cal · 10p 50c 5f');
+describe('6.6 mealMeta', () => {
+  it('shows time, calories and macros', () => {
+    expect(mealMeta(meal())).toBe('08:00 · 300 cal · 10p 50c 5f');
   });
   it('shows a dash when the time is unknown', () => {
-    expect(mealLine(meal({ at: null }))).toMatch(/^– · oats/);
+    expect(mealMeta(meal({ at: null }))).toMatch(/^– · 300 cal/);
   });
 });
 

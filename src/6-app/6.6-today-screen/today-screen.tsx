@@ -2,8 +2,8 @@
 import { useState } from 'preact/hooks';
 import type { Meal } from '../../0-core/0.1-data-model/index';
 import { validWeight, type Snapshot } from '../6.5-app-state/index';
-import { Button, Card, Flag, Heading, Label, Stat, TextBox } from '../6.0-design/index';
-import { mealLine, todayRows } from './today-logic';
+import { Button, Card, Flag, Heading, Label, Row, Stat, StatGrid, TextBox } from '../6.0-design/index';
+import { mealMeta, todayRows } from './today-logic';
 
 interface Props {
   snapshot: Snapshot;
@@ -21,13 +21,15 @@ export function TodayScreen({ snapshot: s, onBack, onDelete, onWeigh }: Props) {
     <main>
       <Button ghost onTap={onBack}>← Home</Button>
       <Heading>Today</Heading>
-      {todayRows(meals, s.targets).map((r) => (
-        <Stat key={r.name} value={String(r.eaten)} caption={`${r.name} · of ${r.target} · ${r.left} left`} over={r.over} />
-      ))}
+      <StatGrid>
+        {todayRows(meals, s.targets).map((r) => (
+          <Stat key={r.name} value={String(r.left)} caption={`${r.name} left · of ${r.target}`} over={r.over} />
+        ))}
+      </StatGrid>
       {meals.length === 0 && <Label>Nothing logged today</Label>}
       {meals.map((m, i) => (
         <Card key={i}>
-          <Label>{mealLine(m)}</Label>
+          <Row text={m.name} meta={mealMeta(m)} />
           <Button ghost onTap={() => (sure === i ? (setSure(null), onDelete(i, m)) : setSure(i))}>
             {sure === i ? 'Tap again to delete' : 'Delete'}
           </Button>

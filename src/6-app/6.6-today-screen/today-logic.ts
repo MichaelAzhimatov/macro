@@ -2,8 +2,8 @@
 import { emptyDay, type Meal, type Targets } from '../../0-core/0.1-data-model/index';
 import { dayTotals, remaining } from '../../1-nutrition/1.3-day-totals/index';
 
-export const mealLine = (m: Meal): string =>
-  `${m.at ?? '–'} · ${m.name} · ${m.cal} cal · ${m.protein}p ${m.carb}c ${m.fat}f`;
+/** Small line under a meal's name: time, calories, macros. */
+export const mealMeta = (m: Meal): string => `${m.at ?? '–'} · ${m.cal} cal · ${m.protein}p ${m.carb}c ${m.fat}f`;
 
 const GOAL = { cal: 'cal', protein: 'protein', carb: 'carb', fat: 'fat', sugar: 'sugarMax', fiber: 'fiberMin' } as const;
 
