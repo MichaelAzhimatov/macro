@@ -89,7 +89,7 @@ describe('generic lists', () => {
     const b = memoryBackend();
     const s = localStore(b);
     expect(s.loadList('review', validate)).toEqual([]);
-    s.saveList('review', [{ id: 'a' }]);
+    s.saveList('review', [{ id: 'a' }], validate);
     expect(b.getItem('macro.v1.review')).not.toBeNull();
     expect(localStore(b).loadList('review', validate)).toEqual([{ id: 'a' }]);
     expect(s.loadList('health', validate)).toEqual([]);
@@ -100,9 +100,18 @@ describe('generic lists', () => {
     const s = localStore(b);
     expect(s.loadList('health', validate)).toEqual([{ id: 'a' }]);
     expect(s.problems()).toEqual(['macro.v1.health: bad row']);
-    s.saveList('health', [{ id: 'a' }]);
+    s.saveList('health', [{ id: 'a' }], validate);
+    s.saveList('health', [{ id: 'a' }], validate);
+    s.saveList('health', [{ id: 'a' }], validate);
+    expect(b.getItem('macro.v1.health.corrupt.1')).toBeNull();
     expect(b.getItem('macro.v1.health.corrupt.0')).toBe(JSON.stringify([{ id: 'a' }, 5]));
     expect(s.problems()).toEqual(['macro.v1.health: bad row']);
+  });
+  it('fresh store: a blob with bad rows is preserved before overwrite', () => {
+    const b = memoryBackend();
+    b.setItem('macro.v1.health', JSON.stringify([{ id: 'a' }, 5]));
+    localStore(b).saveList('health', [], validate);
+    expect(b.getItem('macro.v1.health.corrupt.0')).toBe(JSON.stringify([{ id: 'a' }, 5]));
   });
   it('reports unparseable JSON', () => {
     const b = memoryBackend();
@@ -118,7 +127,7 @@ describe('preserving unreadable blobs on a fresh store (no load first)', () => {
     ['macro.v1.days', (s) => s.saveDay(emptyDay('2030-01-01'))],
     ['macro.v1.foods', (s) => s.saveFoods({ foods: [], composites: [] })],
     ['macro.v1.targets', (s) => s.saveTargets(targets)],
-    ['macro.v1.review', (s) => s.saveList('review', [])],
+    ['macro.v1.review', (s) => s.saveList('review', [], () => ({ items: [], errors: [] }))],
   ];
   it.each(cases)('%s keeps a copy of garbage, and each later corruption too', (key, save) => {
     const b = memoryBackend();

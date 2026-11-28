@@ -100,6 +100,11 @@ describe('legacy resilience', () => {
     expect(r.days).toHaveLength(1);
     expect(r.errors).toHaveLength(1);
   });
+  it('two extra ] in one record do not end the array early', () => {
+    const r = importLegacyLog(wrap('{date:"2030-03-01"}, {date:"2030-03-02", training:[1]]]}, {date:"2030-03-03"}, {date:"2030-03-04"}'));
+    expect(r.days.map((d) => d.date)).toEqual(['2030-03-01', '2030-03-03', '2030-03-04']);
+    expect(r.errors.length).toBeGreaterThan(0);
+  });
   it('unterminated array is one error', () => {
     expect(importLegacyLog('const SEED = [ {date:"2030-03-01"}').errors).toHaveLength(1);
   });

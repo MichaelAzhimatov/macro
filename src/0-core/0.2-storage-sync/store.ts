@@ -17,7 +17,8 @@ export interface Store {
   saveTargets(t: Targets): void;
   /** Generic list under `macro.v1.<name>`; the caller supplies the validator for untrusted data. */
   loadList<T>(name: string, validate: (raw: unknown) => { items: T[]; errors: string[] }): T[];
-  saveList<T>(name: string, items: T[]): void;
+  /** Same validator as loadList: it decides whether the stored blob is clean before it is overwritten. */
+  saveList<T>(name: string, items: T[], validate: (raw: unknown) => { items: T[]; errors: string[] }): void;
   /** Everything unreadable found by loads so far, newest load per kind. */
   problems(): string[];
 }

@@ -6,6 +6,9 @@ const IDENT = /[A-Za-z0-9_$]/;
 const OPEN = '[{(';
 const CLOSE = ']})';
 
+/** A top-level `]` ends the SEED array only when `;`, a closing script tag or the end of the text follows. */
+const isSeedEnd = (html: string, i: number) => /^\s*(;|<\/script|$)/i.test(html.slice(i + 1, i + 40));
+
 /** Top-level elements of the array after `const SEED = [`, comments stripped. Quote- and comment-aware, one pass. */
 export function splitSeed(html: string): string[] | null {
   const m = /const\s+SEED\s*=\s*\[/.exec(html);
@@ -24,7 +27,7 @@ export function splitSeed(html: string): string[] | null {
     } else if (c === '/' && html[i + 1] === '*') {
       const end = html.indexOf('*/', i + 2);
       i = end < 0 ? html.length : end + 1; cur += ' ';
-    } else if (depth === 0 && (c === ',' || c === ']')) {
+    } else if (depth === 0 && (c === ',' || (c === ']' && isSeedEnd(html, i)))) {
       if (cur.trim()) out.push(cur);
       cur = '';
       if (c === ']') return out;
