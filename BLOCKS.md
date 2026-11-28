@@ -4,16 +4,16 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 
 | # | Block | Group | Depends on | Status | Lane |
 |---|---|---|---|---|---|
-| 0.1 | data-model | Core | — | planned | |
+| 0.1 | data-model | Core | — | done | controller |
 | 0.2 | storage-sync | Core | 0.1, 0.3 | done | C |
 | 0.3 | import-export | Core | 0.1 | done | C |
-| 1.1 | parser | Nutrition | 1.2 | planned | |
-| 1.2 | food-table | Nutrition | 0.1 | planned | |
+| 1.1 | parser | Nutrition | 1.2 | done | A |
+| 1.2 | food-table | Nutrition | 0.1 | done | A |
 | 1.3 | day-totals | Nutrition | 0.1 | done | B |
 | 1.4 | guardrails | Nutrition | 1.3 | done | B |
-| 1.5 | closer | Nutrition | 1.1, 1.2 | planned | |
+| 1.5 | closer | Nutrition | 1.1, 1.2 | done | A |
 | 1.6 | anchoring | Nutrition | 1.1 | planned | |
-| 1.7 | prices | Nutrition | 1.2 | planned | |
+| 1.7 | prices | Nutrition | 0.3 | done | C |
 | 2.1 | exercise-library | Training | 0.1 | planned | |
 | 2.2 | routines | Training | 2.1 | planned | |
 | 2.3 | live-session | Training | 2.2 | planned | |
@@ -32,8 +32,8 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 5.1 | connector | Coach | 0.2 | planned | |
 | 5.2 | intake | Coach | 0.1 | planned | |
 | 5.3 | session-builder | Coach | 2.1, 2.2 | planned | |
-| 6.0 | design | App | — | planned | |
-| 6.1 | two-page-swipe | App | 6.0 | planned | |
-| 6.2 | log-box | App | 6.0, 1.1 | planned | |
+| 6.0 | design | App | — | done | controller |
+| 6.1 | two-page-swipe | App | 6.0 | done | A |
+| 6.2 | log-box | App | 6.0, 1.1 | done | A |
 | 6.3 | home-page | App | 6.0, 6.2, features 1, 3 | done | B |
 | 6.4 | workout-page | App | 6.0, 2.3, 2.4 | planned | |
