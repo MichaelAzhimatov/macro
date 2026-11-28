@@ -123,3 +123,39 @@ describe('legacy resilience', () => {
     expect(performance.now() - t).toBeLessThan(500);
   });
 });
+
+describe('normalisation says what it changes', () => {
+  const imp = (rec: object) => importJson(JSON.stringify([{ date: '2030-04-01', ...rec }]));
+  const m = { at: null, name: 'x', cal: 1, protein: 1, carb: 1, fat: 1, sugar: 1, fiber: 1, q: 1 };
+  it('clean data gives no messages', () => {
+    expect(imp({ meals: [m], training: [{ at: '07:00', exercise: 'a', sets: [[1, 2]] }], weight: { lb: 150, at: '07:00' } }).errors).toEqual([]);
+  });
+  it('an unreadable number is set to 0 or null, and named with its date and field', () => {
+    const r = imp({ meals: [{ ...m, cal: 'abc' }], weight: { lb: 'heavy' }, sleep: { hours: {} }, body: { waist: 'x', hips: 30 } });
+    expect(r.days[0]!.meals[0]!.cal).toBe(0);
+    expect(r.days[0]!.body).toEqual({ hips: 30 });
+    const text = r.errors.join('\n');
+    for (const f of ['meals[0].cal', 'weight.lb', 'sleep.hours', 'body.waist']) expect(text).toContain(f);
+    expect(r.errors.every((e) => e.startsWith('2030-04-01: '))).toBe(true);
+  });
+  it('dropped meals, exercises and sets are reported; null entries and numeric strings are not', () => {
+    const r = imp({ meals: [m, 5, null, { ...m, cal: '250' }], training: ['x', { exercise: 'a', sets: [[1, 2], 'bad', [1, 'x']] }] });
+    expect(r.days[0]!.meals.map((x) => x.cal)).toEqual([1, 250]);
+    expect(r.days[0]!.training[0]!.sets).toEqual([[1, 2]]);
+    const text = r.errors.join('\n');
+    for (const f of ['meals[1]', 'training[0]', 'training[1].sets[1]', 'training[1].sets[2]']) expect(text).toContain(f);
+    expect(text).not.toContain('meals[2]');
+  });
+  it('bad times and notes are reported; the legacy dash placeholder is not', () => {
+    const r = imp({ meals: [{ ...m, at: '—' }, { ...m, at: 'noon', name: 'y' }], notes: 5 });
+    expect(r.days[0]!.meals.map((x) => x.at)).toEqual([null, null]);
+    expect(r.errors.join('\n')).toContain('meals[1].at');
+    expect(r.errors.join('\n')).toContain('notes');
+    expect(r.errors.join('\n')).not.toContain('meals[0].at');
+  });
+  it('the legacy importer passes the same messages through', () => {
+    const r = importLegacyLog('const SEED = [ {date:"2030-04-01", meals:[{name:"x", cal:"abc"}]} ];');
+    expect(r.days).toHaveLength(1);
+    expect(r.errors.join('\n')).toContain('meals[0].cal');
+  });
+});
