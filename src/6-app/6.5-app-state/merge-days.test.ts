@@ -34,11 +34,11 @@ describe('6.5 mergeDays', () => {
   });
 
   it('dedupes by id when both sides have one, so identical meals with different ids stay two', () => {
-    const a = day('2026-01-05', { meals: [meal({ id: 'x1' })] });
-    const r = mergeDays([a], [day('2026-01-05', { meals: [meal({ id: 'x1' }), meal({ id: 'x2' })] })]);
+    const a = day('2026-01-05', { meals: [meal({ id: 'e-1' })] });
+    const r = mergeDays([a], [day('2026-01-05', { meals: [meal({ id: 'e-1' }), meal({ id: 'e-2' })] })]);
     expect(r.days[0]!.meals).toHaveLength(2);
-    // an id that matches nothing falls back to the content: the same meal, so not added twice (see the next test)
-    expect(mergeDays([a], [day('2026-01-05', { meals: [meal({ id: 'other' })] })]).days[0]!.meals).toHaveLength(1);
+    // a real id that matches nothing is another meal, as syncing would also say
+    expect(mergeDays([a], [day('2026-01-05', { meals: [meal({ id: 'e-other' })] })]).days[0]!.meals).toHaveLength(2);
   });
 
   it('keeps your value for weight, session and notes, and lists the conflicts', () => {
@@ -93,12 +93,26 @@ describe('6.5 mergeDays', () => {
     expect(r).toMatchObject({ newMeals: 0, changed: [] });
   });
   it('the app\'s own export imported again adds nothing, and ids still win when they match', () => {
-    const mine = day('2026-01-05', { meals: [meal({ id: 'a' }), meal({ id: 'b' })] });
+    const mine = day('2026-01-05', { meals: [meal({ id: 'a-1' }), meal({ id: 'b-1' })] });
     expect(mergeDays([mine], [structuredClone(mine)])).toMatchObject({ newMeals: 0, changed: [] });
   });
   it('two identical meals in a file count as two against one stored', () => {
-    const r = mergeDays([day('2026-01-05', { meals: [meal({ id: 'app-1' })] })], [day('2026-01-05', { meals: [meal({ id: 'h1' }), meal({ id: 'h2' })] })]);
+    const r = mergeDays([day('2026-01-05', { meals: [meal({ id: 'app-1' })] })], [day('2026-01-05', { meals: [meal({ id: 'mh1' }), meal({ id: 'mh2' })] })]);
     expect(r.days[0]!.meals).toHaveLength(2);
     expect(r.newMeals).toBe(1);
+  });
+
+  it('another phone\'s export (real ids) adds what this phone lacks: 2 eggs into 1 egg gives 3, like syncing', () => {
+    const egg = (id: string) => meal({ id, name: 'egg', cal: 70 });
+    const phoneC = day('2026-01-05', { meals: [egg('0mx1-c1')] });
+    const phoneB = day('2026-01-05', { meals: [egg('0mx1-b1'), egg('0mx1-b2')] });
+    const r = mergeDays([phoneC], [phoneB]);
+    expect(r.days[0]!.meals).toHaveLength(3);
+    expect(r.newMeals).toBe(2);
+  });
+  it('only made-up ids fall back to content: a made-up id matches an unmatched stored meal, a real one never does', () => {
+    const stored = day('2026-01-05', { meals: [meal({ id: 'app-1' })] });
+    expect(mergeDays([stored], [day('2026-01-05', { meals: [meal({ id: 'xabc12' })] })]).newMeals).toBe(0);    // made up (an exercise-style hash id also counts)
+    expect(mergeDays([stored], [day('2026-01-05', { meals: [meal({ id: 'app-2' })] })]).newMeals).toBe(1);
   });
 });

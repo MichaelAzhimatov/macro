@@ -1,5 +1,6 @@
 // 6.5 app-state — merge imported days into the stored ones by date; nothing already there is overwritten
 import type { Day, Exercise, Meal } from '../../0-core/0.1-data-model/index';
+import { isMadeUpId } from '../../0-core/0.3-import-export/index';
 
 type Keyed = { id?: string };
 type Timed = { at: string | null };
@@ -10,8 +11,8 @@ const sameMeal = (a: Meal, b: Meal) => sameTime(a, b) && sameNumbers(a, b);
 const sameLift = (a: Exercise, b: Exercise) => sameTime(a, b) && a.exercise === b.exercise && (a.variant ?? '') === (b.variant ?? '') && JSON.stringify(a.sets) === JSON.stringify(b.sets);
 
 /** The items of `extra` that `have` is missing, counted: with 1 egg stored and 2 identical eggs in the file, 1 egg is new.
- *  An item matches one stored item at most. Ids match first; what is left matches by content, because a file without ids
- *  gets made-up ones that never equal the app's. */
+ *  An item matches one stored item at most. Ids match first. Only file items whose id was made up by the import (the file had none)
+ *  then match by content; an item with a real id that matches nothing is another meal, exactly as syncing would treat it. */
 function fresh<T>(have: T[], extra: T[], same: (a: T, b: T) => boolean): T[] {
   const pool = [...have];
   const unmatched = extra.filter((x) => {
@@ -20,6 +21,8 @@ function fresh<T>(have: T[], extra: T[], same: (a: T, b: T) => boolean): T[] {
     return i < 0;
   });
   return unmatched.filter((x) => {
+    const id = (x as Keyed).id;
+    if (id && !isMadeUpId(id)) return true;   // a real id that matched nothing is another item
     const i = pool.findIndex((y) => same(x, y));
     if (i >= 0) pool.splice(i, 1);
     return i < 0;
