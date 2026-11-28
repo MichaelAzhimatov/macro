@@ -42,7 +42,8 @@ export type SetEntry = [weight: number, reps: number];
 
 export interface Exercise {
   at: string | null;
-  exercise: string;
+  exercise: string;       // the exact library name (so history resolves to the same exercise)
+  variant?: string;       // optional qualifier, e.g. "tempo" or "neutral grip"
   sets: SetEntry[];
 }
 
