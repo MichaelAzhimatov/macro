@@ -84,3 +84,24 @@ it('converts a row to a per-gram Food', async () => {
   expect(f.macros.cal).toBeCloseTo(0.61);
   expect(f.macros.fat).toBeCloseTo(0.033);
 });
+
+it('stores vitamins and minerals per 100 g, sums omega-3, falls back from IU, clamps, and leaves unknown NULL', () => {
+  const row = (id: number) => db.prepare('select * from usda_foods where fdc_id = ?').get(id) as Record<string, number | null>;
+  const oats = row(900);
+  expect(oats).toMatchObject({ iron: 4.25, calcium: 54, vitC: null, sodium: null });
+  expect(oats.omega3).toBeCloseTo(0.13);   // EPA 0.02 + ALA 0.11, DHA not reported
+  const milk = row(11);
+  expect(milk).toMatchObject({ vitD: 1, vitC: 0, sodium: 43, omega3: null });   // 40 IU / 40; negative clamped; none of the omega-3s reported
+  expect(row(12).vitD).toBe(0.5);   // µg given: the IU value is not used
+  expect(Object.keys(milk)).not.toContain('vitD_iu');   // helper columns are gone
+  expect(Object.keys(milk)).not.toContain('omega3_epa');
+});
+
+it('toFood carries reported micros per gram and leaves unknown ones out', async () => {
+  const oats = (await searchUsda(nd, 'oats rolled'))[0]!;
+  const { food } = toFood(oats, 'oats');
+  expect(food.micros).toEqual({ iron: 0.0425, calcium: 0.54, omega3: expect.closeTo(0.0013, 6) });
+  expect('vitC' in food.micros!).toBe(false);
+  expect(toFood({ ...oats, iron: null, calcium: undefined, omega3: NaN, vitC: -3 } as never, 'x').food.micros).toBeUndefined();
+});
+
