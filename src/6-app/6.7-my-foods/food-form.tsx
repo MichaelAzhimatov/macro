@@ -32,7 +32,7 @@ export function FoodForm({ old, prefillKey, draft, onSave, onDelete, onClose }: 
       <Heading>{old ? 'Edit food' : 'Add food'}</Heading>
       {error && <Flag>{error}</Flag>}
       {draft && <div><Label>From USDA FDC #{draft.origin.fdc_id}, per 100 g.</Label></div>}
-      {draft?.missing.length ? <Flag>USDA didn't report: {draft.missing.join(', ')}. Fill them from the label, or they count as 0.</Flag> : null}
+      {draft?.missing.length ? <Flag>USDA didn't report: {draft.missing.join(', ')}. Fill {draft.missing.length === 1 ? 'it' : 'them'} in from the label, or {draft.missing.length === 1 ? 'it counts' : 'they count'} as 0.</Flag> : null}
       <Field label="Name" value={v.key} onInput={set('key')} />
       <Field label="Also called" value={v.aliases} onInput={set('aliases')} hint="comma-separated" />
       <Choice options={Object.keys(BASIS)} value={basis} onPick={(o) => setV({ ...v, per: BASIS[o as keyof typeof BASIS] })} />

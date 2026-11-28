@@ -21,7 +21,7 @@ export function UsdaSearch({ client, onUse }: { client: UsdaClient; onUse: (draf
   };
   return (
     <div>
-      <Field label="Search USDA" value={q} onInput={setQ} hint="brand and name, e.g. chobani greek" />
+      <Field label="Look up in USDA" value={q} onInput={setQ} hint="brand and name, e.g. chobani greek" />
       <Button onTap={run}>{s.busy ? 'Searching…' : 'Search USDA'}</Button>
       {s.message && <Flag>{s.message}</Flag>}
       {s.rows.map((r) => (
