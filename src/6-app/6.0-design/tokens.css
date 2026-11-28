@@ -54,3 +54,7 @@ button, input { font: inherit; color: inherit; }
 .page > * + * { margin-top: var(--s-3); }
 .tabs   { display: flex; gap: var(--s-2); padding: var(--s-2) var(--s-4); }
 .tabs .btn { flex: 1; }
+
+.card > * + * { margin-top: var(--s-2); }
+.card > :first-child { margin-top: 0; }
+.pill + .pill { margin-left: var(--s-1); }
