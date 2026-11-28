@@ -59,7 +59,7 @@ function Home() {
         onDelete={(i, m) => { const ok = app.deleteMeal(s.today, i, m); change(); return ok; }} onWeigh={(lb) => (app.logWeight(lb), change())} />}
       {view === 'foods' && (
         <>
-          <Button ghost onTap={() => { setPrefill(undefined); setView('today'); }}>← Log</Button>
+          <Button ghost onTap={() => { setPrefill(undefined); setView('today'); }}>← Back</Button>
           <MyFoods foods={[...new Set(s.table.foods.values())]} prefillKey={prefill}
             onSave={(f, old) => { const r = app.saveFood(f, old); change(); return r.error; }}
             onDelete={(k) => { app.deleteFood(k); change(); }} />

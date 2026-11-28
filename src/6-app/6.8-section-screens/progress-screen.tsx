@@ -14,7 +14,7 @@ export function ProgressScreen({ days, actions, today, targets, lib, routines, o
   const v = progressView(days, actions, today, lib, routines);
   return (
     <main>
-      <Button ghost onTap={onBack}>Back</Button>
+      <Button ghost onTap={onBack}>← Back</Button>
       <Heading>Progress</Heading>
       <StatGrid>
         {[v.weight.mean, v.weight.previous, v.weight.change].map((s) => <Stat key={s.caption} value={s.value} caption={s.caption} />)}

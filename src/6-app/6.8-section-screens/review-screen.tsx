@@ -7,7 +7,7 @@ export function ReviewScreen({ items, onBack }: { items: ReviewItem[]; onBack: (
   const v = reviewView(items);
   return (
     <main>
-      <Button ghost onTap={onBack}>Back</Button>
+      <Button ghost onTap={onBack}>← Back</Button>
       <Heading>Review</Heading>
       {v.empty ? <Label>{v.empty}</Label> : <Label>{v.summary}</Label>}
       {v.rows.map((r) => (

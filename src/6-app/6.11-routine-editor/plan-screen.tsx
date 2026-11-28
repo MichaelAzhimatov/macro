@@ -8,7 +8,7 @@ export function PlanScreen({ routines, lib, onBack }: { routines: Routine[]; lib
   const v = planView(routines, lib);
   return (
     <main>
-      <Button ghost onTap={onBack}>Back</Button>
+      <Button ghost onTap={onBack}>← Back</Button>
       <Heading>Plan</Heading>
       {v.empty && <Label>{v.empty}</Label>}
       {v.rows.map((r) => (
