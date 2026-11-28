@@ -3,10 +3,12 @@ import { ZERO } from '../../0-core/0.1-data-model';
 import type { Macros } from '../../0-core/0.1-data-model';
 import type { FoodTable } from '../1.2-food-table';
 
+export interface Used { key: string; text: string }
+
 export interface Priced {
   macros: Macros;
   label: string;        // input with composites expanded to their ingredient lists
-  used: string[];       // what was matched, e.g. "200g oats"
+  used: Used[];         // what was matched, e.g. { key: "oats", text: "200g oats" }
   unmatched: string[];  // leftover text that carried a quantity, or a per-gram food with no amount
 }
 
@@ -56,12 +58,12 @@ export function price(text: string, table: FoodTable): Priced {
   let { t, label } = expand(text, table);
 
   const sum = { ...ZERO };
-  const used: string[] = [];
+  const used: Used[] = [];
   const unmatched: string[] = [];
   const add = (key: string, qty: number, shown: string) => {
     const m = table.foods.get(key)!.macros;
     for (const n of Object.keys(sum) as (keyof Macros)[]) sum[n] += m[n] * qty;
-    used.push(shown);
+    used.push({ key, text: shown });
   };
   /** Replace every match with spaces so shorter keys cannot match the same text. */
   const consume = (re: RegExp, onHit: (whole: string, ...g: string[]) => void) => {

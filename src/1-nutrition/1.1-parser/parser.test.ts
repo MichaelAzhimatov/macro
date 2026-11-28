@@ -18,7 +18,7 @@ describe('1.1 parser', () => {
 
   it('2. longest key wins and matched text is consumed', () => {
     const r = price('230g chicken thigh', table);
-    expect(r.used).toHaveLength(1);
+    expect(r.used).toEqual([{ key: 'chicken thigh', text: '230g chicken thigh' }]);
     expect(r.macros.protein).toBe(Math.round(230 * 0.2));
     expect(price('100g chicken', table).macros.protein).toBe(30);
   });
