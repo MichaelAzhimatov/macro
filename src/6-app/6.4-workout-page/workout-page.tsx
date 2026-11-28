@@ -38,8 +38,9 @@ export function WorkoutPage({ snapshot: s, workout: w, onChange, restTimer }: Wo
           act={act} addAfter={(id, i) => { w.addToSession(id, i); onChange(); }} onFinish={() => to('finish')} restTimer={restTimer} rest={rest} setRest={setRest} />;
   }
   if (view === 'edit') {
-    return <RoutineEditor routine={editing} routines={s.routines} lib={s.lib} onClose={leave}
-      onSave={(r) => { const res = w.saveRoutine(r); onChange(); return res.error; }} onDelete={(id) => { w.deleteRoutine(id); onChange(); }} />;
+    return <RoutineEditor routine={editing} lib={s.lib}
+      onClose={(id) => { if (id) { setRid(id); to('routine'); onChange(); } else leave(); }}   // back to that routine, or the cover
+      onSave={(r) => { const res = w.saveRoutine(r); onChange(); return res; }} onDelete={(id) => { w.deleteRoutine(id); onChange(); }} />;
   }
   if (view === 'routine' && routine) {
     return <RoutineScreen routine={routine} lib={s.lib} extras={extras} onAdd={(id) => setExtras([...extras, id])}
