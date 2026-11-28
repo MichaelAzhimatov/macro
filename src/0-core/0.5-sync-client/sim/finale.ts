@@ -12,6 +12,7 @@ const targets = (cal: number): Targets => ({ cal, protein: 150, carb: 200, fat: 
 
 /** Stage 1: every day gets a meal and a weigh-in, two foods and targets are written, each on a random phone. All of it then syncs. */
 export function finaleWrite(rand: Rng, o: Oracle, devices: Device[], nextId: () => number) {
+  o.dropLossy();
   const dev = () => rand.pick(devices)!;
   for (const date of DATES) {
     const d = dev(), day = load(d, date), id = `f${nextId()}`;

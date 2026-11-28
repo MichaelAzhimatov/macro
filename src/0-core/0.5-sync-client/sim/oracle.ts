@@ -9,6 +9,22 @@ export function oracle() {
   return {
     versions, deleted: new Set<string>(), foodsDeleted: new Set<string>(), lists: new Set<string>(),
     created: new Set<string>(), foodsAdded: new Set<string>(),
+    /** Records ('day:<date>', 'foods', 'targets') whose unsynced edits were damaged on a phone: that loss is allowed, if it was reported. */
+    lossy: new Set<string>(), mealDate: new Map<string, string>(), violations: [] as string[],
+    /** Forget what was written to damaged records before the finale; those edits are gone for good, the rest is judged strictly again. */
+    dropLossy() {
+      for (const scope of this.lossy) {
+        if (scope.startsWith('day:')) {
+          const date = scope.slice(4);
+          for (const [id, d] of this.mealDate) if (d === date) { this.created.delete(id); this.deleted.delete(id); versions.delete(`meal:${id}`); }
+          versions.delete(`weight:${date}`);
+        } else if (scope === 'foods') {
+          this.foodsAdded.clear(); this.foodsDeleted.clear();
+          for (const k of [...versions.keys()]) if (k.startsWith('food:')) versions.delete(k);
+        } else versions.delete('targets');
+      }
+      this.lossy.clear();
+    },
     /** Record that `value` was written over `base` (what the writer saw; undefined for a first write). */
     write(record: string, base: number | null | undefined, value: number | null) {
       const r = versions.get(record) ?? versions.set(record, { seen: new Set(), over: new Set() }).get(record)!;

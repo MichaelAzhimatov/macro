@@ -11,6 +11,7 @@ export interface Pending { dev: Device; url: string; init: RequestInit; resolve:
 export interface Device {
   name: string; store: Store; backend: Backend; client: ReturnType<typeof syncClient>; online: boolean; skewMs: number;
   running: Promise<unknown> | null; staleFoods: unknown;
+  acks: number;   // how many times the owner acknowledged damage on this phone
 }
 
 export function network(server: SimServer, rand: Rng) {
@@ -29,7 +30,7 @@ export function network(server: SimServer, rand: Rng) {
       lists: { review: listOk }, now: () => new Date(baseMs + dev.skewMs) });
   }
   function addDevice(name: string, baseMs: number): Device {
-    const dev = { name, online: true, skewMs: (rand.int(1201) - 600) * 1000, running: null, staleFoods: null } as Device;
+    const dev = { name, online: true, skewMs: (rand.int(1201) - 600) * 1000, running: null, staleFoods: null, acks: 0 } as Device;
     install(dev, memoryBackend(), baseMs);
     devices.push(dev);
     return dev;

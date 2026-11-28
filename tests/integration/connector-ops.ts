@@ -22,9 +22,9 @@ export function connectorOps(rand: Rng, o: Oracle, server: ReturnType<typeof rea
   const table: Record<string, () => Promise<void>> = {
     cMeal: async () => {
       const food = rand.pick(await foods()); if (!food) return;
-      const r = await call('log_meal', { text: `100g ${food.key}` }, rand.pick(DATES)!);
+      const date = rand.pick(DATES)!, r = await call('log_meal', { text: `100g ${food.key}` }, date);
       const logged = r?.logged as { id?: string; cal: number } | undefined;
-      if (logged?.id) { o.created.add(logged.id); o.write(`meal:${logged.id}`, undefined, logged.cal); }
+      if (logged?.id) { o.created.add(logged.id); o.mealDate.set(logged.id, date); o.write(`meal:${logged.id}`, undefined, logged.cal); }
     },
     cWeight: async () => {
       const date = rand.pick(DATES)!, lb = value() / 10 + 100;

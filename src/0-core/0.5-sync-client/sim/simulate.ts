@@ -63,10 +63,20 @@ export async function simulate(seed: number, steps: number, env: SimEnv): Promis
   const base0 = [...Object.keys(table).filter((n) => !env.drop?.includes(n)), ...(conn?.names ?? [])];
   const names = base0.flatMap((n) => Array(heavy[n] ?? 1).fill(n) as string[]);
   const log: string[] = [];
+  /** A sync during which the phone held unacknowledged damage must not have pushed (and so cleared) anything of the damaged kind. */
+  const guarded = (dev: Device) => {
+    const damaged = new Set<string>(dev.store.damaged()), dirty = Object.keys(dev.store.dirty()), acks = dev.acks;
+    const kindOf = (k: string) => (k.startsWith('day:') ? 'days' : k);
+    return dev.client.sync().then(() => {
+      const still = dev.store.dirty(), now = new Set<string>(dev.store.damaged());
+      const sent = dirty.filter((k) => damaged.has(kindOf(k)) && now.has(kindOf(k)) && !(k in still));
+      if (dev.acks === acks && sent.length) o.violations.push(`${dev.name} pushed ${sent.join(', ')} while holding unacknowledged damage`);
+    }).finally(() => { dev.running = null; });
+  };
   const step = async () => {
     const r = rand.next(), dev = rand.pick(net.devices)!;
     if (net.queue.length && r < 0.45) { const p = rand.pick(net.queue)!; log.push(`deliver ${p.dev.name} ${p.init.method ?? 'GET'} ${p.url.slice(-14)}`); await net.deliver(p); }
-    else if (r < 0.52) { log.push(`${dev.name} sync`); if (!dev.running && dev.online) dev.running = dev.client.sync().finally(() => { dev.running = null; }); }
+    else if (r < 0.52) { log.push(`${dev.name} sync`); if (!dev.running && dev.online) dev.running = guarded(dev); }
     else if (r < 0.57) { log.push(`${dev.name} ${dev.online ? 'offline' : 'online'}`); if (dev.online) await net.goOffline(dev); else dev.online = true; }
     else {
       const name = rand.pick(names)!; log.push(`${dev.name} ${name}`);

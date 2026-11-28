@@ -21,6 +21,7 @@ export function dayOps({ rand, o, nextId }: OpCtx): Record<string, Op> {
     const day = load(dev, date);
     dev.store.saveDay({ ...day, meals: [...day.meals, m] });
     o.created.add(m.id!);
+    o.mealDate.set(m.id!, date);
     o.write(`meal:${m.id}`, undefined, m.cal);
   };
   const newMeal = (dev: Device, cal: number): Meal => ({ id: `m${nextId()}`, rev: 0, at: clock(dev), name: `meal ${nextId()}`, ...ZERO, cal, q: 100 });
