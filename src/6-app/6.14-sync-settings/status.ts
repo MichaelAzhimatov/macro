@@ -8,7 +8,7 @@ const WORDS: Record<SyncResult['status'], string> = {
   ok: '', offline: "Offline. It will sync when you're back online.", rejected: "The server didn't accept your key. Check it below.",
   error: 'Server problem. It will try again.', conflict: 'Changed elsewhere. It tried again; sync once more.',
   'too-large': 'Your food table is too big to sync. Remove some foods.',
-  damaged: 'Not syncing: some data on this phone is damaged. Review it below, then confirm.',
+  damaged: "Some data on this phone is damaged, so that part isn't syncing. Review it below, then confirm.",
 };
 const DAMAGED = WORDS.damaged;
 

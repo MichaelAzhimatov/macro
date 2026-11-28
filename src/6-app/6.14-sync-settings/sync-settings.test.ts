@@ -27,7 +27,7 @@ describe('6.14 statusText', () => {
   });
   it('explains damaged data first, even before any sync was tried or after an ok one', () => {
     const t = statusText({ ...base, damaged: ['days'] });
-    expect(t).toMatch(/Not syncing: some data on this phone is damaged.*Review it below/);
+    expect(t).toMatch(/Some data on this phone is damaged, so that part isn't syncing.*Review it below/);
     expect(statusText({ ...base, damaged: ['foods'], last: res('ok'), at })).toBe(t);
   });
 });
@@ -150,7 +150,7 @@ describe('6.14 controller', () => {
     const { ctl, calls, store } = setup();
     let damaged = true;
     store.damaged = () => (damaged ? ['days'] : []);
-    expect(ctl.status()).toMatch(/Not syncing/);
+    expect(ctl.status()).toMatch(/isn't syncing/);
     expect(ctl.pill()).toBe('Sync: damaged data, open Settings');
     damaged = false;
     await ctl.acknowledge();
