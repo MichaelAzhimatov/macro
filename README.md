@@ -8,5 +8,6 @@ and coaching from your own Claude chat.
 - `BLOCKS.md` — the numbered block map
 - `TASKS.md` — the current task board
 - `docs/DESIGN.md` — how it looks and feels
+- `docs/DATA.md` — every table and column
 
 Status: Phase 0 (foundation). No app code yet.

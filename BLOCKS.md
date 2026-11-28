@@ -13,6 +13,7 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 1.4 | guardrails | Nutrition | 1.3 | done | B |
 | 1.5 | closer | Nutrition | 1.1, 1.2 | planned | |
 | 1.6 | anchoring | Nutrition | 1.1 | planned | |
+| 1.7 | prices | Nutrition | 1.2 | planned | |
 | 2.1 | exercise-library | Training | 0.1 | planned | |
 | 2.2 | routines | Training | 2.1 | planned | |
 | 2.3 | live-session | Training | 2.2 | planned | |
@@ -27,6 +28,7 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 4.1 | usda | Food data | 1.2 | planned | |
 | 4.2 | open-food-facts | Food data | 1.2 | planned | |
 | 4.3 | barcode | Food data | 4.1, 4.2 | planned | |
+| 4.4 | receipts | Food data | 1.7 | planned | |
 | 5.1 | connector | Coach | 0.2 | planned | |
 | 5.2 | intake | Coach | 0.1 | planned | |
 | 5.3 | session-builder | Coach | 2.1, 2.2 | planned | |
