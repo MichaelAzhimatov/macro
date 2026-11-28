@@ -1,0 +1,59 @@
+// 6.5 app-state — tests (main.tsx wiring is not rendered: no jsdom)
+import { describe, expect, it } from 'vitest';
+import { emptyDay, type Meal } from '../../0-core/0.1-data-model/index';
+import { localStore, memoryBackend } from '../../0-core/0.2-storage-sync/index';
+import { addMeal, createApp, DEFAULT_TARGETS, localDate } from './index';
+
+const meal = (o: Partial<Meal> = {}): Meal => ({ at: '08:00', name: 'oats', cal: 300, protein: 10, carb: 50, fat: 5, sugar: 1, fiber: 4, q: 100, ...o });
+const at = (iso: string) => () => new Date(iso);
+
+describe('6.5 pure logic', () => {
+  it('formats the local date, not the UTC date', () => {
+    expect(localDate(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');
+    expect(localDate(new Date(2026, 11, 31, 0, 1))).toBe('2026-12-31');
+  });
+
+  it('adds a meal, creating the day when missing, without mutating the input', () => {
+    const days = [emptyDay('2026-01-04')];
+    const { days: out, day } = addMeal(days, '2026-01-05', meal());
+    expect(out.map((d) => d.date)).toEqual(['2026-01-04', '2026-01-05']);
+    expect(day.meals).toHaveLength(1);
+    expect(days).toHaveLength(1);
+    expect(addMeal(out, '2026-01-05', meal({ name: 'egg' })).day.meals.map((m) => m.name)).toEqual(['oats', 'egg']);
+  });
+});
+
+describe('6.5 createApp', () => {
+  it('starts empty with default targets and no problems', () => {
+    const s = createApp(localStore(memoryBackend()), at('2026-01-05T09:00:00')).snapshot();
+    expect(s).toMatchObject({ days: [], targets: DEFAULT_TARGETS, today: '2026-01-05', problems: [], review: [], health: [], actions: [] });
+  });
+
+  it('logs a meal to today and persists it', () => {
+    const backend = memoryBackend();
+    const app = createApp(localStore(backend), at('2026-01-05T09:00:00'));
+    app.logMeal(meal());
+    app.logMeal(meal({ name: 'egg' }));
+    expect(app.snapshot().days[0]!.meals).toHaveLength(2);
+    const again = createApp(localStore(backend), at('2026-01-05T20:00:00')).snapshot();
+    expect(again.days[0]).toMatchObject({ date: '2026-01-05' });
+    expect(again.days[0]!.meals.map((m) => m.name)).toEqual(['oats', 'egg']);
+  });
+
+  it('reads today per snapshot so a long-open app rolls over at midnight', () => {
+    let now = new Date('2026-01-05T23:59:00');
+    const app = createApp(localStore(memoryBackend()), () => now);
+    expect(app.snapshot().today).toBe('2026-01-05');
+    now = new Date('2026-01-06T00:01:00');
+    expect(app.snapshot().today).toBe('2026-01-06');
+  });
+
+  it('reports corrupt data and keeps a copy', () => {
+    const backend = memoryBackend();
+    backend.setItem('macro.v1.days', '{not json');
+    const app = createApp(localStore(backend), at('2026-01-05T09:00:00'));
+    expect(app.snapshot().problems.length).toBeGreaterThan(0);
+    app.logMeal(meal());
+    expect(backend.getItem('macro.v1.days.corrupt.0')).toBe('{not json');
+  });
+});
