@@ -36,7 +36,7 @@ describe('2.1 plurals, setup words and partial names', () => {
 
   it('matches when every word of the logged name is in a library name, and the shortest wins', () => {
     expect(nameOf('Incline Press Dumbbell')).toBe('Incline Dumbbell Press');
-    expect(nameOf('Walking Lunges, dumbbells')).toBe('Barbell Walking Lunge');
+    expect(nameOf('Walking Lunges, dumbbells')).toBe('Bodyweight Walking Lunge');   // not the barbell one: the log said dumbbells
   });
 
   it('allows one missing word when three or more distinguish the exercise (equipment words are optional)', () => {

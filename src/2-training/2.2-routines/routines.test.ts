@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyDay, type Day, type Exercise } from '../../0-core/0.1-data-model';
 import { makeLibrary, resolveExercise } from '../2.1-exercise-library';
-import { lastPerformance, unknownExercises, unresolvedNames, validateRoutines } from './index';
+import { lastPerformance, unknownExercises, unresolvedNames, unresolvedOrSuggested, validateRoutines } from './index';
 
 const lib = makeLibrary();
 const id = (name: string) => resolveExercise(lib, name)!;
@@ -75,5 +75,23 @@ describe('2.2 lastPerformance', () => {
     const d = log('2030-03-01', ['Cable Zottman', [[10, 10]]], ['squat', [[1, 1]]], ['Arm Wheel', [[0, 5]]], ['cable zottman', [[10, 8]]]);
     expect(unresolvedNames([d, ...days], lib)).toEqual(['Arm Wheel', 'Cable Zottman']);
     expect(unresolvedNames(days, lib)).toEqual([]);
+  });
+});
+
+describe('2.2 suggestions are never used for prefill', () => {
+  const log = (date: string, exercise: string): Day => ({ ...emptyDay(date), training: [{ at: null, exercise, sets: [[50, 10]] }] });
+
+  it('lastPerformance ignores a name that is only a suggested match', () => {
+    const d = [log('2030-04-01', 'Leg Curl (seated)'), log('2030-04-02', 'Seated Leg Curl')];
+    expect(lastPerformance(d, lib, id('Seated Leg Curl'))?.date).toBe('2030-04-02');
+    expect(lastPerformance([d[0]!], lib, id('Seated Leg Curl'))).toBeNull();
+  });
+
+  it('lists names with no exact match, with the suggestion when there is one', () => {
+    const d = [log('2030-04-01', 'Leg Curl (seated)'), log('2030-04-02', 'Cable Zottman'), log('2030-04-03', 'leg curl (SEATED)'), log('2030-04-04', 'squat')];
+    const list = unresolvedOrSuggested(d, lib);
+    expect(list.map((x) => x.name)).toEqual(['Cable Zottman', 'Leg Curl (seated)']);
+    expect(list[0]!.suggestion).toBeUndefined();
+    expect(list[1]!.suggestion).toMatchObject({ id: id('Seated Leg Curl'), name: 'Seated Leg Curl' });
   });
 });
