@@ -1,0 +1,48 @@
+/* 6.0 design — the only place colours, fonts and sizes are defined */
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap');
+
+:root {
+  --paper: #EFF2F1;  --card: #FFFFFF;  --ink: #141A18;  --ink-2: #5C6764;  --ink-3: #93A09C;
+  --rule: #D6DCDA;   --accent: #1D4E89; --good: #2F6B4F; --over: #B8860B;
+  --accent-tint: rgba(29, 78, 137, 0.10);  --over-tint: rgba(184, 134, 11, 0.12);
+
+  --f-head: 'Barlow Condensed', system-ui, sans-serif;
+  --f-text: 'IBM Plex Sans', system-ui, sans-serif;
+  --f-num: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --t-xs: 12px; --t-s: 15px; --t-m: 17px; --t-l: 24px; --t-xl: 40px;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px;
+  --radius: 12px; --tap: 44px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0F1413; --card: #1A2120; --ink: #E8EDEB; --ink-2: #A3AEAB; --ink-3: #6E7A77;
+    --rule: #2A3331;  --accent: #6FA3E0; --good: #5FB088; --over: #E0B040;
+    --accent-tint: rgba(111, 163, 224, 0.14); --over-tint: rgba(224, 176, 64, 0.14);
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font: var(--t-s)/1.45 var(--f-text); -webkit-font-smoothing: antialiased;
+}
+button, input { font: inherit; color: inherit; }
+
+.card   { background: var(--card); border: 1px solid var(--rule); border-radius: var(--radius); padding: var(--s-4); }
+.btn    { min-height: var(--tap); padding: 0 var(--s-4); border: 0; border-radius: var(--radius);
+          background: var(--accent); color: var(--card); font-weight: 600; cursor: pointer; }
+.btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--rule); }
+.input  { width: 100%; min-height: var(--tap); padding: 0 var(--s-3); border: 1px solid var(--rule);
+          border-radius: var(--radius); background: var(--card); font-size: var(--t-m); }
+.h      { font: 700 var(--t-l)/1 var(--f-head); text-transform: uppercase; letter-spacing: .02em; margin: 0; }
+.label  { font-size: var(--t-xs); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+.num    { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+.stat b { display: block; font: 600 var(--t-xl)/1 var(--f-num); }
+.stat.over b { color: var(--over); }
+.pill   { display: inline-block; padding: 2px var(--s-2); border-radius: 999px; font-size: var(--t-xs);
+          font-weight: 600; background: var(--accent-tint); color: var(--accent); }
+.pill.reference { background: var(--over-tint); color: var(--over); }
+.flag   { border-left: 3px solid var(--over); background: var(--over-tint); padding: var(--s-2) var(--s-3);
+          border-radius: 0 var(--radius) var(--radius) 0; }
