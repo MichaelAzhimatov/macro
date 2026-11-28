@@ -4,6 +4,7 @@ private/
 # downloaded raw data (rebuilt by scripts)
 data/raw/
 data/*.sqlite
+data/d1/
 
 # dependencies and build output
 node_modules
@@ -17,3 +18,4 @@ dist/
 
 # built databases
 data/*.sqlite
+data/d1/
