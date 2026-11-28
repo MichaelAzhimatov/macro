@@ -95,6 +95,15 @@ describe('2.1 search puts the common lift first', () => {
     before(o, 'Dumbbell Bicep Curl', 'Drag Curl');
   });
 
+  it('a staple needs the query as a whole word of its name: "leg" is Leg Press, "push" is Push Press', () => {
+    const leg = order('leg');
+    expect(leg).toContain('Leg Press');
+    expect(leg.indexOf('Leg Press')).toBeLessThan(leg.indexOf('Stiff-Legged Barbell Deadlift') === -1 ? Infinity : leg.indexOf('Stiff-Legged Barbell Deadlift'));
+    const push = order('push');
+    expect(push.indexOf('Push Press')).toBeGreaterThanOrEqual(0);
+    expect(push.indexOf('Push Press')).toBeLessThan(push.indexOf('Triceps Pushdown') === -1 ? Infinity : push.indexOf('Triceps Pushdown'));
+  });
+
   it('an exact name or alias still beats a staple', () => {
     expect(order('box squat')[0]).toBe('Box Squat');
     expect(order('front squat')[0]).toBe('Front Barbell Squat');
