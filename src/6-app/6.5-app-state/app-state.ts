@@ -9,17 +9,23 @@ import { validateActions, type ActionItem } from '../../3-progress/3.6-action-it
 import { deleteFood as dropFood, saveFood as putFood, startFoods } from './foods';
 import { saveTargets as putTargets, startTargets } from './targets';
 import { dayActions } from './days';
+import { workoutActions } from './workout';
+import type { Library } from '../../2-training/2.1-exercise-library/index';
+import type { Routine } from '../../2-training/2.2-routines/index';
+import type { Session } from '../../2-training/2.3-live-session/index';
 import { localDate } from './state';
 
 export interface Snapshot {
   days: Day[]; table: FoodTable; targets: Targets; today: string;
   review: ReviewItem[]; health: HealthEntry[]; actions: ActionItem[]; problems: string[];
   targetsSaved: boolean; profile: Intake | null;   // no saved targets = first run: show onboarding
+  lib: Library; routines: Routine[]; session: Session | null;   // the workout side
 }
 
 export function createApp(store: Store, now: () => Date = () => new Date()) {
   let days = store.loadDays();
   const { logMeal, deleteMeal, logWeight } = dayActions(store, now, (d) => { days = d; });
+  const w = workoutActions(store, now, (d) => { days = d; });
   const foods = startFoods(store);
   const live = { table: foods.table, ...startTargets(store) };   // the parts the app can change
   const review = store.loadList('review', validateReviewItems);
@@ -27,7 +33,7 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
   const actions = store.loadList('actions', validateActions);
 
   const snapshot = (): Snapshot => ({
-    days, ...live, review, health, actions, today: localDate(now()), problems: [...foods.problems, ...store.problems()],
+    days, ...live, review, health, actions, lib: w.lib, routines: w.routines(), session: w.session(), today: localDate(now()), problems: [...foods.problems, ...store.problems()],
   });
   const saveFood = (food: Food, oldKey?: string) => {
     const r = putFood(store, food, oldKey);
@@ -46,5 +52,5 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
     return { error: r.error };
   };
   const reload = () => { days = store.loadDays(); };   // call on focus / visibilitychange
-  return { snapshot, logMeal, deleteMeal, logWeight, saveFood, deleteFood, saveTargets, reload };
+  return { snapshot, logMeal, deleteMeal, logWeight, saveFood, deleteFood, saveTargets, reload, workout: w };
 }
