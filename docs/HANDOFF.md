@@ -43,7 +43,7 @@ Last updated: 2026-11-28.
 
 ## 3. State at handoff
 
-`main`: 39 blocks done, 642 tests green, app builds (see BLOCKS.md).
+`main`: 45 blocks done, 806 tests green, app builds (see BLOCKS.md).
 
 Home side (done on main): log box, Log screen (today + history with tap-to-expand day
 detail), My foods, onboarding with starting targets, Review / Health / Progress screens,
@@ -55,11 +55,15 @@ In progress (branches pushed to GitHub as `lane-a` … `lane-d`):
 | Lane | Branch | Work | Status |
 |---|---|---|---|
 | A | lane-a | Merged: 2.1, 2.2, 3.2, 6.11 routine editor + Plan screen | Free |
-| C | lane-c | **Sync redesign** (meal ids, tombstones, revs, If-Match), seeded multi-device simulation test as the acceptance gate; then 2.4 rest timer (plan approved) | Building; uncommitted work in the lane |
-| D | lane-d | Merged to main (0.4 sync server, 4.1.1 USDA API, 5.1 connector) | Free for next task |
+| C | lane-c | Merged: sync redesign (ids, revs, tombstones, If-Match), per-day storage keys, damage flags + acknowledge, storage-full handling; simulation gate passes (500 seeds × 300 steps, real 0.4 handler) | Next: storage v2 (one table per kind + links, docs/DATA.md §5–7) |
+| D | lane-d | Merged: 0.4, 4.1.1, 5.1, 3.7 workout sets, 6.0 Chart, 6.13 progress charts | Next: sync settings screen (server URL, key, status, review-and-confirm damaged data) |
 | B | lane-b | Merged: 2.3, 6.4, 6.5 import/export + exercise names, 6.12 settings | Free |
 
 ## 4. Decisions already made (do not re-open without the owner)
+
+- Test build: a private claude.ai artifact (single-file build of main, localStorage shim) at https://claude.ai/artifact/NCykm45DS7hq5abRevvQFH — rebuild from `dist/` and republish after merges.
+- Each kind of data lives in one table; a day is a view; everything else links by id. Correcting a food re-counts every linked meal (past days too); a new brand/type is a new food row and old days keep the old one.
+- Home: plain card names (no 1–6), macro meters two per row, calorie split, one pace line; no `low` while the day is in progress.
 
 - No AI in counting; AI plans and judges only. Unknown food → loud; word-only unknowns
   may "Log anyway" (meal name marked "not counted: …"); quantities or known foods without
@@ -79,8 +83,7 @@ In progress (branches pushed to GitHub as `lane-a` … `lane-d`):
 ## 5. Next steps (in order)
 
 1. (done) Lane D: 0.4 + 4.1.1 + 5.1 merged after three security rounds.
-2. Lane C: sync redesign passes the simulation (50 seeds in CI, 1000 locally), checker
-   review, merge. Then wire sync into the app (settings screen: server URL + key, status).
+2. (done) Lane C: sync redesign merged. Next: lane D wires sync into the app (settings screen: server URL + key, status, review-and-confirm damaged data). Then storage v2 (lane C): one table per kind, rows linked by id (DATA.md §5–7; owner decisions recorded there). Plan for an async IndexedDB store (in-memory copy, write-behind).
 3. (done) Lane A: 2.1/2.2 merged (private check: 52 exact all correct, 11 suggested, 3 multi-exercise unresolved).
 4. (done) Workout side: 2.3, 6.4 (one-line sets, rest timer, auto-advance, restore), 2.4 rest timer, 3.2 lift progress. Remaining: routine editor screen, custom exercises + confirming suggested names.
 5. Deploy (needs the owner's free Cloudflare account): follow docs/DEPLOY.md, then add the

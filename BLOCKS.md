@@ -8,6 +8,7 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 0.2 | storage-sync | Core | 0.1, 0.3 | done | C |
 | 0.3 | import-export | Core | 0.1 | done | C |
 | 0.4 | sync-server | Core | 0.2, 0.3 | done | D |
+| 0.5 | sync-client | Core | 0.1, 0.2, 0.4 | done | C |
 | 1.1 | parser | Nutrition | 1.2 | done | A |
 | 1.2 | food-table | Nutrition | 0.1 | done | A |
 | 1.3 | day-totals | Nutrition | 0.1 | done | B |
