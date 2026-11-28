@@ -1,6 +1,6 @@
 // 6.5 app-state — tests (main.tsx wiring is not rendered: no jsdom)
 import { describe, expect, it } from 'vitest';
-import { emptyDay, type Meal } from '../../0-core/0.1-data-model/index';
+import { emptyDay, type Food, type Meal } from '../../0-core/0.1-data-model/index';
 import { localStore, memoryBackend } from '../../0-core/0.2-storage-sync/index';
 import { addMeal, createApp, DEFAULT_TARGETS, localDate } from './index';
 
@@ -84,5 +84,50 @@ describe('6.5 createApp', () => {
     const s = createApp(localStore(backend), at('2026-01-05T09:00:00')).snapshot();
     expect(s.problems.some((p) => p.startsWith("Food table couldn't be read: "))).toBe(true);
     expect(s.targets).toEqual(DEFAULT_TARGETS);
+  });
+});
+
+describe('6.5 saveFood / deleteFood', () => {
+  const food = (key: string, o: Partial<Food> = {}): Food =>
+    ({ key, per: 'g', macros: { cal: 1, protein: 0.1, carb: 0, fat: 0, sugar: 0, fiber: 0 }, source: 'label', ...o });
+  const fresh = () => { const backend = memoryBackend(); return { backend, app: createApp(localStore(backend), at('2026-01-05T09:00:00')) }; };
+
+  it('adds a food, persists it and updates the table', () => {
+    const { backend, app } = fresh();
+    expect(app.saveFood(food('honey', { aliases: ['hny'] }))).toEqual({ error: null });
+    expect(app.snapshot().table.foods.get('hny')?.key).toBe('honey');
+    expect(localStore(backend).loadFoods().foods.map((f) => f.key)).toEqual(['honey']);
+  });
+
+  it('replaces the old entry on rename', () => {
+    const { app } = fresh();
+    app.saveFood(food('honey'));
+    app.saveFood(food('manuka'), 'honey');
+    expect([...app.snapshot().table.foods.keys()]).toEqual(['manuka']);
+  });
+
+  it('rejects a duplicate key or alias, saving nothing', () => {
+    const { backend, app } = fresh();
+    app.saveFood(food('honey'));
+    expect(app.saveFood(food('syrup', { aliases: ['honey'] })).error).toMatch(/duplicate key "honey"/);
+    expect(app.saveFood(food('jam', { macros: { cal: -1, protein: 0, carb: 0, fat: 0, sugar: 0, fiber: 0 } })).error).toMatch(/negative cal/);
+    expect(localStore(backend).loadFoods().foods).toHaveLength(1);
+  });
+
+  it('keeps composites and re-reads the store, so another tab\'s food is not lost', () => {
+    const { backend, app } = fresh();
+    localStore(backend).saveFoods({ foods: [food('oats')], composites: [{ key: 'usual', expands: '1 oats' }] });
+    app.saveFood(food('honey'));
+    const saved = localStore(backend).loadFoods();
+    expect(saved.foods.map((f) => f.key).sort()).toEqual(['honey', 'oats']);
+    expect(saved.composites).toHaveLength(1);
+  });
+
+  it('deletes a food', () => {
+    const { backend, app } = fresh();
+    app.saveFood(food('honey'));
+    app.deleteFood('honey');
+    expect(app.snapshot().table.foods.size).toBe(0);
+    expect(localStore(backend).loadFoods().foods).toEqual([]);
   });
 });

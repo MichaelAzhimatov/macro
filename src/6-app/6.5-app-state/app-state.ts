@@ -1,7 +1,7 @@
 // 6.5 app-state — loads everything from the Store once, then logs meals and saves the changed day
-import type { Day, Meal, Targets } from '../../0-core/0.1-data-model/index';
+import type { Day, Food, Meal, Targets } from '../../0-core/0.1-data-model/index';
 import type { Store } from '../../0-core/0.2-storage-sync/index';
-import { makeTable, type FoodTable } from '../../1-nutrition/1.2-food-table/index';
+import { makeTable, validateFoods, type FoodTable } from '../../1-nutrition/1.2-food-table/index';
 import { validateReviewItems, type ReviewItem } from '../../3-progress/3.4-review-items/index';
 import { validateHealth, type HealthEntry } from '../../3-progress/3.5-health/index';
 import { validateActions, type ActionItem } from '../../3-progress/3.6-action-items/index';
@@ -36,6 +36,24 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
     store.saveDay(r.day);
     days = r.days;
   };
+  const keyOf = (f: Food) => f.key.trim().toLowerCase();
+  const load = (without?: string) => {   // re-read: another tab may have saved; keep only what 1.2 accepts
+    const { foods, composites } = store.loadFoods();
+    return validateFoods(foods.filter((f) => keyOf(f) !== without?.trim().toLowerCase()), composites);
+  };
+  const commit = (v: ReturnType<typeof validateFoods>) => {
+    store.saveFoods({ foods: v.foods, composites: v.composites });
+    table = makeTable(v.foods, v.composites);
+  };
+  /** Add or replace a food (`oldKey` when renaming or editing). Returns the 1.2 error, saving nothing, if invalid. */
+  const saveFood = (food: Food, oldKey?: string): { error: string | null } => {
+    const others = load(oldKey);
+    const next = validateFoods([...others.foods, food], others.composites);
+    if (next.errors.length) return { error: next.errors[0]! };
+    commit(next);
+    return { error: null };
+  };
+  const deleteFood = (key: string) => commit(load(key));
   const reload = () => { days = store.loadDays(); };   // call on focus / visibilitychange
-  return { snapshot, logMeal, reload };
+  return { snapshot, logMeal, saveFood, deleteFood, reload };
 }
