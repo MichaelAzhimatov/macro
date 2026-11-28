@@ -1,8 +1,8 @@
-// 1.2 food-table — the source of truth for every number: validated lookups, keys sorted longest-first
+// 1.2 food-table — the source of truth for every number: validated lookups (keys and aliases), longest-first
 import type { Composite, Food } from '../../0-core/0.1-data-model';
 
 export interface FoodTable {
-  foods: Map<string, Food>;
+  foods: Map<string, Food>;  // every key and alias -> its food
   composites: Map<string, string>;
   compositeKeys: string[];   // longest first
   gramKeys: string[];        // per-gram foods, longest first
@@ -11,7 +11,7 @@ export interface FoodTable {
 
 const longestFirst = (a: string, b: string) => b.length - a.length || a.localeCompare(b);
 
-/** Build a table, or throw an Error naming the first duplicate key or negative macro. */
+/** Build a table, or throw an Error naming the first duplicate key or alias, or a negative macro. */
 export function makeTable(foods: Food[], composites: Composite[]): FoodTable {
   const foodMap = new Map<string, Food>();
   const compMap = new Map<string, string>();
@@ -30,11 +30,11 @@ export function makeTable(foods: Food[], composites: Composite[]): FoodTable {
     if (f.bare !== undefined && !(Number.isFinite(f.bare) && f.bare > 0)) {
       throw new Error(`food table: "${f.key}" has invalid bare (${f.bare})`);
     }
-    foodMap.set(claim(f.key), f);
+    for (const name of [f.key, ...(f.aliases ?? [])]) foodMap.set(claim(name), f);
   }
   for (const c of composites) compMap.set(claim(c.key), c.expands);
   const keysOf = (per: Food['per']) =>
-    [...foodMap.values()].filter(f => f.per === per).map(f => f.key.toLowerCase()).sort(longestFirst);
+    [...foodMap].filter(([, f]) => f.per === per).map(([k]) => k).sort(longestFirst);
   return {
     foods: foodMap,
     composites: compMap,

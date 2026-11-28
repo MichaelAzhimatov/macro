@@ -30,6 +30,23 @@ describe('1.2 food table', () => {
     expect(() => makeTable([bad], [])).toThrow(/"chicken thigh" has negative fat/);
   });
 
+  it('registers aliases as extra keys for the same food', () => {
+    const yogurt = { ...FOODS.find(f => f.key === 'greek yogurt')!, aliases: ['Greek', 'chobani'] };
+    const al = makeTable([yogurt, ...FOODS.filter(f => f.key !== 'greek yogurt')], COMPOSITES);
+    expect(al.foods.get('greek')).toBe(yogurt);
+    expect(al.foods.get('chobani')).toBe(yogurt);
+    expect(al.gramKeys).toContain('chobani');
+    const lens = al.gramKeys.map(k => k.length);
+    expect(lens).toEqual([...lens].sort((a, b) => b - a));
+  });
+
+  it('rejects an alias that duplicates any key or alias', () => {
+    const f0 = FOODS[0]!;
+    expect(() => makeTable([{ ...f0, aliases: ['oats'] }, FOODS.find(f => f.key === 'oats')!], [])).toThrow(/duplicate key "oats"/);
+    expect(() => makeTable([{ ...f0, aliases: ['x', 'X'] }], [])).toThrow(/duplicate key "x"/);
+    expect(() => makeTable([{ ...f0, aliases: ['regular lunch'] }], COMPOSITES)).toThrow(/duplicate/);
+  });
+
   it('rejects NaN and infinite macros', () => {
     const nan = { ...FOODS[0]!, macros: { ...FOODS[0]!.macros, cal: NaN } };
     expect(() => makeTable([nan], [])).toThrow(/"chicken thigh" has invalid cal/);
