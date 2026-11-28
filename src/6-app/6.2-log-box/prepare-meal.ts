@@ -12,16 +12,16 @@ export interface Prepared {
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** A meal ready to log, or the text that could not be priced. Never guesses.
- *  An unmatched item with an amount ("3 widgets") blocks logging; bare unknown words only warn. */
+ *  Anything involving a number or a known food blocks logging; only wholly unknown words may be logged anyway. */
 export function prepareMeal(text: string, table: FoodTable, now: Date): Prepared | { unmatched: string[] } {
   const clean = text.trim();
   if (!clean) return { unmatched: [] };
   const r = price(clean, table);
-  const blocked = r.unmatched.some(u => /[\d½]/.test(u));
-  if (blocked || !r.used.length) return { unmatched: r.unmatched.length ? r.unmatched : [clean] };
+  const blocked = r.unmatched.some(u => u.kind !== 'unknown');
+  if (blocked || !r.used.length) return { unmatched: r.unmatched.length ? r.unmatched.map(u => u.text) : [clean] };
   return {
     meal: { at: `${pad(now.getHours())}:${pad(now.getMinutes())}`, name: r.label, ...r.macros, q: 100 },
     sources: r.used.map(({ key }) => ({ key, source: table.foods.get(key)!.source })),
-    unknown: r.unmatched,
+    unknown: r.unmatched.map(u => u.text),
   };
 }

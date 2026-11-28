@@ -46,6 +46,13 @@ describe('6.2 prepareMeal', () => {
     expect((prepareMeal('50g oats', table, at) as { unknown: string[] }).unknown).toEqual([]);
   });
 
+  it('blocks when a known food has no amount, and still lets pure unknowns through', () => {
+    expect(prepareMeal('some quinoa and 1 egg', table, at)).toEqual({ unmatched: ['quinoa'] });
+    expect(prepareMeal('egg yolks', table, at)).toEqual({ unmatched: ['egg yolks'] });
+    expect(prepareMeal('had oats for breakfast', table, at)).toEqual({ unmatched: ['oats'] });
+    expect('meal' in prepareMeal('1 egg with honey', table, at)).toBe(true);
+  });
+
   it('keeps one source entry per matched food, with its real key', () => {
     const r = prepareMeal('1 egg and 1 egg', table, at);
     expect('meal' in r && r.sources.map(s => s.key)).toEqual(['egg', 'egg']);
