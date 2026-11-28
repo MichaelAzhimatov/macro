@@ -3,10 +3,11 @@ import { emptyDay, type Day, type Targets } from '../../0-core/0.1-data-model/in
 import { dayTotals, itemisedShare, remaining } from '../../1-nutrition/1.3-day-totals/index';
 import { guardrails, type Flag } from '../../1-nutrition/1.4-guardrails/index';
 import { weightTrend } from '../../3-progress/3.1-weight-trend/index';
+import { counts, type ReviewItem } from '../../3-progress/3.4-review-items/index';
+import { activeHealth, type HealthEntry } from '../../3-progress/3.5-health/index';
+import { openActions, type ActionItem } from '../../3-progress/3.6-action-items/index';
 
-export interface ReviewItem { title: string; status: 'settled' | 'open' }
-export interface HealthEntry { kind: 'injury' | 'illness' | 'protocol'; title: string; status: 'active' | 'closed' }
-export interface ActionItem { title: string; due?: string; done: boolean }
+export type { ReviewItem, HealthEntry, ActionItem };
 
 export interface HomeInput {
   days: Day[]; targets: Targets; today: string;
@@ -32,18 +33,19 @@ export function homeSummary(i: HomeInput) {
   const left = remaining(dayTotals(day), i.targets);
   const w = weightTrend(i.days, 14, i.today);
   const weightLine = w.mean === null ? 'No weigh-ins yet' : `${w.mean} lb · 14-day mean · ${plural(w.count, 'reading')}`;
-  const open = i.review.filter((r) => r.status === 'open').length;
-  const active = i.health.filter((h) => h.status === 'active').length;
-  const meals = day.meals.length;
+  const { open, settled } = counts(i.review);
+  const active = activeHealth(i.health, i.today).length;
+  const meals = day.meals.filter((m) => m && typeof m === 'object').length;
+  const todo = openActions(i.actions);
   return {
     calLeft: left.cal, proteinLeft: left.protein, weightLine, goal: i.goal,
     flags: guardrails(i.days, i.targets, i.today).map(flagText),
-    actions: i.actions.filter((a) => !a.done).map((a) => (a.due ? `${a.title} · ${a.due}` : a.title)),
+    nextAction: todo[0] ? `${todo[0].title}${todo[0].due ? ` · ${todo[0].due}` : ''}${todo.length > 1 ? ` (+${todo.length - 1} more)` : ''}` : null,
     cards: {
       today: meals ? `${plural(meals, 'meal')} · ${itemisedShare(day)}% itemised` : 'Nothing logged today',
       workout: workoutLine(i.days, i.today),
       plan: i.plan?.title ?? 'No plan yet',
-      review: i.review.length ? `${open} open · ${i.review.length - open} settled` : 'No review yet',
+      review: i.review.length ? `${open} open · ${settled} settled` : 'No review yet',
       health: active ? `${active} active` : 'Nothing active',
       progress: weightLine,
     },

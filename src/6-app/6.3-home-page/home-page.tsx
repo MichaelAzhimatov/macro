@@ -22,7 +22,7 @@ export function HomePage({ logBox, onWorkout, ...input }: HomeProps) {
       <Stat value={String(s.proteinLeft)} caption="protein left" over={s.proteinLeft < 0} />
       <Label>{s.weightLine} · goal: {s.goal}</Label>
       {s.flags.map((f) => <Flag key={f}>{f}</Flag>)}
-      {s.actions.map((a) => <Label key={a}>{a}</Label>)}
+      {s.nextAction && <Label>Next: {s.nextAction}</Label>}
       {cards.map(([title, line, tap]) => (
         <Card key={title} onTap={tap}><Heading>{title}</Heading><Label>{line}</Label></Card>
       ))}

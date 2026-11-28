@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyDay, type Day, type Targets } from '../../0-core/0.1-data-model/index';
 import { homeSummary, type HomeInput } from './index';
+import type { ActionItem, HealthEntry, ReviewItem } from './index';
 
 const T: Targets = { cal: 2000, protein: 100, carb: 200, fat: 70, sugarMax: 40, fiberMin: 30 };
 const OK = { cal: 2000, protein: 100, carb: 200, fat: 70, sugar: 40, fiber: 30 };
@@ -10,6 +11,10 @@ const TODAY = iso(10);
 const day = (i: number, o: Partial<Day> = {}, m: Partial<typeof OK & { q: number }> = {}): Day => ({
   ...emptyDay(iso(i)), meals: [{ at: null, name: 'x', q: 100, ...OK, ...m }], ...o,
 });
+const rev = (status: ReviewItem['status']): ReviewItem => ({ id: 'r', title: 'a', status, summary: '', date: '2026-01-01' });
+const hl = (status: HealthEntry['status'], o: Partial<HealthEntry> = {}): HealthEntry =>
+  ({ id: 'h', kind: 'injury', title: 'knee', status, start: '2026-01-01', notes: '', ...o });
+const act = (title: string, o: Partial<ActionItem> = {}): ActionItem => ({ id: title, title, done: false, ...o });
 const input = (o: Partial<HomeInput> = {}): HomeInput => ({
   days: [], targets: T, today: TODAY, review: [], health: [], actions: [], goal: 'maintain', ...o,
 });
@@ -17,7 +22,7 @@ const input = (o: Partial<HomeInput> = {}): HomeInput => ({
 describe('6.3 homeSummary', () => {
   it('gives full targets and plain empty states when nothing is logged', () => {
     const s = homeSummary(input());
-    expect(s).toMatchObject({ calLeft: 2000, proteinLeft: 100, goal: 'maintain', flags: [], actions: [] });
+    expect(s).toMatchObject({ calLeft: 2000, proteinLeft: 100, goal: 'maintain', flags: [], nextAction: null });
     expect(s.weightLine).toBe('No weigh-ins yet');
     expect(s.cards).toEqual({
       today: 'Nothing logged today', workout: 'No workouts logged yet', plan: 'No plan yet',
@@ -55,14 +60,23 @@ describe('6.3 homeSummary', () => {
     expect(homeSummary(input({ days })).cards.workout).toBe('Last: Recovery B · 2026-01-10 · 2 this week');
   });
 
-  it('counts review, health and plan, and lists only open action items', () => {
+  it('counts review, health and plan; health ignores closed, ended and future entries', () => {
     const s = homeSummary(input({
       plan: { title: 'Upper/lower' },
-      review: [{ title: 'a', status: 'open' }, { title: 'b', status: 'settled' }, { title: 'c', status: 'settled' }],
-      health: [{ kind: 'injury', title: 'knee', status: 'active' }, { kind: 'illness', title: 'cold', status: 'closed' }],
-      actions: [{ title: 'Weigh in', due: '2026-01-14', done: false }, { title: 'Book test', done: false }, { title: 'Old', done: true }],
+      review: [rev('open'), rev('settled'), rev('settled')],
+      health: [hl('active'), hl('closed'), hl('active', { end: '2026-01-05' }), hl('active', { start: '2026-02-01' })],
     }));
     expect(s.cards).toMatchObject({ plan: 'Upper/lower', review: '1 open · 2 settled', health: '1 active' });
-    expect(s.actions).toEqual(['Weigh in · 2026-01-14', 'Book test']);
+  });
+
+  it('shows the next open action with its date: dated first by due date, undated last, done never', () => {
+    const actions = [act('Book test'), act('Later', { due: '2026-01-20' }), act('Weigh in', { due: '2026-01-14' }), act('Old', { done: true, due: '2026-01-01' })];
+    expect(homeSummary(input({ actions })).nextAction).toBe('Weigh in · 2026-01-14 (+2 more)');
+    expect(homeSummary(input({ actions: [act('Book test')] })).nextAction).toBe('Book test');
+  });
+
+  it('skips null meals when counting', () => {
+    const d = { ...day(10), meals: [null, ...day(10).meals, undefined] as never };
+    expect(homeSummary(input({ days: [d] })).cards.today).toBe('1 meal · 100% itemised');
   });
 });
