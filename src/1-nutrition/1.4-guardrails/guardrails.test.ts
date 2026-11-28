@@ -21,10 +21,14 @@ describe('1.4 guardrails', () => {
     expect(g([])).toEqual([]);
   });
 
-  it('protein uses the most recent complete day, at 90% of target', () => {
+  it('protein uses yesterday, at 90% of target', () => {
     expect(g([...run({}, 0, 8), day(9, { protein: 89 })])).toEqual([
       { nutrient: 'protein', window: 1, direction: 'low', value: 89, limit: 90, days: 1 },
     ]);
+  });
+
+  it('a stale low-protein day does not flag when yesterday was not logged', () => {
+    expect(g([...run({}, 0, 7), day(8, { protein: 10 })])).toEqual([]);
   });
 
   it('never flags on today: a half-eaten day raises no alarm', () => {

@@ -18,10 +18,10 @@ const dayNo = (iso: string) => Math.floor(Date.parse(iso + 'T00:00:00Z') / DAY);
 /** Complete = before today and at least one meal; an empty day is missing data, not 0 kcal. */
 const complete = (d: Day, today: string) => d.date < today && Array.isArray(d.meals) && d.meals.length > 0;
 
-/** Days a rule averages: 1-day = the most recent complete day; N-day = complete days within the last N calendar days before today. */
+/** Days a rule averages: 1-day = yesterday only (none if not logged); N-day = complete days within the last N calendar days before today. */
 function pick(days: Day[], window: number, today: string): Day[] {
   const done = days.filter((d) => complete(d, today)).sort((a, b) => (a.date < b.date ? -1 : 1));
-  if (window === 1) return done.slice(-1);
+  if (window === 1) return done.filter((d) => dayNo(d.date) === dayNo(today) - 1);
   return done.filter((d) => dayNo(d.date) >= dayNo(today) - window);
 }
 
