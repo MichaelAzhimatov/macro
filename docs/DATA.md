@@ -104,3 +104,28 @@ Unchanged from block 0.1: days → meals, training sets, weigh-ins, sleep, body,
 plus review items, health entries and action items (3.4–3.6). Meals store the expanded
 ingredient list and their macros at the time of logging, so later table edits never
 silently rewrite history.
+
+## 6. `workout_sets` — every set ever done (private)
+
+One row per set. The log (section 5) is the single source of truth; this table is built
+from it (block 3.7) on the phone, and becomes a real D1 table on the server when storage
+moves off blobs. Every number on a progress chart comes from these rows, never from a
+second copy.
+
+| Column | Type | Example | Why |
+|---|---|---|---|
+| date | date | 2026-11-28 | x-axis of every chart |
+| exercise_id | → library id | barbell-squat | groups history by exercise (aliases resolved) |
+| exercise | text | Barbell Squat | name as shown |
+| variant | text / null | tempo | kept apart from the plain lift |
+| session | text / null | Training A | which routine it was done in |
+| set_no | integer | 1 | order within that exercise that day |
+| load | number | 185 | lb; assistance for assisted lifts (less is stronger) |
+| reps | integer | 8 | |
+| volume | number (computed) | 1480 | load × reps (bodyweight lifts use that day's weight) |
+| e1rm | number (computed) | 234 | estimated one-rep max, Epley |
+
+Per exercise and date, a **session point** is drawn from its sets: top load, top-set reps,
+total reps, volume, best e1RM. Questions like "average over 4 weeks", "change since the
+first session" or "total volume this week" are plain functions over these rows (3.7),
+so every screen and the coach connector get the same answer.
