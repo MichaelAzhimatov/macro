@@ -1,0 +1,17 @@
+// 6.6 today-screen — pure text and numbers for the Today screen
+import { emptyDay, type Meal, type Targets } from '../../0-core/0.1-data-model/index';
+import { dayTotals, remaining } from '../../1-nutrition/1.3-day-totals/index';
+
+export const mealLine = (m: Meal): string =>
+  `${m.at ?? '–'} · ${m.name} · ${m.cal} cal · ${m.protein}p ${m.carb}c ${m.fat}f`;
+
+const GOAL = { cal: 'cal', protein: 'protein', carb: 'carb', fat: 'fat', sugar: 'sugarMax', fiber: 'fiberMin' } as const;
+
+/** One row per tracked number: eaten, its target, what is left, and whether it is past the target. */
+export function todayRows(meals: Meal[], targets: Targets) {
+  const eaten = dayTotals({ ...emptyDay(''), meals });
+  const left = remaining(eaten, targets);
+  return (Object.keys(GOAL) as (keyof typeof GOAL)[]).map((name) => ({
+    name, eaten: eaten[name], target: targets[GOAL[name]], left: left[name], over: left[name] < 0,
+  }));
+}
