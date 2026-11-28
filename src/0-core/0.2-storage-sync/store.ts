@@ -1,0 +1,29 @@
+// 0.2 storage-sync — the Store interface, the key-value Backend it sits on, and a test backend
+import type { Day, Food, Composite, Targets } from '../0.1-data-model';
+
+export interface Backend {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+export interface Store {
+  loadDays(): Day[];
+  saveDay(day: Day): void;
+  deleteDay(date: string): void;
+  loadFoods(): { foods: Food[]; composites: Composite[] };
+  saveFoods(data: { foods: Food[]; composites: Composite[] }): void;
+  loadTargets(): Targets | null;
+  saveTargets(t: Targets): void;
+  /** Everything unreadable found by loads so far, newest load per kind. */
+  problems(): string[];
+}
+
+export function memoryBackend(): Backend {
+  const m = new Map<string, string>();
+  return {
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => void m.set(k, v),
+    removeItem: (k) => void m.delete(k),
+  };
+}
