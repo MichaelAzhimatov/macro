@@ -15,7 +15,7 @@ export const exerciseLabel = (lib: Library, id: string) => {
 };
 
 const meta = (e: RoutineExercise, known: boolean) =>
-  [`${e.sets} × ${e.reps}`, e.load ? `${e.load} lb` : '', `rest ${e.restSec} s`, known ? '' : 'not in the library'].filter(Boolean).join(' · ');
+  [`${e.sets} × ${e.reps}`, e.load != null ? `${e.load} lb` : '', `rest ${e.restSec} s`, known ? '' : 'not in the library'].filter(Boolean).join(' · ');
 
 export function planView(routines: Routine[], lib: Library) {
   return {

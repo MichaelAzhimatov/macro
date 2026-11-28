@@ -17,6 +17,12 @@ describe('6.11 planView', () => {
     expect(v.rows[0]!.lines[0]).toEqual({ text: 'Barbell Squat', meta: '3 × 8-12 · 100 lb · rest 120 s' });
   });
 
+  it('shows a load of 0 only when it was set, and none when there is no load', () => {
+    const r = (load?: number): Routine[] => [{ id: 'z', name: 'Z', exercises: [{ exerciseId: squat, sets: 3, reps: 5, ...(load === undefined ? {} : { load }), restSec: 60 }] }];
+    expect(planView(r(0), lib).rows[0]!.lines[0]!.meta).toBe('3 × 5 · 0 lb · rest 60 s');
+    expect(planView(r(), lib).rows[0]!.lines[0]!.meta).toBe('3 × 5 · rest 60 s');
+  });
+
   it('flags an exercise the library does not know, and still lists it', () => {
     expect(v.rows[0]!.lines[1]).toEqual({ text: 'x:mine', meta: '2 × 15 · rest 60 s · not in the library' });
     expect(exerciseLabel(lib, 'x:mine')).toEqual({ name: 'x:mine', known: false });
