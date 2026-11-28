@@ -16,9 +16,16 @@ export interface Priced {
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const words = (keys: string[]) => keys.map(esc).join('|');
 const MODS = '(?:(?:of|cooked|whole|boiled|fried|frozen|fresh)\\s+)*';
-const STOP = 'and|with|plus|for|of|a|an|the|had|ate|some';
+/** The ONLY words that may sit next to a food without being a food: joiners, cooking, serving, meal and time words. */
+const WORDS = [
+  'and', 'with', 'plus', 'for', 'of', 'a', 'an', 'the', 'had', 'ate', 'some',
+  'scrambled', 'fried', 'cooked', 'boiled', 'grilled', 'baked', 'roasted', 'steamed', 'raw', 'fresh', 'plain',
+  'on', 'in', 'over', 'into',
+  'breakfast', 'lunch', 'dinner', 'snack', 'today', 'yesterday', 'morning', 'night',
+].join('|');
 const FILLER = '(?:(?!(?:and|with|plus)\\b)[a-z]+\\s+){0,2}?';
 const NUM = '(\\d+\\s*/\\s*\\d+|\\d+(?:\\.\\d+)?|½)';
+const NUMBER_PHRASE = /(?:\d+(?:[./]\d+)*|½)\s*(?:[a-z][a-z ]*)?/g;
 const WEIGHT = '\\d+(?:\\.\\d+)?\\s*(?:g|ml)';
 
 /** "1/2", "½", "2.5" as a number. */
@@ -30,7 +37,7 @@ const qty = (s: string) => {
 
 /** A food key, optional plural, then a captured unknown word glued on ("egg yolks"). Last group is that tail. */
 const keyRe = (keys: string[], table: FoodTable) =>
-  `\\b(${words(keys)})(?:e?s)?\\b(\\s+(?!(?:${STOP}|${words([...table.foods.keys()])})(?:e?s)?\\b)[a-z]+)?`;
+  `\\b(${words(keys)})(?:e?s)?\\b(\\s+(?!(?:${WORDS}|${words([...table.foods.keys()])})(?:e?s)?\\b)[a-z]+)?`;
 
 /** Composites expand first: in the text to price and in the label to store. */
 function expand(text: string, table: FoodTable) {
@@ -45,10 +52,14 @@ function expand(text: string, table: FoodTable) {
   return { t, label };
 }
 
-/** Text still carrying a number once everything known has been consumed. */
-const leftovers = (t: string) =>
-  (t.replace(/\b(?:and|with|plus)\b|[+,;&]/g, '|').match(/(?:\d+(?:[./]\d+)*|½)\s*(?:[a-z][a-z ]*)?/g) ?? [])
-    .map(c => c.trim()).filter(Boolean);
+/** What is left once everything known is consumed: number phrases, then any unknown word(s). */
+function leftovers(t: string, table: FoodTable): string[] {
+  const s = t.replace(/\b(?:and|with|plus)\b|[+,;&]/g, '|');
+  const phrases = s.match(NUMBER_PHRASE) ?? [];
+  const known = new RegExp(`\\b(?:(?:${words([...table.foods.keys()])})(?:e?s)?|${WORDS})\\b`, 'g');
+  const unknown = s.replace(NUMBER_PHRASE, '|').replace(known, '|').match(/[a-z]+(?: [a-z]+)*/g) ?? [];
+  return [...phrases, ...unknown].map(c => c.trim()).filter(Boolean);
+}
 
 const rounded = (m: Macros): Macros => ({
   cal: Math.round(m.cal), protein: Math.round(m.protein), carb: Math.round(m.carb),
@@ -106,6 +117,6 @@ export function price(text: string, table: FoodTable): Priced {
   };
   gramPass(table, consume, add, unmatched);
   unitPass(table, consume, add, unmatched);
-  unmatched.push(...leftovers(t));
+  unmatched.push(...leftovers(t, table));
   return { macros: rounded(sum), exact: sum, label, used, unmatched };
 }

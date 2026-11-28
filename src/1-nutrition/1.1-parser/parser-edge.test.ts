@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeTable } from '../1.2-food-table';
 import { COMPOSITES, FOODS } from '../1.2-food-table/fixtures';
+import type { Food } from '../../0-core/0.1-data-model';
 import { price } from './index';
 
 const table = makeTable(FOODS, COMPOSITES);
@@ -62,5 +63,26 @@ describe('1.1 parser edge cases', () => {
     expect(r.exact.cal).toBeCloseTo(55, 6);
     expect(r.macros.cal).toBe(55);
     expect(price('50g oats', table).exact.fiber).toBeCloseTo(5, 6);
+  });
+
+  it('lets cooking, serving and meal words follow a food', () => {
+    expect(price('2 eggs scrambled', table)).toMatchObject({ macros: { cal: 144 }, unmatched: [] });
+    expect(price('100g rice cooked', table)).toMatchObject({ macros: { cal: 130 }, unmatched: [] });
+    expect(price('had 50g oats for breakfast', table)).toMatchObject({ macros: { cal: 190 }, unmatched: [] });
+  });
+
+  it('prices a food after "on" when it is in the table, else reports it', () => {
+    expect(price('2 eggs on toast', table)).toMatchObject({ macros: { cal: 144 }, unmatched: ['toast'] });
+    const toast: Food = { key: 'toast', per: 'unit', macros: { cal: 80, protein: 3, carb: 14, fat: 1, sugar: 1, fiber: 1 }, source: 'label' };
+    const withToast = makeTable([...FOODS, toast], COMPOSITES);
+    expect(price('2 eggs on toast', withToast)).toMatchObject({ macros: { cal: 224 }, unmatched: [] });
+    expect(price('200ml milk in coffee', table)).toMatchObject({ macros: { cal: 100 }, unmatched: ['coffee'] });
+  });
+
+  it('reports any unknown word, with or without a quantity', () => {
+    expect(price('200g greek yogurt with honey', table)).toMatchObject({ macros: { protein: 20 }, unmatched: ['honey'] });
+    expect(price('ate some pizza', table).unmatched).toEqual(['pizza']);
+    expect(price('1 egg and wild honey', table).unmatched).toEqual(['wild honey']);
+    expect(price('had oats for breakfast', table).unmatched).toEqual(['oats']);
   });
 });
