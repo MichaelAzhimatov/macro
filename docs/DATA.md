@@ -57,6 +57,8 @@ and then logging never needs a search again.
 
 `composites` (standard meals): key, expands (e.g. "regular lunch" → full ingredient list).
 
+> Server storage (block 0.4) mirrors the client's blobs (days, foods, targets, lists as validated JSON, one row each in `user_data`) until the app moves to the proper tables above.
+
 ## 3. `prices` — what food costs (private, separate on purpose)
 
 One row per price seen. History is kept, so cost trends are possible; the newest row

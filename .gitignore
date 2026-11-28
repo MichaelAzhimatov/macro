@@ -18,3 +18,4 @@ dist/
 # built databases
 data/*.sqlite
 data/d1/
+wrangler.toml
