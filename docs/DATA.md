@@ -57,7 +57,7 @@ and then logging never needs a search again.
 
 `composites` (standard meals): key, expands (e.g. "regular lunch" → full ingredient list).
 
-> Server storage (block 0.4) mirrors the client's blobs (days, foods, targets, lists as validated JSON, one row each in `user_data`) until the app moves to the proper tables above.
+> Server storage (block 0.4) still keeps validated JSON per kind in `user_data`; it moves to the tables in sections 1–6 with storage v2.
 
 ## 3. `prices` — what food costs (private, separate on purpose)
 
@@ -98,22 +98,43 @@ Flow:
    receipt from that store matches automatically.
 4. Confirmed lines become `prices` rows.
 
-## 5. The log (private)
+## 5. The log — one table per kind (private)
 
-Unchanged from block 0.1: days → meals, training sets, weigh-ins, sleep, body, notes;
-plus review items, health entries and action items (3.4–3.6). Meals store the expanded
-ingredient list and their macros at the time of logging, so later table edits never
-silently rewrite history.
+Owner rule: **each kind of data lives in one place, and a day is only a view.** A day
+does not own its meals or sets; each row carries its date, and tapping a day pulls that
+date's rows from every table. One truth per fact.
+
+| Table | One row per | Key columns (besides `id`, `date`, `rev`, `deleted`) |
+|---|---|---|
+| `meals` | meal logged | at, name, cal … fiber, q |
+| `workout_sets` | set done (section 6) | exercise_id, set_no, load, reps |
+| `sessions` | workout session | name, routine_id, start, end, minutes |
+| `weighins` | weigh-in | at, lb |
+| `sleep` | night | bed, wake, hours |
+| `body` | measurement | at, site (waist, chest …), value |
+| `notes` | day note | text |
+
+Every row has a stable `id` and its own `rev`; a delete sets `deleted` (a tombstone), so
+sync merges row by row — higher rev wins, ties by canonical JSON, no clocks. On the phone
+these are IndexedDB stores indexed by `date` (and `workout_sets` by `exercise_id`); on the
+server, D1 tables of the same shape. `Day` (block 0.1) stays as the view the screens use,
+built by one function from the tables.
+
+Meals store the expanded ingredient list and their macros at the time of logging, so later
+food-table edits never silently rewrite history.
+
+> Migration (block 0.2 v2): today rows sit inside per-date day records with per-entry ids
+> and revs; v2 splits them into the tables above, keeps the old copy, and must pass the
+> multi-device simulation again before it merges.
 
 ## 6. `workout_sets` — every set ever done (private)
 
-One row per set. The log (section 5) is the single source of truth; this table is built
-from it (block 3.7) on the phone, and becomes a real D1 table on the server when storage
-moves off blobs. Every number on a progress chart comes from these rows, never from a
-second copy.
+One row per set — this table is where sets live (section 5). Charts, the day view and the
+coach all read these rows; there is no second copy.
 
 | Column | Type | Example | Why |
 |---|---|---|---|
+| id | text, key | s-7f3a… | stable across devices (sync) |
 | date | date | 2026-11-28 | x-axis of every chart |
 | exercise_id | → library id | barbell-squat | groups history by exercise (aliases resolved) |
 | exercise | text | Barbell Squat | name as shown |
