@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { localStore, memoryBackend } from '../../0-core/0.2-storage-sync/index';
 import { resolveWithVariant } from '../../2-training/2.1-exercise-library/index';
-import { addAlias, addCustom, createApp, validateAliases, validateCustom } from './index';
+import { addAlias, addCustom, removeAlias, createApp, validateAliases, validateCustom } from './index';
 
 describe('6.5 exercise store (pure)', () => {
   it('stores an alias once per name, the newest winning', () => {
@@ -63,5 +63,21 @@ describe('6.5 exercise names in the app', () => {
     expect(backend.getItem('macro.v1.exercises')).toBeNull();
     expect(app.addCustomExercise('Sled Push').error).toBeNull();
     expect(app.addCustomExercise('sled push').error).toMatch(/already names/);
+  });
+
+  it('removes an alias so a wrong one can be undone and confirmed again', () => {
+    expect(removeAlias([{ name: 'a', id: '1' }, { name: 'b', id: '2' }], ' A ')).toEqual([{ name: 'b', id: '2' }]);
+    const backend = memoryBackend();
+    const app = createApp(localStore(backend), at);
+    const squat = resolveWithVariant(app.snapshot().lib, 'squat')!.id;
+    const bike = resolveWithVariant(app.snapshot().lib, 'air bike')!.id;
+    app.confirmAlias('my lift', bike);   // the wrong one
+    expect(app.snapshot().aliases).toEqual([{ name: 'my lift', id: bike }]);
+    expect(app.confirmAlias('my lift', squat).error).toMatch(/already names/);   // refused until it is removed
+    app.removeAlias('my lift');
+    expect(app.snapshot().aliases).toEqual([]);
+    expect(resolveWithVariant(app.snapshot().lib, 'my lift')?.confidence).not.toBe('exact');
+    expect(app.confirmAlias('my lift', squat).error).toBeNull();
+    expect(resolveWithVariant(createApp(localStore(backend), at).snapshot().lib, 'my lift')).toMatchObject({ id: squat, confidence: 'exact' });
   });
 });

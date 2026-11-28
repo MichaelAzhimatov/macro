@@ -24,6 +24,12 @@ describe('6.12 previewLog', () => {
     expect(previewLog(file, { days: file, errors: [] })).toMatchObject({ added: 0, merged: 0, newMeals: 0, newWorkouts: 0 });
   });
 
+  it('warns about weights outside 50-700 lb and does not count them', () => {
+    const p = previewLog([], { days: [day('2026-11-27', { weight: { lb: 999, at: null } }), day('2026-11-28', { weight: { lb: 170, at: null } })], errors: [] });
+    expect(p.warnings).toEqual(['2026-11-27: weight 999 not imported (outside 50–700 lb)']);
+    expect(p.weighIns).toBe(1);
+  });
+
   it('lists values it would keep instead of the file\'s', () => {
     const mine = [day('2026-01-04', { weight: { lb: 168, at: null } })];
     expect(previewLog(mine, { days: file, errors: [] }).conflicts).toEqual(['2026-01-04: kept your weight 168 (file had 170)']);

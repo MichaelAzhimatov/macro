@@ -24,6 +24,8 @@ export const validateCustom = (raw: unknown) => rows<ExerciseInfo>(raw, (o) => {
 export const addAlias = (rows: AliasRow[], name: string, id: string): AliasRow[] =>
   [...rows.filter((r) => norm(r.name) !== norm(name)), { name: norm(name), id }];
 
+export const removeAlias = (rows: AliasRow[], name: string): AliasRow[] => rows.filter((r) => norm(r.name) !== norm(name));
+
 export function addCustom(list: ExerciseInfo[], name: string): ExerciseInfo[] {
   const clean = name.trim().replace(/\s+/g, ' ');
   const id = `custom-${norm(clean).replace(/\s+/g, '-')}`;
@@ -53,6 +55,9 @@ export function startExercises(store: Store) {
   let lib: Library = build();
   return {
     lib: () => lib,
+    aliases: () => aliases,
+    /** Take an alias back (a wrong guess); the name is unresolved again until re-confirmed. */
+    removeAlias: (name: string) => { aliases = removeAlias(aliases, name); store.saveList('aliases', aliases, validateAliases); lib = build(); },
     problems: () => lib.errors,
     /** Save "name is this exercise"; on refusal nothing is saved and the reason comes back. */
     confirmAlias: (name: string, id: string): { error: string | null } => {

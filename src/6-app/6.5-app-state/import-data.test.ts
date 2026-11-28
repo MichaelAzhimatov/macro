@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyDay, type Food } from '../../0-core/0.1-data-model/index';
 import { localStore, memoryBackend } from '../../0-core/0.2-storage-sync/index';
-import { createApp } from './index';
+import { cleanWeights, createApp } from './index';
 
 const at = () => new Date('2026-01-05T09:00:00');
 const macros = { cal: 1, protein: 0, carb: 0, fat: 0, sugar: 0, fiber: 0 };
@@ -40,6 +40,21 @@ describe('6.5 importFoods', () => {
     const app = createApp(localStore(memoryBackend()), at);
     app.importFoods([food('oats'), food('milk')], [{ key: 'breakfast', expands: '50g oats + 200g milk' }]);
     expect(app.snapshot().table.composites.has('breakfast')).toBe(true);
+  });
+});
+
+describe('6.5 imported weights', () => {
+  const w = (date: string, lb: number) => ({ ...emptyDay(date), weight: { lb, at: null }, meals: [meal('x')] });
+  it('only 50-700 lb weights are imported; the rest of that day still is, and a warning says so', () => {
+    const r = cleanWeights([w('2026-11-27', 999), w('2026-11-28', 167.44), w('2026-11-29', 49.9), emptyDay('2026-11-30')]);
+    expect(r.warnings).toEqual(['2026-11-27: weight 999 not imported (outside 50–700 lb)', '2026-11-29: weight 49.9 not imported (outside 50–700 lb)']);
+    expect(r.days.map((d) => d.weight.lb)).toEqual([null, 167.4, null, null]);
+    expect(r.days[0]!.meals).toHaveLength(1);
+  });
+  it('importDays does not store them', () => {
+    const app = createApp(localStore(memoryBackend()), at);
+    app.importDays([w('2026-11-27', 999), w('2026-11-28', 170)]);
+    expect(app.snapshot().days.map((d) => d.weight.lb)).toEqual([null, 170]);
   });
 });
 
@@ -89,5 +104,16 @@ describe('6.5 exportAll', () => {
     expect(out.kept['days.corrupt.0']).toBe('{not json');
     expect(out.session).toMatchObject({ name: 'Workout' });
     expect(out.review.map((r: { id: string }) => r.id)).toEqual(['r']);
+  });
+
+  it('reads the profile from the store and keeps its aside copies', () => {
+    const backend = memoryBackend();
+    const intake = { weightKg: 80, heightCm: 178, ageYears: 35, sex: 'male', activity: 'moderate', goal: 'maintain' };
+    backend.setItem('macro.v1.profile', JSON.stringify([intake]));
+    const app = createApp(localStore(backend), at);
+    backend.setItem('macro.v1.profile', JSON.stringify([{ ...intake, goal: 'lose' }]));   // changed after start-up
+    expect(JSON.parse(app.exportAll()).profile.goal).toBe('lose');
+    backend.setItem('macro.v1.profile.corrupt.0', '[broken');
+    expect(JSON.parse(app.exportAll()).kept['profile.corrupt.0']).toBe('[broken');
   });
 });

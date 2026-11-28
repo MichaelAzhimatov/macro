@@ -15,6 +15,12 @@ export function NamesSection({ snapshot: s, app, onChange }: { snapshot: Snapsho
     <Card>
       <Heading>Exercise names</Heading>
       {refused && <Flag>{refused}</Flag>}
+      {s.aliases.map((a) => (
+        <div key={a.name}>
+          <Row text={a.name} meta={`is ${s.lib.byId.get(a.id)?.name ?? a.id}`} />
+          <Button ghost onTap={() => { app.removeAlias(a.name); setRefused(''); onChange(); }}>Remove</Button>
+        </div>
+      ))}
       {rows.length === 0 && <div><Label>Every exercise name in your log is recognised.</Label></div>}
       {rows.map((r) => (
         <div key={r.name}>
