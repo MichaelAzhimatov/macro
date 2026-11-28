@@ -33,7 +33,8 @@ function exercise(e: Obj): Exercise {
   const sets = list(e.sets)
     .filter((s): s is unknown[] => Array.isArray(s) && Number.isFinite(num(s[0])) && Number.isFinite(num(s[1])))
     .map((s): SetEntry => [num(s[0]), num(s[1])]);
-  return { at: timeOrNull(e.at), exercise: str(e.exercise, true), sets };
+  const variant = str(e.variant).trim();
+  return { at: timeOrNull(e.at), exercise: str(e.exercise, true), ...(variant ? { variant } : {}), sets };
 }
 
 function session(s: unknown): Session | null {
