@@ -178,7 +178,14 @@ everywhere that links to it.
 - Totals (a meal's macros, a day's totals, a routine's volume) are computed from the links
   by one function each, never stored as a second copy.
 
-**Past logged meals — open decision for the owner:** they link to foods too, but should a
-food-table edit (a) re-count past days automatically, or (b) keep what was counted then and
-offer "re-count past days with the new numbers" in one tap? Today's behaviour is (b)
-without the offer.
+**Past logged meals (owner decision, 2026-11-28):** logged meals link to foods like
+everything else.
+- **Correcting a food** (the numbers were wrong) edits that one row, and every meal that
+  links to it — past days included — is re-counted at once.
+- **Switching** to another brand or type is a **new food row**. Old days keep linking to the
+  old food; new days use the new one. The old food is marked "replaced by …", stays for
+  history and drops out of the parser, so it can't be picked by mistake.
+- Editing a food asks once: "Fix this food (re-counts past meals)" or "New brand / type
+  from today". New foods are validated before they enter the table.
+- Imported old meals that can't be split into foods keep their counted numbers, marked
+  "not linked", until confirmed.
