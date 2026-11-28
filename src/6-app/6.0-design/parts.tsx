@@ -72,3 +72,16 @@ export const Choice = ({ options, value, onPick }: { options: string[]; value: s
     ))}
   </div>
 );
+
+/** A button that opens the file chooser; hands back the picked file's text. */
+export const FilePicker = ({ label, accept, onText }: { label: string; accept: string; onText: (text: string, name: string) => void }) => (
+  <label class="btn ghost">
+    {label}
+    <input type="file" accept={accept} hidden
+      onChange={async (e) => {
+        const f = e.currentTarget.files?.[0];
+        e.currentTarget.value = '';
+        if (f) onText(await f.text(), f.name);
+      }} />
+  </label>
+);
