@@ -1,6 +1,6 @@
 // 2.1 exercise-library — a logged name to an exercise: exact matches are safe to use, suggestions need a confirm
 import type { ExerciseInfo, Library, Resolved } from './library';
-import { bagKey, contextOf, equipmentOf, EQUIPMENT_WORDS, fits, looseKey, looseWords, norm, words, type Context } from './words';
+import { bagKey, contextOf, equipmentOf, EQUIPMENT_WORDS, fits, lacks, looseKey, looseWords, norm, usesEquipment, words, type Context } from './words';
 
 const direct = (lib: Library, s: string): string | null => (lib.byId.has(s) ? s : (lib.names.get(norm(s)) ?? null));
 
@@ -23,7 +23,9 @@ function containing(lib: Library, query: string, ctx: Context, lenient: boolean)
   if (need.length < (lenient ? 3 : 2)) return null;
   const want = lenient ? need.length - 1 : need.length;
   let best: { id: string; hits: number; len: number; name: string } | null = null;
-  for (const e of lib.all) {
+  const near = new Set(need.flatMap((w) => lib.byWord.get(w) ?? []));   // only exercises sharing a word
+  for (const id of near) {
+    const e = lib.byId.get(id)!;
     if (!fits(e, ctx)) continue;
     for (const k of [e.name, ...(e.aliases ?? [])].map(norm)) {
       const have = new Set(k.split(' '));
@@ -68,17 +70,24 @@ function resolveUncached(lib: Library, full: string): Resolved | null {
     id, variant: [extra, variantOf(b)].filter(Boolean).join(', '),
     confidence: confidence === 'exact' && conflicts(lib.byId.get(id)!, variantOf(b)) ? 'suggested' : confidence,
   });
+  /** An exact match, unless the qualifier names a movement the exercise lacks: then a suggestion, preferring one that has it. */
+  const settle = (id: string, b: string, extra = ''): Resolved => {
+    const e = lib.byId.get(id)!, q = variantOf(b);
+    if (e.kind === 'timed' || !lacks(e, q)) return found(id, b, 'exact', extra);
+    const better = containing(lib, `${b} ${q}`, contextOf(`${b} ${q}`), false);
+    return better ? { id: better, variant: '', confidence: 'suggested' } : found(id, b, 'suggested', extra);
+  };
   for (const b of bases.slice(1)) {
     const ctx = contextOf(b);
     const folded = firstFit(lib, lib.bag.get(bagKey(`${b} ${variantOf(b)}`)), ctx, false);   // the qualifier is part of the name
     if (folded) return { id: folded, variant: '', confidence: 'suggested' };
     const id = direct(lib, b);
-    if (id) return found(id, b, 'exact');
+    if (id) return settle(id, b);
   }
   for (const b of bases) {   // "Barbell Romanian Deadlift": equipment words dropped, if the exercise uses that equipment
     const rest = words(b).filter((w) => !EQUIPMENT_WORDS.has(w));
     const id = rest.length < words(b).length && rest.length > 0 ? direct(lib, rest.join(' ')) : null;
-    if (id && fits(lib.byId.get(id)!, contextOf(b), false)) return found(id, b, 'exact', words(b).filter((w) => EQUIPMENT_WORDS.has(w)).join(' '));
+    if (id && usesEquipment(lib.byId.get(id)!, equipmentOf(b))) return settle(id, b, words(b).filter((w) => EQUIPMENT_WORDS.has(w)).join(' '));
   }
   for (const b of bases) {
     const id = looseKey(b) ? firstFit(lib, lib.loose.get(looseKey(b)), contextOf(b)) : undefined;

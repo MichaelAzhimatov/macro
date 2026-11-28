@@ -26,11 +26,17 @@ const NEUTRAL = new Set(['other', 'none', 'bodyweight']);   // an exercise with 
 export const equipmentOf = (text: string): Set<string> => {
   const joined = words(text).join(' ');
   const found = words(text).flatMap((w) => (EQUIP[w] ? [EQUIP[w]] : []));
-  return new Set(/\bplate loaded\b/.test(joined) ? [...found, 'machine'] : found);
+  if (/\bplate loaded\b/.test(joined)) found.push('machine');
+  if (/\b(?:trap|hex) bar\b/.test(joined)) found.push('trap bar');   // not a barbell
+  return new Set(found);
 };
 
+/** Whether the exercise itself uses the equipment the name asked for (a bodyweight or "other" exercise never does). */
+export const usesEquipment = (e: { name: string; equipment: string }, eq: Set<string>) =>
+  eq.size > 0 && (eq.has(e.equipment) || [...equipmentOf(e.name)].some((x) => eq.has(x)));
+
 /** Words that change which exercise it is: both names must agree on each. */
-const MOVE = ['hammer', 'preacher', 'incline', 'decline', 'reverse', 'close', 'wide', 'narrow', 'overhead', 'lying', 'romanian', 'sumo', 'stiff', 'rope', 'concentration', 'arnold', 'walking', 'jump', 'goblet'];
+const MOVE = ['front', 'deficit', 'jumping', 'hammer', 'preacher', 'incline', 'decline', 'reverse', 'close', 'wide', 'narrow', 'overhead', 'lying', 'romanian', 'sumo', 'stiff', 'rope', 'concentration', 'arnold', 'walking', 'jump', 'goblet'];
 const UNILATERAL = /\b(?:single|one) (?:arm|leg)\b/;
 
 export interface Context { eq: Set<string>; move: Set<string>; unilateral: boolean }
@@ -46,11 +52,18 @@ export function contextOf(text: string): Context {
  * words (the asked-for ones appear in the name or an alias, and the name has none the query lacks) and one-arm/one-leg.
  */
 export function fits(e: { name: string; aliases?: string[]; equipment: string }, ctx: Context, moves = true): boolean {
-  if (ctx.eq.size > 0 && !ctx.eq.has(e.equipment) && !NEUTRAL.has(e.equipment)) return false;
+  if (ctx.eq.size > 0 && !usesEquipment(e, ctx.eq) && !NEUTRAL.has(e.equipment)) return false;
   if (!moves) return true;
   const own = words(e.name);
   const any = new Set([...own, ...(e.aliases ?? []).flatMap(words)]);
   const named = new Set(own);
   const move = [...ctx.move].every((m) => any.has(m)) && MOVE.every((m) => !named.has(m) || ctx.move.has(m));
   return move && (ctx.unilateral || !UNILATERAL.test(own.join(' ')));
+}
+
+/** Whether a qualifier ("close grip", "incline", "single leg") asks for something the exercise does not have. */
+export function lacks(e: { name: string; aliases?: string[] }, qualifier: string): boolean {
+  const q = words(qualifier);
+  const text = [e.name, ...(e.aliases ?? [])].flatMap(words);
+  return q.some((m) => MOVE.includes(m) && !text.includes(m)) || (UNILATERAL.test(q.join(' ')) && !UNILATERAL.test(text.join(' ')));
 }

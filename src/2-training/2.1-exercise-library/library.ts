@@ -24,6 +24,7 @@ export interface Library {
   names: Map<string, string>;   // normalised name or alias -> id
   loose: Map<string, string[]>; // the same with filler words (machine, seated, cable...) removed; shortest name first
   bag: Map<string, string[]>;   // the same with words sorted, so "leg curl seated" finds "Seated Leg Curl"
+  byWord: Map<string, string[]>; // every word of a name or alias -> exercises using it (to narrow partial matches)
   errors: string[];             // extra exercises that were skipped, and why
   cache: Map<string, Resolved | null>;   // resolved names (the list never changes after makeLibrary)
 }
@@ -36,7 +37,7 @@ export const BUNDLED = [...(raw as unknown as ExerciseInfo[]), ...ADDITIONS];
  * An extra exercise or alias that clashes with anything is skipped and reported.
  */
 export function makeLibrary(extra: ExerciseInfo[] = [], userAliases: Record<string, string> = {}, base: ExerciseInfo[] = BUNDLED): Library {
-  const lib: Library = { all: [], byId: new Map(), names: new Map(), loose: new Map(), bag: new Map(), errors: [], cache: new Map() };
+  const lib: Library = { all: [], byId: new Map(), names: new Map(), loose: new Map(), bag: new Map(), byWord: new Map(), errors: [], cache: new Map() };
   const add = (e: ExerciseInfo): string | null => {
     const keys = [...new Set([e.name, ...(e.aliases ?? [])].map(norm))];
     if (lib.byId.has(e.id)) return `duplicate id "${e.id}"`;
@@ -53,7 +54,11 @@ export function makeLibrary(extra: ExerciseInfo[] = [], userAliases: Record<stri
   }
   const order = [...lib.all].sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name));
   const push = (m: Map<string, string[]>, k: string, id: string) => { if (k && !m.get(k)?.includes(id)) m.set(k, [...(m.get(k) ?? []), id]); };
-  const index = (id: string, key: string) => { push(lib.loose, looseKey(key), id); push(lib.bag, bagKey(key), id); };
+  const index = (id: string, key: string) => {
+    push(lib.loose, looseKey(key), id);
+    push(lib.bag, bagKey(key), id);
+    for (const w of words(key)) push(lib.byWord, w, id);
+  };
   for (const e of order) for (const k of [e.name, ...(e.aliases ?? [])]) index(e.id, k);
   for (const [alias, id] of Object.entries(userAliases)) {
     const k = norm(alias);

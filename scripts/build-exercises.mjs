@@ -15,6 +15,8 @@ const EQUIPMENT = { 'body only': 'bodyweight', 'e-z curl bar': 'ez bar', kettleb
 
 // Short names people type -> the dataset's exact name. A missing target stops the build.
 const ALIASES = {
+  'Band Assisted Pull-Up': ['band pull up', 'band pullup'],
+  'Trap Bar Deadlift': ['hex bar deadlift'],
   'Machine Bench Press': ['chest press machine', 'chest press', 'machine chest press'],
   'Machine Preacher Curls': ['preacher curl machine'],
   'Lying T-Bar Row': ['chest supported row', 'chest supported t bar row'],
