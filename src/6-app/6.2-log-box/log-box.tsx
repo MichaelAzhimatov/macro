@@ -31,8 +31,8 @@ export function LogBox({ table, onLog, now = () => new Date() }: Props) {
   const [text, setText] = useState('');
   const result = text ? prepareMeal(text, table, now()) : null;
   return (
-    // typing bubbles up here: emptying the box drops the old preview or flag
-    <div onInput={(e) => { if (!(e.target as HTMLInputElement).value.trim()) setText(''); }}>
+    // typing bubbles up here: any edit drops the old preview or flag
+    <div onInput={() => setText('')}>
       <TextBox
         placeholder="what did you eat?"
         onSubmit={(t) => { setText(t); return 'meal' in prepareMeal(t, table, now()); }}

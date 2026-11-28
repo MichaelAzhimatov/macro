@@ -19,9 +19,11 @@ export function prepareMeal(text: string, table: FoodTable, now: Date): Prepared
   const r = price(clean, table);
   const blocked = r.unmatched.some(u => u.kind !== 'unknown');
   if (blocked || !r.used.length) return { unmatched: r.unmatched.length ? r.unmatched.map(u => u.text) : [clean] };
+  const unknown = r.unmatched.map(u => u.text);
+  const name = unknown.length ? `${r.label} (not counted: ${unknown.join(', ')})` : r.label;
   return {
-    meal: { at: `${pad(now.getHours())}:${pad(now.getMinutes())}`, name: r.label, ...r.macros, q: 100 },
+    meal: { at: `${pad(now.getHours())}:${pad(now.getMinutes())}`, name, ...r.macros, q: 100 },
     sources: r.used.map(({ key }) => ({ key, source: table.foods.get(key)!.source })),
-    unknown: r.unmatched.map(u => u.text),
+    unknown,
   };
 }

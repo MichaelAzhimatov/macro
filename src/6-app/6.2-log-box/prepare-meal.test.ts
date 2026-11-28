@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { makeTable } from '../../1-nutrition/1.2-food-table';
 import { COMPOSITES, FOODS } from '../../1-nutrition/1.2-food-table/fixtures';
 import { prepareMeal } from './index';
+import type { Prepared } from './index';
 
 const table = makeTable(FOODS, COMPOSITES);
 const at = new Date(2026, 0, 5, 9, 5);
@@ -42,8 +43,14 @@ describe('6.2 prepareMeal', () => {
     const r = prepareMeal('200g greek yogurt with honey', table, at);
     if (!('meal' in r)) throw new Error('expected a meal');
     expect(r.unknown).toEqual(['honey']);
+    expect(r.meal.name).toBe('200g greek yogurt with honey (not counted: honey)');
+    expect(r.meal.q).toBe(100);
     expect(r.meal.protein).toBe(20);
-    expect((prepareMeal('50g oats', table, at) as { unknown: string[] }).unknown).toEqual([]);
+    const clean = prepareMeal('50g oats', table, at) as Prepared;
+    expect(clean.unknown).toEqual([]);
+    expect(clean.meal.name).toBe('50g oats');
+    const two = prepareMeal('1 egg with toast and jam', table, at) as Prepared;
+    expect(two.meal.name).toBe('1 egg with toast and jam (not counted: toast, jam)');
   });
 
   it('blocks when a known food has no amount, and still lets pure unknowns through', () => {
