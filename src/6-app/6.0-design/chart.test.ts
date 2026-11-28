@@ -1,6 +1,6 @@
 // 6.0 design — tests for the Chart's geometry (where points sit, which one a tap picks)
 import { describe, expect, it } from 'vitest';
-import { layout, nearest } from './chart';
+import { axisLabel, layout, nearest } from './chart';
 
 const pts = (ys: number[]) => ys.map((y, i) => ({ x: `d${i}`, y }));
 
@@ -37,5 +37,11 @@ describe('6.0 chart tap', () => {
     expect(nearest(xs, 999)).toBe(99);
     const few = layout(pts([1, 2, 3])).xs;
     expect(nearest(few, (few[0]! + few[1]!) / 2 - 1)).toBe(0);
+  });
+});
+
+describe('6.0 chart axis labels', () => {
+  it('keeps them short enough for the margin', () => {
+    expect([8095.6, 950.4, 12.34, 1000, 0.5].map(axisLabel)).toEqual(['8.1k', '950', '12.3', '1k', '0.5']);
   });
 });
