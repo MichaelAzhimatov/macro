@@ -2,6 +2,7 @@
 import type { Day, Food, Meal, Targets } from '../../0-core/0.1-data-model/index';
 import type { Store } from '../../0-core/0.2-storage-sync/index';
 import { makeTable, validateFoods, type FoodTable } from '../../1-nutrition/1.2-food-table/index';
+import { validateIntake, type Intake } from '../../5-coach/5.2-intake/index';
 import { validateReviewItems, type ReviewItem } from '../../3-progress/3.4-review-items/index';
 import { validateHealth, type HealthEntry } from '../../3-progress/3.5-health/index';
 import { validateActions, type ActionItem } from '../../3-progress/3.6-action-items/index';
@@ -10,7 +11,15 @@ import { addMeal, DEFAULT_TARGETS, localDate } from './state';
 export interface Snapshot {
   days: Day[]; table: FoodTable; targets: Targets; today: string;
   review: ReviewItem[]; health: HealthEntry[]; actions: ActionItem[]; problems: string[];
+  targetsSaved: boolean; profile: Intake | null;   // no saved targets = first run: show onboarding
 }
+
+/** The stored profile list: each entry must pass 5.2's intake checks. */
+const validateProfile = (raw: unknown) => {
+  const rows = Array.isArray(raw) ? raw : [];
+  const checked = rows.map((r) => validateIntake(r));
+  return { items: checked.flatMap((c) => (c.intake ? [c.intake] : [])), errors: checked.flatMap((c) => c.errors) };
+};
 
 export function createApp(store: Store, now: () => Date = () => new Date()) {
   let days = store.loadDays();
@@ -23,13 +32,16 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
     own.push(`Food table couldn't be read: ${(e as Error).message}`);
     table = makeTable([], []);
   }
-  const targets = store.loadTargets() ?? DEFAULT_TARGETS;
+  const saved = store.loadTargets();
+  let targets = saved ?? DEFAULT_TARGETS;
+  let targetsSaved = saved !== null;
+  let profile: Intake | null = store.loadList('profile', validateProfile)[0] ?? null;
   const review = store.loadList('review', validateReviewItems);
   const health = store.loadList('health', validateHealth);
   const actions = store.loadList('actions', validateActions);
 
   const snapshot = (): Snapshot => ({
-    days, table, targets, review, health, actions, today: localDate(now()), problems: [...own, ...store.problems()],
+    days, table, targets, targetsSaved, profile, review, health, actions, today: localDate(now()), problems: [...own, ...store.problems()],
   });
   const logMeal = (meal: Meal) => {
     const r = addMeal(store.loadDays(), localDate(now()), meal);   // re-read: another tab may have saved
@@ -62,6 +74,18 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
     commit(v);
     return { error: null, dropped: v.errors };
   };
+  /** Save targets (and the intake they came from). An invalid profile throws and nothing is written. */
+  const saveTargets = (t: Targets, intake?: Intake) => {
+    if (intake) {
+      const v = validateIntake(intake);
+      if (!v.intake) throw new Error(v.errors.join('; '));
+      store.saveList('profile', [v.intake], validateProfile);
+      profile = v.intake;
+    }
+    store.saveTargets(t);
+    targets = t;
+    targetsSaved = true;
+  };
   const reload = () => { days = store.loadDays(); };   // call on focus / visibilitychange
-  return { snapshot, logMeal, saveFood, deleteFood, reload };
+  return { snapshot, logMeal, saveFood, deleteFood, saveTargets, reload };
 }

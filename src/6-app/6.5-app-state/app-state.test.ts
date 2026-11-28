@@ -144,3 +144,31 @@ describe('6.5 saveFood / deleteFood', () => {
     expect(localStore(backend).loadFoods().foods).toEqual([]);
   });
 });
+
+describe('6.5 saveTargets', () => {
+  const targets = { cal: 2300, protein: 160, carb: 250, fat: 70, sugarMax: 55, fiberMin: 32 };
+  const intake = { weightKg: 80, heightCm: 178, ageYears: 35, sex: 'male', activity: 'moderate', goal: 'maintain' } as const;
+
+  it('starts unsaved, then persists targets and the profile', () => {
+    const backend = memoryBackend();
+    const app = createApp(localStore(backend));
+    expect(app.snapshot()).toMatchObject({ targetsSaved: false, profile: null });
+    app.saveTargets(targets, intake);
+    expect(app.snapshot()).toMatchObject({ targets, targetsSaved: true, profile: intake });
+    expect(createApp(localStore(backend)).snapshot()).toMatchObject({ targets, targetsSaved: true, profile: intake });
+  });
+
+  it('saves targets without a profile', () => {
+    const app = createApp(localStore(memoryBackend()));
+    app.saveTargets(targets);
+    expect(app.snapshot()).toMatchObject({ targets, targetsSaved: true, profile: null });
+  });
+
+  it('refuses an invalid profile and writes nothing', () => {
+    const backend = memoryBackend();
+    const app = createApp(localStore(backend));
+    expect(() => app.saveTargets(targets, { ...intake, ageYears: 5 })).toThrow(/age/);
+    expect(app.snapshot().targetsSaved).toBe(false);
+    expect(backend.getItem('macro.v1.targets')).toBeNull();
+  });
+});
