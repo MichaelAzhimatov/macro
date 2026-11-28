@@ -1,7 +1,7 @@
 // 6.5 app-state — the workout: routines, the one in-progress session (saved on every change), and finishing into today's day
 import { emptyDay, type Day, type Session as DaySession } from '../../0-core/0.1-data-model/index';
 import type { Store } from '../../0-core/0.2-storage-sync/index';
-import { makeLibrary } from '../../2-training/2.1-exercise-library/index';
+import type { Library } from '../../2-training/2.1-exercise-library/index';
 import { validateRoutines, type Routine } from '../../2-training/2.2-routines/index';
 import {
   addExercise, applyToRoutine, finishSession, makeEntry, newSession, startSession, type Session,
@@ -31,8 +31,7 @@ export function addWorkout(days: Day[], date: string, patch: { training: Day['tr
 
 export type WorkoutApi = ReturnType<typeof workoutActions>;
 
-export function workoutActions(store: Store, now: () => Date, setDays: (d: Day[]) => void) {
-  const lib = makeLibrary();
+export function workoutActions(store: Store, now: () => Date, setDays: (d: Day[]) => void, lib: () => Library) {
   let routines = store.loadList('routines', validateRoutines);
   let session: Session | null = store.loadList('session', validateSession)[0] ?? null;
   const keep = (s: Session | null) => { session = s; store.saveList('session', s ? [s] : [], validateSession); };
@@ -40,13 +39,13 @@ export function workoutActions(store: Store, now: () => Date, setDays: (d: Day[]
   /** Start from a saved routine (plus any `extras` exercise ids added first), or with none for a new workout. */
   const start = (routineId: string | null, extras: string[] = []) => {
     const routine = routines.find((r) => r.id === routineId);
-    let s = routine ? startSession(routine, store.loadDays(), lib, now()) : newSession('Workout', now());
-    for (const id of extras) s = addExercise(s, makeEntry(lib, id, DEFAULT_TARGET));
+    let s = routine ? startSession(routine, store.loadDays(), lib(), now()) : newSession('Workout', now());
+    for (const id of extras) s = addExercise(s, makeEntry(lib(), id, DEFAULT_TARGET));
     keep(s);
   };
   /** Apply a pure 2.3 operation to the running session and save it. */
   const change = (f: (s: Session) => Session) => { if (session) keep(f(session)); };
-  const addToSession = (exerciseId: string, at?: number) => change((s) => addExercise(s, makeEntry(lib, exerciseId, DEFAULT_TARGET), at));
+  const addToSession = (exerciseId: string, at?: number) => change((s) => addExercise(s, makeEntry(lib(), exerciseId, DEFAULT_TARGET), at));
   const discard = () => keep(null);
 
   /** Log the workout to the day it started on; `save` also writes the changed (or, with no routine, new) routine. */
@@ -64,5 +63,5 @@ export function workoutActions(store: Store, now: () => Date, setDays: (d: Day[]
     }
     keep(null);
   };
-  return { lib, routines: () => routines, session: () => session, start, change, addToSession, finish, discard };
+  return { routines: () => routines, session: () => session, start, change, addToSession, finish, discard };
 }

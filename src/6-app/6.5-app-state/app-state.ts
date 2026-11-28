@@ -1,15 +1,17 @@
 // 6.5 app-state — loads everything from the Store once, then logs meals and saves the changed day
-import type { Day, Food, Targets } from '../../0-core/0.1-data-model/index';
+import type { Composite, Day, Food, Targets } from '../../0-core/0.1-data-model/index';
 import type { Store } from '../../0-core/0.2-storage-sync/index';
 import type { FoodTable } from '../../1-nutrition/1.2-food-table/index';
 import type { Intake } from '../../5-coach/5.2-intake/index';
 import { validateReviewItems, type ReviewItem } from '../../3-progress/3.4-review-items/index';
 import { validateHealth, type HealthEntry } from '../../3-progress/3.5-health/index';
 import { validateActions, type ActionItem } from '../../3-progress/3.6-action-items/index';
-import { deleteFood as dropFood, saveFood as putFood, startFoods } from './foods';
+import { deleteFood as dropFood, importFoods as putFoods, saveFood as putFood, startFoods } from './foods';
+import { mergeDays } from './merge-days';
 import { saveTargets as putTargets, startTargets } from './targets';
 import { dayActions } from './days';
 import { workoutActions } from './workout';
+import { startExercises, validateAliases, validateCustom } from './exercise-store';
 import type { Library } from '../../2-training/2.1-exercise-library/index';
 import type { Routine } from '../../2-training/2.2-routines/index';
 import type { Session } from '../../2-training/2.3-live-session/index';
@@ -25,7 +27,8 @@ export interface Snapshot {
 export function createApp(store: Store, now: () => Date = () => new Date()) {
   let days = store.loadDays();
   const { logMeal, deleteMeal, logWeight } = dayActions(store, now, (d) => { days = d; });
-  const w = workoutActions(store, now, (d) => { days = d; });
+  const names = startExercises(store);
+  const w = workoutActions(store, now, (d) => { days = d; }, names.lib);
   const foods = startFoods(store);
   const live = { table: foods.table, ...startTargets(store) };   // the parts the app can change
   const review = store.loadList('review', validateReviewItems);
@@ -33,7 +36,7 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
   const actions = store.loadList('actions', validateActions);
 
   const snapshot = (): Snapshot => ({
-    days, ...live, review, health, actions, lib: w.lib, routines: w.routines(), session: w.session(), today: localDate(now()), problems: [...foods.problems, ...store.problems()],
+    days, ...live, review, health, actions, lib: names.lib(), routines: w.routines(), session: w.session(), today: localDate(now()), problems: [...foods.problems, ...store.problems(), ...names.problems()],
   });
   const saveFood = (food: Food, oldKey?: string) => {
     const r = putFood(store, food, oldKey);
@@ -51,6 +54,24 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
     if (!r.error) Object.assign(live, { targets: t, targetsSaved: true, ...(r.profile ? { profile: r.profile } : {}) });
     return { error: r.error };
   };
+  /** Merge a file's days into the stored ones by date; only changed days are saved. */
+  const importDays = (file: Day[]) => {
+    const r = mergeDays(store.loadDays(), file);
+    for (const d of r.changed) store.saveDay(d);
+    days = r.days;
+    return r;
+  };
+  const importFoods = (f: Food[], c: Composite[]) => {
+    const r = putFoods(store, f, c);
+    live.table = r.table;
+    return r;
+  };
+  /** Everything that is stored, as one JSON text (the only way data leaves the phone, and only when the user downloads it). */
+  const exportAll = () => JSON.stringify({
+    version: 1, exportedAt: localDate(now()), days: store.loadDays(), ...store.loadFoods(),
+    targets: store.loadTargets(), profile: live.profile, routines: w.routines(), review, health, actions,
+    aliases: store.loadList('aliases', validateAliases), customExercises: store.loadList('exercises', validateCustom),
+  }, null, 2);
   const reload = () => { days = store.loadDays(); };   // call on focus / visibilitychange
-  return { snapshot, logMeal, deleteMeal, logWeight, saveFood, deleteFood, saveTargets, reload, workout: w };
+  return { snapshot, logMeal, deleteMeal, logWeight, saveFood, deleteFood, saveTargets, reload, workout: w, importDays, importFoods, exportAll, confirmAlias: names.confirmAlias, addCustomExercise: names.addCustomExercise };
 }

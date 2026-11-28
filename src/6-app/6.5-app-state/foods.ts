@@ -1,5 +1,5 @@
 // 6.5 app-state — foods: start-up table, and saving or deleting one food without losing the rest
-import type { Food } from '../../0-core/0.1-data-model/index';
+import type { Composite, Food } from '../../0-core/0.1-data-model/index';
 import type { Store } from '../../0-core/0.2-storage-sync/index';
 import { makeTable, validateFoods, type FoodTable } from '../../1-nutrition/1.2-food-table/index';
 
@@ -45,4 +45,17 @@ export function saveFood(store: Store, food: Food, oldKey?: string): FoodResult 
 export function deleteFood(store: Store, key: string): FoodResult {
   const v = stored(store, key);
   return commit(store, v, v.errors);
+}
+
+/** Merge imported foods and composites into the table (the same name replaces the old one). What 1.2 refuses is returned, not saved. */
+export function importFoods(store: Store, foods: Food[], composites: Composite[]): { saved: number; dropped: string[]; table: FoodTable } {
+  const others = stored(store);
+  const incoming = foods.map(normFood), names = new Set(incoming.map((f) => f.key)), cnames = new Set(composites.map((c) => norm(c.key)));
+  const next = validateFoods(
+    [...others.foods.filter((f) => !names.has(norm(f.key))), ...incoming],
+    [...others.composites.filter((c) => !cnames.has(norm(c.key))), ...composites],
+  );
+  const dropped = next.errors.filter((e) => !others.errors.includes(e));
+  commit(store, next, others.errors);
+  return { saved: incoming.filter((f) => next.foods.includes(f)).length, dropped, table: makeTable(next.foods, next.composites) };
 }
