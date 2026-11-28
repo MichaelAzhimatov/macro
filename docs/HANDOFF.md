@@ -56,7 +56,7 @@ In progress (branches pushed to GitHub as `lane-a` … `lane-d`):
 |---|---|---|---|
 | A | lane-a | 2.1 exercise library (656 public-domain + 8 own), 2.2 routines | Built; last pass on name matching (private check: 49 of 66 real names resolve) |
 | C | lane-c | **Sync redesign** (meal ids, tombstones, revs, If-Match), seeded multi-device simulation test as the acceptance gate; then 2.4 rest timer (plan approved) | Building; uncommitted work in the lane |
-| D | lane-d | 0.4 sync server (security fixes, conditional writes), 4.1.1 USDA API + D1 export, 5.1 Claude connector (OAuth via @cloudflare/workers-oauth-provider@1.4.0, consent lockout) | In security review (checker) |
+| D | lane-d | 0.4 sync server (security fixes, conditional writes), 4.1.1 USDA API + D1 export, 5.1 Claude connector (OAuth via @cloudflare/workers-oauth-provider@1.4.0, consent lockout) | Security review round 2: fixing G1 size cap on connector writes, G2 lockout via Workers rate-limit binding + handle-before-token, G3 /mcp byte cap + batch cap, G4 dependency placement |
 | B | lane-b | — | Merged; free for the next task |
 
 ## 4. Decisions already made (do not re-open without the owner)
