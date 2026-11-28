@@ -45,9 +45,10 @@ data tables over branching logic, one clear way over options nobody asked for.
 - Each block has: `index.ts` (the only public entry), its logic files,
   `*.test.ts`, and a 3-line `README.md` (what, inputs, outputs).
 - Import other blocks **only** through their `index.ts`. Exception: test files may import another block's `fixtures` (made-up test data); app code never does.
-- Dependencies point down: `6-app` → features (`1`–`5`) → `0-core`. Within a group, a block
-  may import another block of the same group only if BLOCKS.md lists it as a dependency
-  (e.g. 1.1 → 1.2, 2.2 → 2.1). Different feature groups never import each other directly.
+- Dependencies point down: `6-app` → features (`1`–`5`) → `0-core`; core never imports a
+  feature. A block may import another feature block only if BLOCKS.md lists it in its
+  "Depends on" column (e.g. 1.1 → 1.2, 2.2 → 2.1, 3.2 → 2.1). No cycles. Need a new
+  dependency? Ask the controller to add it to BLOCKS.md first.
 - A file stays under 200 lines, a function under 40. Bigger → split into a sub-block
   (`1.5.1-…`).
 - Every file starts with its number and job:
