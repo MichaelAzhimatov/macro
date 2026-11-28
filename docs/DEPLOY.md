@@ -44,5 +44,8 @@ Nothing here is automated, and no real ids or tokens ever go into git.
 3. Try "what have I eaten today?". Write tools (log_meal, log_weight, add_food, save_item) ask for confirmation in Claude unless you allow them.
 4. To revoke access: remove the connector in Claude, or delete the KV namespace entries (`OAUTH_KV`) and redeploy.
 Notes: the connector is stateless and has no UI; a meal logged here appears on the phone after its next sync pull.
-- The consent page locks an address (by `CF-Connecting-IP`) after 5 wrong tokens: further attempts get 429 for 15 minutes after the last miss, even with the right token. Counters live in `OAUTH_KV` with a TTL.
+- Rate limits use Cloudflare's Workers Rate Limiting bindings (`RL_CONSENT`: 5 per minute per address on `/authorize`; `RL_AUTH`: 20 failed `/api/data` logins per minute per address),
+  declared in `wrangler.toml.template`. If either is missing the Worker answers 500 "misconfigured" to everything except public USDA lookups. Requests without `CF-Connecting-IP` are refused.
+- The consent page checks the one-time page handle and its browser cookie before it looks at the token, and every failure looks identical, so a token cannot be tested without a fresh page each time.
+- On top of that the consent page locks an address (by `CF-Connecting-IP`) after 5 wrong tokens: further attempts get 429 for 15 minutes after the last miss, even with the right token. Counters live in `OAUTH_KV` with a TTL.
 - The phone sync client (lane C) is being rebuilt to send `If-Match` / `If-None-Match`. Until it ships, the old blind PUT gets 428, which is expected.

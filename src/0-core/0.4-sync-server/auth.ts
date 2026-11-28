@@ -13,3 +13,6 @@ export async function sameToken(given: string, token: string | undefined): Promi
   for (let i = 0; i < a.length; i++) diff |= a[i]! ^ b[i]!;
   return diff === 0;
 }
+
+/** The slice of Cloudflare's Workers Rate Limiting binding we use. */
+export interface RateLimiter { limit(options: { key: string }): Promise<{ success: boolean }> }

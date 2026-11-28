@@ -1,6 +1,6 @@
 // 5.1 connector — OAuth for the Claude connector: /authorize asks the owner for OWNER_TOKEN once; /mcp serves the tools
 import { OAuthProvider, AuthorizationError, CimdFetchError, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
-import { d1Db, sameToken, type D1Like } from '../../0-core/0.4-sync-server';
+import { d1Db, sameToken, type D1Like, type RateLimiter } from '../../0-core/0.4-sync-server';
 import { localNow } from './context';
 import { handleMcp } from './mcp';
 import { TOOLS } from './tools';
@@ -8,6 +8,7 @@ import { TOOLS } from './tools';
 export interface ConnectorEnv {
   DB: D1Like; OAUTH_PROVIDER: OAuthHelpers;
   OAUTH_KV: { get(k: string): Promise<string | null>; put(k: string, v: string, o: { expirationTtl: number }): Promise<void>; delete(k: string): Promise<void> };
+  RL_CONSENT?: RateLimiter; // Workers Rate Limiting binding for /authorize (declared in wrangler.toml)
   PUBLIC_URL: string; // https origin of this Worker, no trailing slash: the OAuth issuer and token audience
   OWNER_TOKEN?: string; APP_ORIGIN?: string; APP_TZ?: string;
 }
@@ -34,9 +35,20 @@ ${problem ? `<p role="alert">${esc(problem)}</p>` : ''}
 <p><button name="decision" value="approve">Allow</button> <button name="decision" value="deny">Deny</button></p></form>`;
 }
 
-/** GET shows the consent page; POST checks the owner token and finishes. Errors render here, never redirect to an unverified client. */
+const REFUSED = '<!doctype html><title>Refused</title><p>That did not work. Start again from Claude.</p>';
+
+/**
+ * GET shows the consent page; POST finishes it. On POST the single-use handle and its browser cookie are checked first
+ * (approveConsent), and only then the owner token, so a guess needs a fresh page each time and every failure looks alike.
+ * Errors render here; they never redirect to an unverified client.
+ */
 async function authorize(request: Request, env: ConnectorEnv): Promise<Response> {
   const oauth = env.OAUTH_PROVIDER;
+  const ip = request.headers.get('cf-connecting-ip');
+  if (!ip) return new Response('missing client address', { status: 400 });
+  if (env.RL_CONSENT && !(await env.RL_CONSENT.limit({ key: `consent:${ip}` })).success) {
+    return html('<!doctype html><title>Slow down</title><p>Too many requests. Try again in a minute.</p>', 429, new Headers({ 'retry-after': '60' }));
+  }
   try {
     if (request.method === 'GET') {
       const req = await oauth.parseAuthRequest(request);
@@ -45,31 +57,36 @@ async function authorize(request: Request, env: ConnectorEnv): Promise<Response>
       return html(page(d.clientName, d.redirectHost, d.redirectIsLoopback, consent.handle), 200, consent.headers);
     }
     if (request.method !== 'POST') return new Response('method not allowed', { status: 405, headers: { allow: 'GET, POST' } });
-    const form = await request.formData();
-    const handle = String(form.get('handle') ?? '');
-    if (form.get('decision') !== 'approve') {
-      const denied = await oauth.denyConsent(request, handle);
-      return new Response(null, { status: 302, headers: denied.headers });
-    }
-    const lock = `lockout:${request.headers.get('cf-connecting-ip') ?? 'unknown'}`;
-    const failures = Number(await env.OAUTH_KV.get(lock)) || 0;
-    if (failures >= LOCK_AFTER) return html('<!doctype html><title>Locked</title><p>Too many attempts. Try again later.</p>', 429, new Headers({ 'retry-after': String(LOCK_SECONDS) }));
-    if (!(await sameToken(String(form.get('token') ?? ''), env.OWNER_TOKEN))) {
-      await env.OAUTH_KV.put(lock, String(failures + 1), { expirationTtl: LOCK_SECONDS }); // each miss restarts the clock
-      return html('<!doctype html><title>Refused</title><p>That token was not accepted. Go back and try again.</p>', 403);
-    }
-    await env.OAUTH_KV.delete(lock);
-    const approved = await oauth.approveConsent(request, handle);
-    const { redirectTo } = await oauth.completeAuthorization({
-      request: approved.request, userId: 'owner', metadata: {}, scope: approved.request.scope, props: { owner: true },
-    });
-    approved.headers.set('Location', redirectTo);
-    return new Response(null, { status: 302, headers: approved.headers });
+    return await decide(request, env, `lockout:${ip}`);
   } catch (e) {
     if (e instanceof AuthorizationError && e.redirectTo) return Response.redirect(e.redirectTo, 302);
     if (e instanceof AuthorizationError || e instanceof CimdFetchError) return html('<!doctype html><title>Refused</title><p>This request could not be verified. Start again from Claude.</p>', 400);
     throw e;
   }
+}
+
+async function decide(request: Request, env: ConnectorEnv, lock: string): Promise<Response> {
+  const oauth = env.OAUTH_PROVIDER;
+  const form = await request.formData();
+  const handle = String(form.get('handle') ?? '');
+  const failures = Number(await env.OAUTH_KV.get(lock)) || 0;
+  if (failures >= LOCK_AFTER) return html('<!doctype html><title>Locked</title><p>Too many attempts. Try again later.</p>', 429, new Headers({ 'retry-after': String(LOCK_SECONDS) }));
+  const refuse = async () => { // every failure looks the same and counts toward the lock
+    await env.OAUTH_KV.put(lock, String(failures + 1), { expirationTtl: LOCK_SECONDS });
+    return html(REFUSED, 403);
+  };
+  if (form.get('decision') !== 'approve') {
+    try { return new Response(null, { status: 302, headers: (await oauth.denyConsent(request, handle)).headers }); } catch { return refuse(); }
+  }
+  let approved;
+  try { approved = await oauth.approveConsent(request, handle); } catch { return refuse(); } // bad, used or foreign handle: the token is never looked at
+  if (!(await sameToken(String(form.get('token') ?? ''), env.OWNER_TOKEN))) return refuse();
+  await env.OAUTH_KV.delete(lock);
+  const { redirectTo } = await oauth.completeAuthorization({
+    request: approved.request, userId: 'owner', metadata: {}, scope: approved.request.scope, props: { owner: true },
+  });
+  approved.headers.set('Location', redirectTo);
+  return new Response(null, { status: 302, headers: approved.headers });
 }
 
 const mcp: Handler = {

@@ -23,3 +23,17 @@ database_id = "<USDA_DB_ID>"
 [[kv_namespaces]]
 binding = "OAUTH_KV"
 id = "<OAUTH_KV_ID>"
+
+# Workers Rate Limiting: the Worker refuses to serve (except public USDA lookups) when either binding is missing.
+# The binding only supports 10 or 60 second periods; the consent page also has a 15 minute lock in OAUTH_KV.
+[[unsafe.bindings]]
+name = "RL_CONSENT"          # /authorize: 5 requests per minute per client address
+type = "ratelimit"
+namespace_id = "1001"
+simple = { limit = 5, period = 60 }
+
+[[unsafe.bindings]]
+name = "RL_AUTH"             # failed /api/data authentications: 20 per minute per client address
+type = "ratelimit"
+namespace_id = "1002"
+simple = { limit = 20, period = 60 }

@@ -18,7 +18,7 @@ beforeEach(() => {
 const call = (path: string, method = 'GET', body?: unknown, token: string | null = 'secret-token', e = env, ifMatch?: string, create = false) =>
   handle(new Request(`https://x.test/api/data${path}`, {
     method, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
-    headers: { origin: 'https://app.test', ...(token ? { authorization: `Bearer ${token}` } : {}), ...(ifMatch ? { 'if-match': ifMatch } : {}), ...(create ? { 'if-none-match': '*' } : {}) },
+    headers: { origin: 'https://app.test', 'cf-connecting-ip': '203.0.113.1', ...(token ? { authorization: `Bearer ${token}` } : {}), ...(ifMatch ? { 'if-match': ifMatch } : {}), ...(create ? { 'if-none-match': '*' } : {}) },
   }), db, e, lists);
 /** PUT that follows the rule: If-None-Match: * to create, If-Match with the current updated_at to update. */
 const put = async (path: string, body: unknown) => {
@@ -95,7 +95,7 @@ it('refuses a day sent as a list or anything but one object', async () => {
 });
 
 it('caps the body in bytes, before and while reading', async () => {
-  const big = await handle(new Request('https://x.test/api/data/foods', { method: 'PUT', body: 'x', headers: { authorization: 'Bearer secret-token', 'content-length': '1000001' } }), db, env);
+  const big = await handle(new Request('https://x.test/api/data/foods', { method: 'PUT', body: 'x', headers: { authorization: 'Bearer secret-token', 'content-length': '1000001', 'cf-connecting-ip': '203.0.113.1' } }), db, env);
   expect(big.status).toBe(413);
   expect((await put('/foods', 'é'.repeat(600_000))).status).toBe(413); // 600k characters, 1.2 MB
 });
@@ -117,7 +117,7 @@ it('always varies on origin and hides internal errors', async () => {
   expect((await call('/days', 'GET', undefined, null)).headers.get('vary')).toBe('origin');
   expect((await call('/nothing')).headers.get('vary')).toBe('origin');
   const broken: Db = { all: async () => { throw new Error('secret table name leaked'); } };
-  const r = await handle(new Request('https://x.test/api/data/days', { headers: { authorization: 'Bearer secret-token' } }), broken, env);
+  const r = await handle(new Request('https://x.test/api/data/days', { headers: { authorization: 'Bearer secret-token', 'cf-connecting-ip': '203.0.113.1' } }), broken, env);
   expect(r.status).toBe(500);
   expect(await r.text()).toBe('{"error":"internal error"}');
 });
@@ -155,4 +155,22 @@ it('refuses to store a value over 1 MB, whoever asks', async () => {
   const huge = { foods: [], composites: [], pad: 'x'.repeat(1_000_001) };
   await expect(putRow(db, 'foods', '', huge, null)).rejects.toThrow(/too large/i);
   expect(await getRow(db, 'foods', '')).toBeUndefined();
+});
+
+/** A rate limiter like Cloudflare's binding: `max` calls per key, then refuses. */
+const limiter = (max: number) => { const n = new Map<string, number>(); return { limit: async ({ key }: { key: string }) => { n.set(key, (n.get(key) ?? 0) + 1); return { success: (n.get(key) ?? 0) <= max }; } }; };
+
+it('rate-limits failed authentication per client address, not good requests', async () => {
+  const limited: DataEnv = { ...env, RL_AUTH: limiter(3) };
+  for (let i = 0; i < 20; i++) expect((await call('/days', 'GET', undefined, 'secret-token', limited)).status).toBe(200); // good requests are free
+  for (let i = 0; i < 3; i++) expect((await call('/days', 'GET', undefined, 'wrong', limited)).status).toBe(401);
+  const blocked = await call('/days', 'GET', undefined, 'wrong', limited);
+  expect(blocked.status).toBe(429);
+  expect(blocked.headers.get('retry-after')).toBe('60');
+  expect((await call('/days', 'GET', undefined, 'secret-token', limited)).status).toBe(200); // the owner still gets in
+});
+
+it('refuses requests that carry no client address', async () => {
+  const r = await handle(new Request('https://x.test/api/data/days', { headers: { authorization: 'Bearer secret-token' } }), db, env, lists);
+  expect(r.status).toBe(400);
 });

@@ -1,12 +1,12 @@
 // 0.4 sync-server — GET/PUT (If-Match conditional) for days, foods, targets and lists; stores only what the app's readers accept
 import { daysReader, foodsReader, targetsReader, listReader } from '../0.2-storage-sync';
 import { isValidIso } from '../0.3-import-export';
-import { authorized } from './auth';
+import { authorized, type RateLimiter } from './auth';
 import type { Db } from './db';
 import { readBody } from './body';
 import { getDays, getRow, putRow, TooLargeError } from './repo';
 
-export interface DataEnv { OWNER_TOKEN?: string; APP_ORIGIN?: string }
+export interface DataEnv { OWNER_TOKEN?: string; APP_ORIGIN?: string; RL_AUTH?: RateLimiter }
 /** One validator per list name, injected so core never imports feature blocks. */
 export type ListValidators = Record<string, (raw: unknown) => { items: unknown[]; errors: string[] }>;
 /** Reads one parsed PUT body into a clean value; `value: null` means "refuse". */
@@ -55,7 +55,12 @@ async function route(request: Request, db: Db, env: DataEnv, lists: ListValidato
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: { ...cors, 'access-control-allow-methods': 'GET, PUT', 'access-control-allow-headers': 'authorization, content-type, if-match, if-none-match' } });
   }
-  if (!(await authorized(request, env.OWNER_TOKEN))) return reply({ error: 'unauthorized' }, 401, { ...cors, 'www-authenticate': 'Bearer' });
+  const ip = request.headers.get('cf-connecting-ip');
+  if (!ip) return reply({ error: 'missing client address' }, 400, cors); // always present behind Cloudflare; absent means not through it
+  if (!(await authorized(request, env.OWNER_TOKEN))) {
+    if (env.RL_AUTH && !(await env.RL_AUTH.limit({ key: ip })).success) return reply({ error: 'too many failed attempts' }, 429, { ...cors, 'retry-after': '60' });
+    return reply({ error: 'unauthorized' }, 401, { ...cors, 'www-authenticate': 'Bearer' });
+  }
   const url = new URL(request.url);
   const seg = url.pathname.replace(/^\/api\/data\/?/, '').split('/').filter(Boolean);
   if (!url.pathname.startsWith('/api/data')) return reply({ error: 'not found' }, 404, cors);
