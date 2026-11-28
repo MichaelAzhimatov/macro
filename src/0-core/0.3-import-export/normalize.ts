@@ -15,11 +15,16 @@ const str = (v: unknown, req = false): string => {
   return '';
 };
 
-function meal(m: Obj): Meal {
+type Warn = (msg: string) => void;
+
+function meal(m: Obj, warn: Warn): Meal {
+  const mac = (v: unknown) => { const n = num0(v); if (n < 0) { warn('negative value set to 0'); return 0; } return n; };
+  let q = mac(m.q);
+  if (q > 100) { warn('q above 100 set to 100'); q = 100; }
   return {
     at: timeOrNull(m.at), name: str(m.name, true),
-    cal: num0(m.cal), protein: num0(m.protein), carb: num0(m.carb),
-    fat: num0(m.fat), sugar: num0(m.sugar), fiber: num0(m.fiber), q: num0(m.q),
+    cal: mac(m.cal), protein: mac(m.protein), carb: mac(m.carb),
+    fat: mac(m.fat), sugar: mac(m.sugar), fiber: mac(m.fiber), q,
   };
 }
 
@@ -35,11 +40,14 @@ function session(s: unknown): Session | null {
   return { name: str(s.name), start: timeOrNull(s.start), end: timeOrNull(s.end), minutes: numOrNull(s.minutes) };
 }
 
-export function normalizeDay(raw: unknown): Day {
+/** `warn` gets each distinct fix-up message (prefixed with the date) once per day. */
+export function normalizeDay(raw: unknown, warn: Warn = () => {}): Day {
   if (!isObj(raw) || typeof raw.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw.date)) {
     throw new Error('missing or invalid date');
   }
   const day = emptyDay(raw.date);
+  const seen = new Set<string>();
+  const once: Warn = (m) => { if (!seen.has(m)) { seen.add(m); warn(`${day.date}: ${m}`); } };
   const w = isObj(raw.weight) ? raw.weight : {};
   const sl = isObj(raw.sleep) ? raw.sleep : {};
   day.weight = { lb: numOrNull(w.lb), at: timeOrNull(w.at) };
@@ -48,7 +56,7 @@ export function normalizeDay(raw: unknown): Day {
     if (v !== undefined && v !== null && !Array.isArray(v)) throw new Error('expected a list');
     return list(v).filter(isObj);
   };
-  day.meals = items(raw.meals).map(meal);
+  day.meals = items(raw.meals).map((m) => meal(m, once));
   day.training = items(raw.training).map(exercise);
   day.session = session(raw.session);
   for (const [k, v] of Object.entries(isObj(raw.body) ? raw.body : {})) {
@@ -66,7 +74,7 @@ export function normalizeAll(raw: unknown): { days: Day[]; errors: string[] } {
   const days: Day[] = [];
   const errors: string[] = [];
   rows.forEach((r, i) => {
-    try { days.push(normalizeDay(r)); } catch (e) {
+    try { days.push(normalizeDay(r, (w) => errors.push(w))); } catch (e) {
       const date = isObj(r) && typeof r.date === 'string' ? r.date : `record #${i + 1}`;
       errors.push(`${date}: ${(e as Error).message}`);
     }

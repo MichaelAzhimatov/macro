@@ -62,3 +62,49 @@ describe('exportJson / importJson', () => {
     expect(importJson('[1,{"date":"2030-02-01"}]')).toMatchObject({ days: [emptyDay('2030-02-01')] });
   });
 });
+
+describe('legacy resilience', () => {
+  const wrap = (body: string) => `<script>const SEED = [${body}];</script>`;
+  it('one broken record only costs that record', () => {
+    const r = importLegacyLog(wrap('{date:"2030-03-01"}, {date:"2030-03-02", meals:[{name:}]}, {date:"2030-03-03"}'));
+    expect(r.days.map((d) => d.date)).toEqual(['2030-03-01', '2030-03-03']);
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0]).toContain('2030-03-02');
+  });
+  it('handles single quotes, comments, undefined and trailing holes', () => {
+    const r = importLegacyLog(wrap(`
+      // a line comment, with "quote
+      {date:'2030-03-01', notes:'it\\'s "ok", [x]', weight:{lb:undefined,at:null}}, /* block ] , */
+      {date:"2030-03-02", body:{a:1,}, training:[,]}, // trailing
+    `));
+    expect(r.errors).toEqual([]);
+    expect(r.days.map((d) => d.date)).toEqual(['2030-03-01', '2030-03-02']);
+    expect(r.days[0]!.notes).toBe('it\'s "ok", [x]');
+    expect(r.days[0]!.weight.lb).toBeNull();
+  });
+  it('handles a trailing hole in a list', () => {
+    const r = importLegacyLog(wrap('{date:"2030-03-01", training:[{exercise:"a",sets:[[1,2],,]}]}'));
+    expect(r.days[0]!.training[0]!.sets).toEqual([[1, 2]]);
+  });
+  it('a quote or bracket inside a string never ends the array early', () => {
+    const r = importLegacyLog(wrap(`{date:"2030-03-01", notes:"]; const X = ['"}, {date:"2030-03-02"}`));
+    expect(r.days).toHaveLength(2);
+  });
+  it('unterminated array is one error', () => {
+    expect(importLegacyLog('const SEED = [ {date:"2030-03-01"}').errors).toHaveLength(1);
+  });
+  it('clamps q and negative macros, naming the date', () => {
+    const m = '{at:null,name:"x",cal:-5,protein:1,carb:1,fat:1,sugar:1,fiber:1,q:250}';
+    const r = importLegacyLog(wrap(`{date:"2030-03-01", meals:[${m}]}`));
+    expect(r.days[0]!.meals[0]).toMatchObject({ cal: 0, q: 100 });
+    expect(r.errors).toHaveLength(2);
+    expect(r.errors.every((e) => e.startsWith('2030-03-01:'))).toBe(true);
+  });
+  it('converts 5,000 records in linear time', () => {
+    const rec = '{ date:"2030-01-01", weight:{lb:150,at:null}, meals:[{at:"—",name:"a, b",cal:1,protein:1,carb:1,fat:1,sugar:1,fiber:1,q:0}], training:[{at:null,exercise:"x",sets:[[1,2],[3,4]]}], notes:"n" },\n';
+    const t = performance.now();
+    const r = importLegacyLog(wrap(rec.repeat(5000)));
+    expect(r.days).toHaveLength(5000);
+    expect(performance.now() - t).toBeLessThan(500);
+  });
+});
