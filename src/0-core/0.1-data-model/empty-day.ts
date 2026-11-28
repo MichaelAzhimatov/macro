@@ -12,6 +12,7 @@ export function emptyDay(date: string): Day {
     session: null,
     training: [],
     body: {},
+    bodyAt: null,
     notes: '',
   };
 }

@@ -58,7 +58,8 @@ export interface Day {
   meals: Meal[];
   session: Session | null;
   training: Exercise[];
-  body: Record<string, number>;
+  body: Record<string, number>;   // measurement sites -> number
+  bodyAt: string | null;          // "HH:MM" the body measurements were taken
   notes: string;
 }
 
