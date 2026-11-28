@@ -20,14 +20,11 @@ export function topSet(sets: SetEntry[], kind: Kind): SetEntry {
   return [...sets].sort((a, b) => sign * (b[0] - a[0]) || b[1] - a[1])[0]!;
 }
 
-/** Volume and what it counts: load, body weight (added or less assistance), or just reps/seconds when the body weight is unknown. */
+/** Volume and what it counts: load, body weight (added or less assistance), seconds, or just reps when a body weight is unknown. */
 export function volumeOf(kind: Kind, sets: SetEntry[], bodyLb: number | null): Pick<LiftSession, 'volume' | 'volumeBasis'> {
   const reps = sum(sets.map((s) => s[1]));
   if (kind === 'timed') return { volume: reps, volumeBasis: 'seconds' };
-  if (kind === 'weight') {
-    const load = sum(sets.map(([w, r]) => w * r));
-    return load > 0 ? { volume: load, volumeBasis: 'load' } : { volume: reps, volumeBasis: 'reps' };
-  }
+  if (kind === 'weight') return { volume: sum(sets.map(([w, r]) => w * r)), volumeBasis: 'load' };   // a 0-load set moved nothing: 0 volume, never its reps
   if (bodyLb === null || !(bodyLb > 0)) return { volume: reps, volumeBasis: 'reps' };
   const moved = (w: number) => (kind === 'assisted' ? Math.max(0, bodyLb - w) : bodyLb + w);
   return { volume: sum(sets.map(([w, r]) => moved(w) * r)), volumeBasis: 'bodyweight' };

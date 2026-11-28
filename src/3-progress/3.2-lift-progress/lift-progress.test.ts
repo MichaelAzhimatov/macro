@@ -53,9 +53,10 @@ describe('3.2 liftHistory', () => {
     expect(liftHistory([day('2030-01-08', null, ['assisted pull-up machine', [[40, 8]]])], lib, ASSIST)[0]).toMatchObject({ volume: 8, volumeBasis: 'reps' });
   });
 
-  it('reports a timed lift in seconds, and a lift logged at zero load by reps, never as 0', () => {
+  it('reports a timed lift in seconds, and a weight lift at zero load as 0 volume (no reps mixed in)', () => {
     expect(liftHistory([day('2030-01-01', null, ['plank', [[0, 60], [0, 45]]])], lib, PLANK)[0]).toMatchObject({ volume: 105, volumeBasis: 'seconds', e1rm: null });
-    expect(liftHistory([bench('2030-01-01', [0, 10], [0, 8])], lib, BENCH)[0]).toMatchObject({ volume: 18, volumeBasis: 'reps' });
+    expect(liftHistory([bench('2030-01-01', [0, 10], [0, 8])], lib, BENCH)[0]).toMatchObject({ volume: 0, volumeBasis: 'load' });
+    expect(volumeOf('weight', [[0, 10], [100, 5]], 180)).toEqual({ volume: 500, volumeBasis: 'load' });   // the 0-load set adds nothing
   });
 
   it('returns nothing for an unknown exercise id or no history', () => {
