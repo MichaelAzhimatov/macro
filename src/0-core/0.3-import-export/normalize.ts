@@ -69,7 +69,8 @@ function exercise(e: Obj, warn: Warn, p: string, seed: string): Exercise {
     else if (s !== null) warn(`${p}.sets[${i}] ${JSON.stringify(s)} is not [weight, reps], dropped`);
   });
   const at = timeField(e.at, warn, `${p}.at`), name = text(e.exercise, warn, `${p}.exercise`, true);
-  return { id: idOf(e.id, 'x', `${seed}|${at}|${name}`), rev: rev(e.rev), at, exercise: name, sets };
+  const variant = text(e.variant, warn, `${p}.variant`).trim();
+  return { id: idOf(e.id, 'x', `${seed}|${at}|${name}`), rev: rev(e.rev), at, exercise: name, ...(variant ? { variant } : {}), sets };
 }
 
 function session(s: unknown, warn: Warn): Session | null {

@@ -65,3 +65,7 @@ button, input { font: inherit; color: inherit; }
 .choices { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .choices .btn { flex: 1 1 auto; }
 .stats .label { letter-spacing: .04em; }
+.setrow { display: flex; align-items: center; gap: var(--s-2); }
+.setrow .label { min-width: 3.2em; }
+.setrow .btn { padding: 0 var(--s-3); }
+.setrow .btn:last-child { margin-left: auto; min-width: var(--tap); }

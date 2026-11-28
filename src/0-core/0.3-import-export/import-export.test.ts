@@ -1,6 +1,7 @@
 // 0.3 import-export — tests with invented fixtures (shape only)
 import { describe, it, expect } from 'vitest';
 import { importLegacyLog, importJson, exportJson } from './index';
+import { normalizeDay } from './normalize';
 import { emptyDay } from '../0.1-data-model';
 
 const LEGACY = `<html><script>
@@ -18,6 +19,16 @@ const SEED = [
 { nodate:1 },
 ];
 </script></html>`;
+
+describe('exercise variant', () => {
+  it('keeps a text variant, trimmed, and leaves it out when absent or blank', () => {
+    const d = (variant: unknown) => normalizeDay({ date: '2030-01-01', training: [{ exercise: 'Squat', variant, sets: [[1, 2]] }] }).training[0]!;
+    expect(d(' tempo ')).toMatchObject({ at: null, exercise: 'Squat', variant: 'tempo', sets: [[1, 2]] });
+    expect('variant' in d(undefined)).toBe(false);
+    expect('variant' in d('  ')).toBe(false);
+    expect('variant' in d(5)).toBe(false);
+  });
+});
 
 describe('importLegacyLog', () => {
   const r = importLegacyLog(LEGACY);

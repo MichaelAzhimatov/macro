@@ -9,23 +9,29 @@ import { validateActions, type ActionItem } from '../../3-progress/3.6-action-it
 import { deleteFood as dropFood, saveFood as putFood, startFoods } from './foods';
 import { saveTargets as putTargets, startTargets } from './targets';
 import { dayActions } from './days';
+import { workoutActions } from './workout';
+import type { Library } from '../../2-training/2.1-exercise-library/index';
+import type { Routine } from '../../2-training/2.2-routines/index';
+import type { Session } from '../../2-training/2.3-live-session/index';
 import { localDate } from './state';
 
 export interface Snapshot {
   days: Day[]; table: FoodTable; targets: Targets; today: string;
   review: ReviewItem[]; health: HealthEntry[]; actions: ActionItem[]; problems: string[];
   targetsSaved: boolean; profile: Intake | null;   // no saved targets = first run: show onboarding
+  lib: Library; routines: Routine[]; session: Session | null;   // the workout side
 }
 
 export function createApp(store: Store, now: () => Date = () => new Date()) {
   let days = store.loadDays();
   const { logMeal, deleteMeal, logWeight } = dayActions(store, now, (d) => { days = d; });
+  const w = workoutActions(store, now, (d) => { days = d; });
   const foods = startFoods(store);
   const lists = () => ({ review: store.loadList('review', validateReviewItems), health: store.loadList('health', validateHealth), actions: store.loadList('actions', validateActions) });
   const live = { table: foods.table, ...startTargets(store), ...lists() };   // the parts the app can change
 
   const snapshot = (): Snapshot => ({
-    days, ...live, today: localDate(now()), problems: [...foods.problems, ...store.problems()],
+    days, ...live, lib: w.lib, routines: w.routines(), session: w.session(), today: localDate(now()), problems: [...foods.problems, ...store.problems()],
   });
   const saveFood = (food: Food, oldKey?: string) => {
     const r = putFood(store, food, oldKey);
@@ -47,5 +53,5 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
   const reload = () => { days = store.loadDays(); Object.assign(live, { table: startFoods(store).table, ...startTargets(store), ...lists() }); };
   /** Run a sync (0.5's `client.sync()`), then show what it merged in. Returns the sync's own result, e.g. for "Not synced — offline". */
   const syncNow = async <R>(run: () => Promise<R>): Promise<R> => { try { return await run(); } finally { reload(); } };
-  return { snapshot, logMeal, deleteMeal, logWeight, saveFood, deleteFood, saveTargets, reload, syncNow };
+  return { snapshot, logMeal, deleteMeal, logWeight, saveFood, deleteFood, saveTargets, reload, syncNow, workout: w };
 }

@@ -3,6 +3,7 @@ import type { Day, Macros, Targets } from '../../0-core/0.1-data-model/index';
 import { dayTotals, itemisedShare } from '../../1-nutrition/1.3-day-totals/index';
 import { guardrails } from '../../1-nutrition/1.4-guardrails/index';
 import { weightTrend, type WeightTrend } from '../3.1-weight-trend/index';
+import { liftSummaries, type LiftSummary, type Library, type Target } from '../3.2-lift-progress/index';
 
 export interface Period {
   from: string; to: string;
@@ -21,7 +22,7 @@ export interface ReviewData {
   flagsSummary: Record<string, number>;     // "nutrient:direction:window" -> review days raised
   skipped: number;                          // input days ignored: invalid date, or overwritten by a later duplicate
   notes: { date: string; text: string }[];
-  lifts: never[];                           // placeholder until 3.2
+  lifts: LiftSummary[];                     // each lift trained in the window: sessions, top set, new records, hint (when a target is known)
 }
 
 const DAY = 86_400_000;
@@ -68,7 +69,8 @@ function summariseFlags(days: Day[], targets: Targets, from: string, to: string)
   return out;
 }
 
-export function reviewData(days: Day[], targets: Targets, today: string, window = 14): ReviewData {
+/** `lifts`: pass the exercise library (and routine targets, for the hint) to include the lift summaries. */
+export function reviewData(days: Day[], targets: Targets, today: string, window = 14, lifts?: { lib: Library; targetFor?: (exerciseId: string) => Target | undefined }): ReviewData {
   if (!valid(today)) throw new Error(`reviewData: invalid today "${today}", expected a real YYYY-MM-DD date`);
   if (!Number.isInteger(window) || window < 1) throw new Error(`reviewData: window must be a whole number of days, got ${window}`);
   const byDate = new Map<string, Day>();   // duplicate dates: the later entry wins
@@ -85,6 +87,6 @@ export function reviewData(days: Day[], targets: Targets, today: string, window 
     skipped: days.length - sorted.length,
     notes: sorted.filter((d) => d.date >= from && d.date <= to && typeof d.notes === 'string' && d.notes.trim())
       .map((d) => ({ date: d.date, text: d.notes.trim() })),
-    lifts: [],
+    lifts: lifts ? liftSummaries(sorted, lifts.lib, { from, to }, lifts.targetFor) : [],
   };
 }

@@ -17,12 +17,12 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 1.7 | prices | Nutrition | 0.3 | done | C |
 | 2.1 | exercise-library | Training | 0.1 | done | A |
 | 2.2 | routines | Training | 2.1 | done | A |
-| 2.3 | live-session | Training | 2.2 | planned | |
-| 2.4 | rest-timer | Training | — | planned | |
+| 2.3 | live-session | Training | 2.2 | done | B |
+| 2.4 | rest-timer | Training | — | done | C |
 | 2.5 | progression | Training | 2.3 | planned | |
 | 3.1 | weight-trend | Progress | 0.1 | done | B |
-| 3.2 | lift-progress | Progress | 0.1, 2.1 | planned | |
-| 3.3 | review-data | Progress | 1.3, 3.1, 3.2 | done | C |
+| 3.2 | lift-progress | Progress | 0.1, 2.1 | done | A |
+| 3.3 | review-data | Progress | 1.3, 2.1, 3.1, 3.2 | done | C |
 | 3.4 | review-items | Progress | 0.1, 0.3 | done | C |
 | 3.5 | health | Progress | 0.1, 0.3 | done | C |
 | 3.6 | action-items | Progress | 0.1, 0.3 | done | C |
@@ -38,8 +38,8 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 6.2 | log-box | App | 6.0, 1.1 | done | A |
 | 6.3 | home-page | App | 6.0, 6.2, features 1, 3 | done | B |
 | 6.5 | app-state | App | 0.2, 1.2, 6.1–6.3 | done | B |
-| 6.8 | section-screens | App | 3.1, 3.4–3.6, 6.0 | done | C |
+| 6.8 | section-screens | App | 2.1, 3.1, 3.2, 3.4–3.6, 6.0 | done | C |
 | 6.6 | today-screen | App | 1.3, 6.0, 6.5 | done | B |
 | 6.7 | my-foods | App | 1.2, 6.0, 6.5 | done | A |
 | 6.9 | onboarding | App | 5.2, 6.0, 6.5 | done | A |
-| 6.4 | workout-page | App | 6.0, 2.3, 2.4 | planned | |
+| 6.4 | workout-page | App | 6.0, 2.3, 2.4 | done | B |

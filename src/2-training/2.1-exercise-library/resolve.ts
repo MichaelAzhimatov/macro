@@ -70,11 +70,12 @@ function resolveUncached(lib: Library, full: string): Resolved | null {
     id, variant: [extra, variantOf(b)].filter(Boolean).join(', '),
     confidence: confidence === 'exact' && conflicts(lib.byId.get(id)!, variantOf(b)) ? 'suggested' : confidence,
   });
-  /** An exact match, unless the qualifier names a movement the exercise lacks: then a suggestion, preferring one that has it. */
+  /** An exact match, unless the qualifier names a movement or equipment the exercise lacks: then a suggestion, preferring one that has it. */
   const settle = (id: string, b: string, extra = ''): Resolved => {
     const e = lib.byId.get(id)!, q = variantOf(b);
-    if (e.kind === 'timed' || !lacks(e, q)) return found(id, b, 'exact', extra);
-    const better = containing(lib, `${b} ${q}`, contextOf(`${b} ${q}`), false);
+    if (e.kind === 'timed' || (!lacks(e, q) && !conflicts(e, q))) return found(id, b, 'exact', extra);
+    const note = q.replace(/^(?:on|with|using|in)\s+/i, '');   // "on smith machine": the equipment is what counts
+    const better = containing(lib, `${b} ${note}`, contextOf(`${b} ${note}`), false);
     return better ? { id: better, variant: '', confidence: 'suggested' } : found(id, b, 'suggested', extra);
   };
   for (const b of bases.slice(1)) {
