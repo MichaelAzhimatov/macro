@@ -83,3 +83,18 @@ label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; 
 .chart text   { font: 600 var(--t-xs) var(--f-num); fill: var(--ink-3); }
 .chart .val   { fill: var(--ink); }
 .chart .hit   { fill: transparent; cursor: pointer; }
+
+/* macro meters and the calorie split */
+.meter + .meter { margin-top: var(--s-2); }
+.meter-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-2); }
+.meter-head .num { font: 600 var(--t-s)/1.2 var(--f-num); white-space: nowrap; }
+.meter-bar { height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; margin-top: var(--s-1); }
+.meter-bar i { display: block; height: 100%; border-radius: 3px; }
+.meter-bar .good { background: var(--good); } .meter-bar .high { background: var(--over); } .meter-bar .low { background: var(--accent); }
+.split { display: flex; height: 10px; border-radius: 3px; overflow: hidden; background: var(--rule); }
+.split i { display: block; height: 100%; }
+.split .p, .split-key .p::before { background: var(--accent); }
+.split .c, .split-key .c::before { background: var(--good); }
+.split .f, .split-key .f::before { background: var(--over); }
+.split-key { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-1); font-size: var(--t-xs); color: var(--ink-2); }
+.split-key span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: var(--s-1); }
