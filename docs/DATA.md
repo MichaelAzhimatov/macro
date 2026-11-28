@@ -44,7 +44,8 @@ and then logging never needs a search again.
 
 | Column | Type | Example | Why |
 |---|---|---|---|
-| key | text, key | greek | the word the parser matches |
+| id | text, key | f-3c9e… | stable; every link points here, so a rename never breaks one |
+| key | text, unique | greek | the word the parser matches (other spellings in `food_names`) |
 | per | g · unit | g | per gram (or ml) or per item |
 | unit_g | number / null | 40 | grams in one unit (per-unit foods) |
 | cal … fiber | numbers ≥ 0 | 1.00, 0.088, … | per gram, or per unit |
@@ -55,7 +56,7 @@ and then logging never needs a search again.
 | note | text | 24 Nov batch yield | context |
 | updated | date | 2026-11-24 | when the numbers last changed |
 
-`composites` (standard meals): key, expands (e.g. "regular lunch" → full ingredient list).
+Saved meals live in `saved_meals` / `saved_meal_items` (section 7) and link to foods by id.
 
 > Server storage (block 0.4) still keeps validated JSON per kind in `user_data`; it moves to the tables in sections 1–6 with storage v2.
 
@@ -150,3 +151,34 @@ Per exercise and date, a **session point** is drawn from its sets: top load, top
 total reps, volume, best e1RM. Questions like "average over 4 weeks", "change since the
 first session" or "total volume this week" are plain functions over these rows (3.7),
 so every screen and the coach connector get the same answer.
+
+## 7. Links — one truth per item (owner rule)
+
+Every item is stored once, in its own table. Anything that uses it stores only its `id`
+(plus the amount), never a copy of its numbers, so an edit in one place shows up
+everywhere that links to it.
+
+| Table | One row per | Links |
+|---|---|---|
+| `food_names` | spelling the parser accepts ("oats", "oatmeal") | food_id → `my_foods` |
+| `saved_meals` | meal the user saved ("regular lunch") | — |
+| `saved_meal_items` | ingredient in a saved meal | meal_id → `saved_meals`, food_id → `my_foods`, grams |
+| `meal_items` | ingredient in a logged meal | meal_id → `meals`, food_id → `my_foods`, grams |
+| `routines` | routine the user made ("Training A") | — |
+| `routine_exercises` | exercise slot in a routine | routine_id → `routines`, exercise_id → library, position, sets, reps, load, rest |
+| `sessions` (section 5) | workout done | routine_id → `routines` (null for an ad-hoc one) |
+| `workout_sets` (section 6) | set done | session_id → `sessions`, exercise_id → library |
+| `prices` (section 3) | price seen | food_id → `my_foods` |
+| `exercise_names` | confirmed alias / custom exercise | exercise_id → library |
+
+- Change a food's numbers → every saved meal using it, and its cost, is new at once.
+- Change a routine → the next session starts from it; past sessions keep what was done.
+- A linked item is never hard-deleted while something links to it: it is marked deleted,
+  stays readable for history, and drops out of search and pickers.
+- Totals (a meal's macros, a day's totals, a routine's volume) are computed from the links
+  by one function each, never stored as a second copy.
+
+**Past logged meals — open decision for the owner:** they link to foods too, but should a
+food-table edit (a) re-count past days automatically, or (b) keep what was counted then and
+offer "re-count past days with the new numbers" in one tap? Today's behaviour is (b)
+without the offer.
