@@ -36,7 +36,7 @@ describe('6.7 toFood', () => {
     expect(ok(form({ fat: '' })).macros.fat).toBe(0);
     expect(err(form({ key: '  ' }))).toMatch(/name/i);
     expect(err(form({ cal: 'lots' }))).toMatch(/cal.*number/i);
-    expect(err(form({ protein: '-1' }))).toMatch(/negative protein/);
+    expect(err(form({ protein: '-1' }))).toMatch(/negative protein \(-1\)/);
     expect(err(form({ bare: '0' }))).toMatch(/bare/i);
     expect(err(form({ bare: 'x' }))).toMatch(/bare/i);
     expect(err(form({ aliases: 'a, A' }))).toMatch(/duplicate key "a"/);
@@ -75,5 +75,37 @@ describe('6.7 fromFood, listLine, filterFoods', () => {
     expect(filterFoods([oats, egg], 'PORR')).toEqual([oats]);
     expect(filterFoods([oats, egg], 'eg')).toEqual([egg]);
     expect(filterFoods([oats, egg], '  ')).toEqual([oats, egg]);
+  });
+});
+
+describe('6.7 precision and strictness', () => {
+  it('stores per-gram values to 6 significant digits', () => {
+    expect(ok(form({ cal: '100', protein: '17.3' })).macros).toMatchObject({ cal: 1, protein: 0.173 });
+    expect(ok(form({ cal: '333.333333' })).macros.cal).toBe(3.33333);
+    expect(ok(form({ per: 'unit', cal: '72.123456789' })).macros.cal).toBe(72.1235);
+  });
+
+  it('saves an unedited food back exactly, converting only the fields the user changed', () => {
+    const old: Food = { key: 'oats', per: 'g', macros: { cal: 3.8412345, protein: 0.1234567, carb: 0.66, fat: 0.07, sugar: 0.01, fiber: 0.1 }, source: 'usda', note: 'n' };
+    expect(ok(fromFood(old), old)).toEqual(old);
+    const edited = ok({ ...fromFood(old), protein: '20' }, old);
+    expect(edited.macros).toEqual({ ...old.macros, protein: 0.2 });
+    const flipped = ok({ ...fromFood(old), per: 'unit' }, old);
+    expect(flipped.macros.cal).toBe(384.123);   // a basis change converts everything
+  });
+
+  it('collapses inner whitespace in the name and aliases', () => {
+    const f = ok(form({ key: '  Greek   Yogurt ', aliases: ' Plain  Greek ,  hny ' }));
+    expect(f.key).toBe('greek yogurt');
+    expect(f.aliases).toEqual(['plain greek', 'hny']);
+  });
+
+  it('rejects hex, exponent, signs and commas in number fields', () => {
+    for (const bad of ['0x10', '1e3', '1e400', '+5', '1,5', 'Infinity', '--1']) {
+      expect(err(form({ cal: bad }))).toMatch(/cal is not a number/);
+    }
+    expect(err(form({ bare: '0x10' }))).toMatch(/bare/i);
+    expect(err(form({ bare: '1e2' }))).toMatch(/bare/i);
+    expect(ok(form({ cal: ' 12.5 ', fat: '.5' })).macros.fat).toBe(0.005);
   });
 });

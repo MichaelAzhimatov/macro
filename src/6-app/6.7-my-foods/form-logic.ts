@@ -24,19 +24,28 @@ export function fromFood(f: Food): FormValues {
   return { key: f.key, aliases: (f.aliases ?? []).join(', '), per: f.per, source: f.source, bare: f.bare ? String(f.bare) : '', ...n };
 }
 
+const PLAIN = /^-?(\d+(\.\d*)?|\.\d+)$/;   // plain decimals only: no hex, exponent, plus sign or comma
+const six = (x: number) => Number(x.toPrecision(6));
+const squash = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+
 /** A Food ready to save, or the first problem in plain words (1.2's own checks included). */
 export function toFood(v: FormValues, old?: Food): { food: Food } | { error: string } {
-  const key = v.key.trim().toLowerCase();
+  const key = squash(v.key);
   if (!key) return { error: 'Give the food a name.' };
+  const shown = old ? fromFood(old) : null;
   const macros = {} as Macros;
   for (const m of NUMS) {
-    const x = v[m].trim() === '' ? 0 : Number(v[m]);
-    if (!Number.isFinite(x)) return { error: `${m} is not a number.` };
-    macros[m] = v.per === 'g' ? x / 100 : x;
+    const typed = v[m].trim();
+    if (typed !== '' && !PLAIN.test(typed)) return { error: `${m} is not a number.` };
+    const x = typed === '' ? 0 : Number(typed);
+    if (x < 0) return { error: `negative ${m} (${typed}) is not allowed.` };
+    const unchanged = old && old.per === v.per && shown![m] === v[m];   // keep the exact stored value
+    macros[m] = unchanged ? old.macros[m] : six(v.per === 'g' ? x / 100 : x);
   }
-  const bare = v.per === 'g' && v.bare.trim() !== '' ? Number(v.bare) : undefined;
-  if (bare !== undefined && !(bare > 0 && Number.isFinite(bare))) return { error: 'Bare grams must be a number above 0.' };
-  const aliases = v.aliases.split(',').map((a) => a.trim().toLowerCase()).filter(Boolean);
+  const bareText = v.bare.trim();
+  const bare = v.per === 'g' && bareText !== '' ? Number(bareText) : undefined;
+  if (bareText !== '' && v.per === 'g' && !(PLAIN.test(bareText) && bare! > 0)) return { error: 'Bare grams must be a number above 0.' };
+  const aliases = v.aliases.split(',').map(squash).filter(Boolean);
   if (v.source === 'usda' && old?.source !== 'usda') return { error: 'usda is set only by the USDA import.' };
   const food: Food = {
     key, per: v.per, macros, source: v.source,
