@@ -35,6 +35,8 @@ function foodError(f: Food, seen: Set<string>): string | null {
   if (f.aliases?.some((a) => a.length > MAX_NAME)) return `${who} alias is longer than ${MAX_NAME} characters`;
   if (f.note !== undefined && typeof f.note !== 'string') return `${who} note must be text`;
   if (f.note !== undefined && f.note.length > MAX_NOTE) return `${who} note is longer than ${MAX_NOTE} characters`;
+  if (f.fdc_id !== undefined && !(Number.isInteger(f.fdc_id) && f.fdc_id > 0)) return `${who} has an invalid fdc_id`;
+  if (f.barcode !== undefined && !(typeof f.barcode === 'string' && /^\d{6,14}$/.test(f.barcode))) return `${who} has an invalid barcode (6 to 14 digits)`;
   const own = new Set<string>();
   for (const n of [f.key, ...(f.aliases ?? [])].map(norm)) {
     if (seen.has(n) || own.has(n)) return `food table: duplicate key "${n}"`;
