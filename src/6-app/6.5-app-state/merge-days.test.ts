@@ -59,4 +59,28 @@ describe('6.5 mergeDays', () => {
     expect(r.days).toHaveLength(1);
     expect(r.days[0]!.meals.map((m) => m.name)).toEqual(['a', 'b']);
   });
+
+  it('a time only counts when both meals have one', () => {
+    const r = mergeDays([day('2026-01-05', { meals: [meal({ name: 'egg', at: '08:00' })] })], [day('2026-01-05', { meals: [meal({ name: 'egg', at: null })] })]);
+    expect(r.days[0]!.meals).toHaveLength(1);
+    expect(mergeDays([day('2026-01-05', { meals: [meal({ name: 'egg', at: '08:00' })] })], [day('2026-01-05', { meals: [meal({ name: 'egg', at: '09:00' })] })]).days[0]!.meals).toHaveLength(2);
+    const l = mergeDays([day('2026-01-05', { training: [lift({ at: null })] })], [day('2026-01-05', { training: [lift({ at: '18:00' })] })]);
+    expect(l.days[0]!.training).toHaveLength(1);
+  });
+
+  it('counts duplicates: 1 egg stored and 2 identical eggs in the file gives 2 eggs', () => {
+    const egg = meal({ name: 'egg' });
+    const r = mergeDays([day('2026-01-05', { meals: [egg] })], [day('2026-01-05', { meals: [egg, egg] })]);
+    expect(r.days[0]!.meals).toHaveLength(2);
+    expect(r.newMeals).toBe(1);
+    expect(mergeDays(r.days, [day('2026-01-05', { meals: [egg, egg] })]).newMeals).toBe(0);   // and again changes nothing
+    expect(mergeDays([], [day('2026-01-05', { meals: [egg, egg] })]).days[0]!.meals).toHaveLength(2);   // same as a new date
+  });
+
+  it('merges body measurements per key: yours stays, missing ones come from the file, differences are listed', () => {
+    const r = mergeDays([day('2026-01-05', { body: { waist: 32 } })], [day('2026-01-05', { body: { waist: 33, chest: 40 } })]);
+    expect(r.days[0]!.body).toEqual({ waist: 32, chest: 40 });
+    expect(r.conflicts).toEqual(['2026-01-05: kept your waist 32 (file had 33)']);
+    expect(r.changed).toHaveLength(1);
+  });
 });

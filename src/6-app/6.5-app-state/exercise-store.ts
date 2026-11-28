@@ -31,6 +31,20 @@ export function addCustom(list: ExerciseInfo[], name: string): ExerciseInfo[] {
     : [...list, { id, name: clean, primary: [], secondary: [], equipment: 'other', kind: 'weight' }];
 }
 
+/** Why this alias cannot be saved, or null: the exercise must exist, and the text must not already name an exercise or another alias. */
+export function aliasProblem(lib: Library, name: string, id: string): string | null {
+  const taken = lib.names.get(norm(name));
+  if (!norm(name)) return 'Type a name first.';
+  if (!lib.byId.has(id)) return 'That exercise is not in the library.';
+  return taken && taken !== id ? `"${name}" already names ${lib.byId.get(taken)?.name ?? 'another exercise'}.` : null;
+}
+/** Why this custom exercise cannot be added, or null: the name must be new. */
+export function customProblem(lib: Library, name: string): string | null {
+  if (!norm(name)) return 'Type a name first.';
+  const taken = lib.names.get(norm(name));
+  return taken ? `"${name.trim()}" already names ${lib.byId.get(taken)?.name ?? 'an exercise'}.` : null;
+}
+
 /** The library with the user's names; rebuilt (so `lib()` is always current) after each change. */
 export function startExercises(store: Store) {
   let aliases = store.loadList('aliases', validateAliases);
@@ -40,7 +54,16 @@ export function startExercises(store: Store) {
   return {
     lib: () => lib,
     problems: () => lib.errors,
-    confirmAlias: (name: string, id: string) => { aliases = addAlias(aliases, name, id); store.saveList('aliases', aliases, validateAliases); lib = build(); },
-    addCustomExercise: (name: string) => { custom = addCustom(custom, name); store.saveList('exercises', custom, validateCustom); lib = build(); },
+    /** Save "name is this exercise"; on refusal nothing is saved and the reason comes back. */
+    confirmAlias: (name: string, id: string): { error: string | null } => {
+      const error = aliasProblem(lib, name, id);
+      if (!error && lib.names.get(norm(name)) !== id) { aliases = addAlias(aliases, name, id); store.saveList('aliases', aliases, validateAliases); lib = build(); }
+      return { error };
+    },
+    addCustomExercise: (name: string): { error: string | null } => {
+      const error = customProblem(lib, name);
+      if (!error) { custom = addCustom(custom, name); store.saveList('exercises', custom, validateCustom); lib = build(); }
+      return { error };
+    },
   };
 }

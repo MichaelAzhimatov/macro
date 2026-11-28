@@ -10,6 +10,8 @@ import { deleteFood as dropFood, importFoods as putFoods, saveFood as putFood, s
 import { mergeDays } from './merge-days';
 import { saveTargets as putTargets, startTargets } from './targets';
 import { dayActions } from './days';
+import { validateRoutines } from '../../2-training/2.2-routines/index';
+import { validateSession } from './session-store';
 import { workoutActions } from './workout';
 import { startExercises, validateAliases, validateCustom } from './exercise-store';
 import type { Library } from '../../2-training/2.1-exercise-library/index';
@@ -54,7 +56,8 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
     if (!r.error) Object.assign(live, { targets: t, targetsSaved: true, ...(r.profile ? { profile: r.profile } : {}) });
     return { error: r.error };
   };
-  /** Merge a file's days into the stored ones by date; only changed days are saved. */
+  /** Merge a file's days into the stored ones by date; only changed days are saved.
+   *  A big import is slow while each saveDay rewrites all days; lane C's per-day keys remove that. */
   const importDays = (file: Day[]) => {
     const r = mergeDays(store.loadDays(), file);
     for (const d of r.changed) store.saveDay(d);
@@ -66,11 +69,15 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
     live.table = r.table;
     return r;
   };
-  /** Everything that is stored, as one JSON text (the only way data leaves the phone, and only when the user downloads it). */
+  /** Everything that is stored, as one JSON text (the only way data leaves the phone, and only when the user downloads it).
+   *  Read fresh from the store; `kept` holds the raw copies set aside when a blob could not be read. */
   const exportAll = () => JSON.stringify({
     version: 1, exportedAt: localDate(now()), days: store.loadDays(), ...store.loadFoods(),
-    targets: store.loadTargets(), profile: live.profile, routines: w.routines(), review, health, actions,
+    targets: store.loadTargets(), profile: live.profile, routines: store.loadList('routines', validateRoutines),
+    review: store.loadList('review', validateReviewItems), health: store.loadList('health', validateHealth), actions: store.loadList('actions', validateActions),
     aliases: store.loadList('aliases', validateAliases), customExercises: store.loadList('exercises', validateCustom),
+    session: store.loadList('session', validateSession)[0] ?? null,
+    kept: store.kept(['days', 'foods', 'targets', 'routines', 'session', 'review', 'health', 'actions', 'aliases', 'exercises']),
   }, null, 2);
   const reload = () => { days = store.loadDays(); };   // call on focus / visibilitychange
   return { snapshot, logMeal, deleteMeal, logWeight, saveFood, deleteFood, saveTargets, reload, workout: w, importDays, importFoods, exportAll, confirmAlias: names.confirmAlias, addCustomExercise: names.addCustomExercise };

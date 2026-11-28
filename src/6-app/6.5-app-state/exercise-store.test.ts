@@ -39,4 +39,29 @@ describe('6.5 exercise names in the app', () => {
     createApp(localStore(backend), at).addCustomExercise('Sled Push');
     expect(resolveWithVariant(createApp(localStore(backend), at).snapshot().lib, 'sled push')).toMatchObject({ id: 'custom-sled-push', confidence: 'exact' });
   });
+
+  it('refuses an alias to an unknown exercise, or one that already is a name, or an empty one; saves nothing', () => {
+    const backend = memoryBackend();
+    const app = createApp(localStore(backend), at);
+    const squat = resolveWithVariant(app.snapshot().lib, 'squat')!.id;
+    const bike = resolveWithVariant(app.snapshot().lib, 'air bike')!.id;
+    expect(app.confirmAlias('my squat', 'no-such-id').error).toMatch(/not in the library/);
+    expect(app.confirmAlias('Air Bike', squat).error).toMatch(/already names/);
+    expect(app.confirmAlias('  ', squat).error).toBeTruthy();
+    expect(app.confirmAlias('Air Bike', bike).error).toBeNull();   // already that exercise: nothing to do
+    expect(backend.getItem('macro.v1.aliases')).toBeNull();
+    expect(app.confirmAlias('my squat', squat).error).toBeNull();
+    expect(app.confirmAlias('my squat', bike).error).toMatch(/already names/);   // now another alias
+    expect(JSON.parse(backend.getItem('macro.v1.aliases')!)).toEqual([{ name: 'my squat', id: squat }]);
+  });
+
+  it('refuses a custom exercise whose name is taken, or empty; saves nothing', () => {
+    const backend = memoryBackend();
+    const app = createApp(localStore(backend), at);
+    expect(app.addCustomExercise('Air Bike').error).toMatch(/already names/);
+    expect(app.addCustomExercise('').error).toBeTruthy();
+    expect(backend.getItem('macro.v1.exercises')).toBeNull();
+    expect(app.addCustomExercise('Sled Push').error).toBeNull();
+    expect(app.addCustomExercise('sled push').error).toMatch(/already names/);
+  });
 });

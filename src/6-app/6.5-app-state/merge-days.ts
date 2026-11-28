@@ -2,17 +2,27 @@
 import type { Day, Exercise, Meal } from '../../0-core/0.1-data-model/index';
 
 type Keyed = { id?: string };
-const mealKey = (m: Meal) => [m.at, m.name, m.cal, m.protein, m.carb, m.fat, m.sugar, m.fiber].join('|');
-const liftKey = (t: Exercise) => [t.at, t.exercise, t.variant ?? '', JSON.stringify(t.sets)].join('|');
+type Timed = { at: string | null };
+const sameNumbers = (a: Meal, b: Meal) => a.name === b.name && [a.cal, a.protein, a.carb, a.fat, a.sugar, a.fiber].join() === [b.cal, b.protein, b.carb, b.fat, b.sugar, b.fiber].join();
+/** A time only counts when both have one: "egg" with no time is the same meal as "egg" at 08:00. */
+const sameTime = (a: Timed, b: Timed) => !a.at || !b.at || a.at === b.at;
+const sameMeal = (a: Meal, b: Meal) => sameTime(a, b) && sameNumbers(a, b);
+const sameLift = (a: Exercise, b: Exercise) => sameTime(a, b) && a.exercise === b.exercise && (a.variant ?? '') === (b.variant ?? '') && JSON.stringify(a.sets) === JSON.stringify(b.sets);
 
-/** Items of `extra` not already in `have`: same id when both have one, else the same content. Compared with `have` only, so two identical items in one file both come in once. */
-function fresh<T>(have: T[], extra: T[], key: (x: T) => string): T[] {
-  return extra.filter((x) => !have.some((y) => ((x as Keyed).id && (y as Keyed).id ? (x as Keyed).id === (y as Keyed).id : key(x) === key(y))));
+/** The items of `extra` that `have` is missing, counted: with 1 egg stored and 2 identical eggs in the file, 1 egg is new.
+ *  An item matches one stored item at most. The same id (when both have one) or the same content is a match. */
+function fresh<T>(have: T[], extra: T[], same: (a: T, b: T) => boolean): T[] {
+  const pool = [...have];
+  return extra.filter((x) => {
+    const i = pool.findIndex((y) => ((x as Keyed).id && (y as Keyed).id ? (x as Keyed).id === (y as Keyed).id : same(x, y)));
+    if (i >= 0) pool.splice(i, 1);
+    return i < 0;
+  });
 }
 
 function mergeDay(mine: Day, file: Day, conflicts: string[]) {
-  const meals = fresh(mine.meals, file.meals, mealKey);
-  const lifts = fresh(mine.training, file.training, liftKey);
+  const meals = fresh(mine.meals, file.meals, sameMeal);
+  const lifts = fresh(mine.training, file.training, sameLift);
   const note = (what: string, theirs = '') => conflicts.push(`${mine.date}: kept your ${what}${theirs ? ` (file had ${theirs})` : ''}`);
   const out: Day = { ...mine, meals: [...mine.meals, ...meals], training: [...mine.training, ...lifts] };
   if (mine.weight.lb === null) out.weight = file.weight;
@@ -22,7 +32,11 @@ function mergeDay(mine: Day, file: Day, conflicts: string[]) {
   if (!mine.notes) out.notes = file.notes;
   else if (file.notes && file.notes !== mine.notes) note('notes');
   if (mine.sleep.hours === null && mine.sleep.bed === null && mine.sleep.wake === null) out.sleep = file.sleep;
-  if (Object.keys(mine.body).length === 0) out.body = file.body;
+  out.body = { ...mine.body };   // per measurement: yours stays, missing ones are filled from the file
+  for (const [k, v] of Object.entries(file.body)) {
+    if (!(k in mine.body)) out.body[k] = v;
+    else if (mine.body[k] !== v) note(`${k} ${mine.body[k]}`, String(v));
+  }
   const gainedWorkout = (lifts.length > 0 || (!mine.session && !!file.session)) && !mine.training.length;
   const changed = meals.length > 0 || lifts.length > 0 || JSON.stringify(out) !== JSON.stringify(mine);
   return { out, newMeals: meals.length, gainedWorkout, changed };
