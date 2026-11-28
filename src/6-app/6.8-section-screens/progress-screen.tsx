@@ -1,14 +1,16 @@
-// 6.8 section-screens — Progress screen (read-only): weight trend, raw readings, open action items
+// 6.8 section-screens — Progress screen (read-only): weight trend, raw readings, lifts, open action items
 import { useState } from 'preact/hooks';
 import type { Day, Targets } from '../../0-core/0.1-data-model/index';
 import { DayDetail } from '../6.10-day-detail/index';
 import { Button, Card, Flag, Heading, Label, Row, Stat, StatGrid } from '../6.0-design/index';
 import { progressView } from './progress-view';
 import type { ActionItem } from '../../3-progress/3.6-action-items/index';
+import type { Library } from '../../3-progress/3.2-lift-progress/index';
 
-export function ProgressScreen({ days, actions, today, targets, onBack }: { days: Day[]; actions: ActionItem[]; today: string; targets: Targets; onBack: () => void }) {
+export function ProgressScreen({ days, actions, today, targets, lib, onBack }: { days: Day[]; actions: ActionItem[]; today: string; targets: Targets; lib?: Library; onBack: () => void }) {
   const [open, setOpen] = useState<string | null>(null);   // weigh-in day shown in full
-  const v = progressView(days, actions, today);
+  const [lift, setLift] = useState<string | null>(null);   // lift shown with its sessions and records
+  const v = progressView(days, actions, today, lib);
   return (
     <main>
       <Button ghost onTap={onBack}>Back</Button>
@@ -25,6 +27,20 @@ export function ProgressScreen({ days, actions, today, targets, onBack }: { days
           </Card>
         );
       })}
+      {lib && <Heading>Lifts</Heading>}
+      {v.lifts.empty && <Label>{v.lifts.empty}</Label>}
+      {v.lifts.rows.map((l) => (
+        <Card key={l.id} onTap={() => setLift(lift === l.id ? null : l.id)}>
+          <Row text={l.text} meta={l.meta} />
+          {lift === l.id && (
+            <>
+              <Label>{l.reason}</Label>
+              {l.sessions.map((s) => <Row key={s.date} text={s.text} meta={s.date} />)}
+              {l.records.map((x) => <Label key={x}>{x}</Label>)}
+            </>
+          )}
+        </Card>
+      ))}
       <Heading>To do</Heading>
       {v.emptyActions && <Label>{v.emptyActions}</Label>}
       {v.actions.map((a) => (a.overdue ? <Flag key={a.id}>{a.text}</Flag> : <Row key={a.id} text={a.text} meta="" />))}

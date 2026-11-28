@@ -5,3 +5,4 @@ export { ProgressScreen } from './progress-screen';
 export { reviewView } from './review-view';
 export { healthView } from './health-view';
 export { progressView } from './progress-view';
+export { liftsView } from './lifts-view';

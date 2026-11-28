@@ -1,6 +1,7 @@
 // 3.3 review-data — tests with invented days
 import { describe, it, expect } from 'vitest';
 import { reviewData } from './index';
+import { makeLibrary } from '../../2-training/2.1-exercise-library/index';
 import { emptyDay } from '../../0-core/0.1-data-model/index';
 import type { Day, Targets } from '../../0-core/0.1-data-model/index';
 
@@ -105,5 +106,24 @@ describe('reviewData', () => {
     expect(() => reviewData([], targets, '2030-02-31')).toThrow();
     expect(() => reviewData([], targets, TODAY, 0)).toThrow();
     expect(() => reviewData([], targets, TODAY, 1.5)).toThrow();
+  });
+});
+
+describe('reviewData lifts', () => {
+  const lib = makeLibrary();
+  const lifted = (date: string, sets: [number, number][]): Day => ({ ...emptyDay(date), training: [{ at: null, exercise: 'bench press', sets }] });
+  const days = [lifted('2030-01-10', [[100, 8]]), lifted('2030-01-20', [[105, 8], [105, 7]]), lifted('2030-01-29', [[105, 8]])];
+
+  it('adds one entry per lift trained in the window when a library is given', () => {
+    const r = reviewData(days, targets, TODAY, 14, { lib });
+    expect(r.lifts).toHaveLength(1);
+    expect(r.lifts[0]).toMatchObject({ topSet: [105, 8], hint: null, reason: null });
+    expect(r.lifts[0]!.sessions.map((s) => s.date)).toEqual(['2030-01-20', '2030-01-29']);
+    expect(r.lifts[0]!.records.weight).toEqual({ value: 105, date: '2030-01-20' });
+  });
+
+  it('passes routine targets through for the hint, and stays empty without a library', () => {
+    expect(reviewData(days, targets, TODAY, 14, { lib, targetFor: () => ({ sets: 1, reps: 8 }) }).lifts[0]!.hint).toBe('add load');
+    expect(reviewData(days, targets, TODAY).lifts).toEqual([]);
   });
 });
