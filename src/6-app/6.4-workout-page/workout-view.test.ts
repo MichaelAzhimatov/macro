@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { emptyDay, type Day } from '../../0-core/0.1-data-model/index';
 import { makeLibrary, resolveWithVariant } from '../../2-training/2.1-exercise-library/index';
 import type { Routine } from '../../2-training/2.2-routines/index';
-import { completeSet, makeEntry, newSession, startSession } from '../../2-training/2.3-live-session/index';
+import { completeSet, makeEntry, newSession, skipExercise, startSession } from '../../2-training/2.3-live-session/index';
 import { coverView, exerciseHeader, routineView, searchRows, setLine, summaryView } from './index';
 
 const lib = makeLibrary();
@@ -43,6 +43,7 @@ describe('6.4 setLine', () => {
     expect(setLine({ weight: 145, reps: 10, done: false }, 0, false)).toBe('Set 1 · 145 lb × 10');
     expect(setLine({ weight: 145, reps: 10, done: true }, 1, false)).toBe('Set 2 · 145 lb × 10 · ✓');
     expect(setLine({ weight: 0, reps: 8, done: false }, 2, true)).toBe('Set 3 · 8 reps');
+    expect(setLine({ weight: 25, reps: 8, done: false }, 2, true)).toBe('Set 3 · +25 lb × 8');
   });
   it('names the exercise with its variant', () => {
     expect(exerciseHeader({ ...makeEntry(lib, SQUAT, { sets: 1, reps: 5, restSec: 60 }), variant: 'tempo' })).toBe(`${lib.byId.get(SQUAT)!.name} (tempo)`);
@@ -56,6 +57,7 @@ describe('6.4 summaryView', () => {
     s = completeSet(s, 0, 1, { weight: 100, reps: 7 }, new Date());
     s = completeSet(s, 1, 0, { weight: 0, reps: 20 }, new Date());
     expect(summaryView(s)).toEqual({ exercises: 2, sets: 3, volume: 1500 });   // 800 + 700; bodyweight sets add no load volume
+    expect(summaryView(skipExercise(s, 0))).toEqual({ exercises: 2, sets: 3, volume: 1500 });   // a skipped exercise keeps the sets it did
     expect(summaryView(newSession('x', new Date()))).toEqual({ exercises: 0, sets: 0, volume: 0 });
   });
 });

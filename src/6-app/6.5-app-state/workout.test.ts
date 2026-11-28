@@ -51,7 +51,7 @@ describe('6.5 workout', () => {
   it('saves the changed routine when asked', () => {
     const { backend, app } = setup();
     app.workout.start('a');
-    app.workout.change((s) => addSet(s, 0));
+    app.workout.change((s) => completeSet(addSet(s, 0), 0, 2, { weight: 100, reps: 8 }, new Date()));
     app.workout.finish(true);
     expect(createApp(localStore(backend), at('2026-01-06T09:00:00')).snapshot().routines[0]!.exercises[0]!.sets).toBe(3);
   });
@@ -77,6 +77,19 @@ describe('6.5 workout', () => {
     app.workout.change((s) => skipExercise(s, 0));
     app.workout.finish(false);
     expect(app.snapshot().days[0]!.training).toEqual([]);
+  });
+});
+
+describe('6.5 which day a workout belongs to', () => {
+  it('is the day it started, not the day it finished', () => {
+    const backend = memoryBackend();
+    let clock = new Date('2026-01-05T23:50:00');
+    const app = createApp(localStore(backend), () => clock);
+    app.workout.start(null);
+    clock = new Date('2026-01-06T00:20:00');
+    app.workout.finish(false);
+    expect(app.snapshot().days.map((d) => d.date)).toEqual(['2026-01-05']);
+    expect(app.snapshot().days[0]!.session).toMatchObject({ start: '23:50', end: '00:20', minutes: 30 });
   });
 });
 

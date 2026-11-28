@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Library } from '../../2-training/2.1-exercise-library/index';
 import {
-  addSet, completeSet, currentPosition, editSet, moveExercise, skipExercise, type Session,
+  addSet, completeSet, currentPosition, editSet, moveExercise, skipExercise, uncompleteSet, type Session,
 } from '../../2-training/2.3-live-session/index';
 import { Button, Heading, Label } from '../6.0-design/index';
 import { AddExercise } from './add-exercise';
@@ -25,6 +25,7 @@ export function ExerciseScreen({ session, lib, at, setAt, act, addAfter, onFinis
   const open = (s: Session) => { const p = currentPosition(s); if (p) setAt(p.exercise); };   // the next undone set's exercise
   const done = (j: number) => {
     const s = e!.sets[j]!;
+    if (s.done) { act((x) => uncompleteSet(x, at, j)); return; }   // the tick toggles
     const next = completeSet(session, at, j, { weight: s.weight, reps: s.reps }, new Date());
     act(() => next);
     setRest(e!.target.restSec);
@@ -41,10 +42,10 @@ export function ExerciseScreen({ session, lib, at, setAt, act, addAfter, onFinis
       {e && <Heading>{exerciseHeader(e)}</Heading>}
       {rest !== null && restTimer?.(rest, () => setRest(null))}
       {e?.skipped && <div><Label>Skipped</Label> <Button ghost onTap={() => act((s) => skipExercise(s, at, false))}>Undo skip</Button></div>}
-      {e && !e.skipped && e.sets.map((s, j) => (
+      {e && e.sets.map((s, j) => (e.skipped && !s.done ? null : (
         <SetLine key={j} n={j} set={s} bodyweight={!!e.bodyweight}
           onChange={(v) => act((x) => editSet(x, at, j, v))} onDone={() => done(j)} />
-      ))}
+      )))}
       {e && !e.skipped && <Button ghost onTap={() => act((s) => addSet(s, at))}>+ Add set</Button>}
       {e && !e.skipped && <Button ghost onTap={() => { const s = skipExercise(session, at); act(() => s); open(s); }}>Skip exercise</Button>}
       {e && at > 0 && <Button ghost onTap={() => move(at - 1)}>Move up</Button>}

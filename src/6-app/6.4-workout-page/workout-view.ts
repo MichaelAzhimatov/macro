@@ -30,15 +30,17 @@ export const routineView = (r: Routine, lib: Library) =>
     meta: `${e.sets} × ${e.reps} · ${e.load ? `${e.load} lb` : 'bodyweight'}`,
   }));
 
-/** "Set 1 · 145 lb × 10 · ✓" (bodyweight sets show reps only). */
-export const setLine = (s: SessionSet, j: number, bodyweight: boolean): string =>
-  `Set ${j + 1} · ${bodyweight ? `${s.reps} reps` : `${s.weight} lb × ${s.reps}`}${s.done ? ' · ✓' : ''}`;
+/** "Set 1 · 145 lb × 10 · ✓" (bodyweight sets show reps, plus any added load as "+25 lb"). */
+export const setLine = (s: SessionSet, j: number, bodyweight: boolean): string => {
+  const load = bodyweight ? (s.weight ? `+${s.weight} lb × ${s.reps}` : `${s.reps} reps`) : `${s.weight} lb × ${s.reps}`;
+  return `Set ${j + 1} · ${load}${s.done ? ' · ✓' : ''}`;
+};
 
 export const exerciseHeader = (e: SessionExercise): string => (e.variant ? `${e.name} (${e.variant})` : e.name);
 
-/** Exercises with a done set, done sets, and volume (weight × reps over done sets). */
+/** Exercises with a done set (skipped ones keep what they did), done sets, and volume (weight × reps over done sets). */
 export function summaryView(s: Session) {
-  const used = s.exercises.filter((e) => !e.skipped && e.sets.some((r) => r.done));
+  const used = s.exercises.filter((e) => e.sets.some((r) => r.done));
   const sets = used.flatMap((e) => e.sets.filter((r) => r.done));
   return { exercises: used.length, sets: sets.length, volume: sets.reduce((v, r) => v + r.weight * r.reps, 0) };
 }

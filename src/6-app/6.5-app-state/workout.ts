@@ -49,12 +49,12 @@ export function workoutActions(store: Store, now: () => Date, setDays: (d: Day[]
   const addToSession = (exerciseId: string, at?: number) => change((s) => addExercise(s, makeEntry(lib, exerciseId, DEFAULT_TARGET), at));
   const discard = () => keep(null);
 
-  /** Log the workout to today; `save` also writes the changed (or, with no routine, new) routine. */
+  /** Log the workout to the day it started on; `save` also writes the changed (or, with no routine, new) routine. */
   const finish = (save: boolean, name?: string) => {
     if (!session) return;
     const routine: Routine | undefined = routines.find((r) => r.id === session!.routineId);
     const r = finishSession(session, routine, now());
-    const w = addWorkout(store.loadDays(), localDate(now()), r.day);
+    const w = addWorkout(store.loadDays(), localDate(new Date(session.startedAt)), r.day);   // the day it started
     store.saveDay(w.day);
     setDays(w.days);
     if (save && (r.changed || !routine)) {
