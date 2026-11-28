@@ -12,9 +12,10 @@ export interface HomeProps extends HomeInput {
   onProgress?: () => void;
   onSettings?: () => void;
   onPlan?: () => void;
+  syncPill?: string | null;      // only when sync is set up and needs the owner (6.14); nothing otherwise
 }
 
-export function HomePage({ logBox, onWorkout, onToday, onReview, onHealth, onProgress, onSettings, onPlan, ...input }: HomeProps) {
+export function HomePage({ logBox, onWorkout, onToday, onReview, onHealth, onProgress, onSettings, onPlan, syncPill, ...input }: HomeProps) {
   const s = homeSummary(input);
   const cards: [string, string, (() => void)?][] = [
     ['Log', s.cards.today, onToday], ['Workout', s.cards.workout, onWorkout], ['Plan', s.cards.plan, onPlan],
@@ -23,6 +24,7 @@ export function HomePage({ logBox, onWorkout, onToday, onReview, onHealth, onPro
   return (
     <main>
       <HeadRow><Heading>Home</Heading>{onSettings && <Button ghost onTap={onSettings}>Settings</Button>}</HeadRow>
+      {syncPill && <Flag>{syncPill}</Flag>}
       {logBox}
       <Block>
         <StatGrid>
