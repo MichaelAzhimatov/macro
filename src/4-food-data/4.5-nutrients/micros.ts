@@ -1,5 +1,5 @@
 // 4.5 nutrients — the vitamins and minerals we track: labels, units, and which USDA FoodData Central ids feed them
-import { MICRO_KEYS, type MicroKey } from '../../0-core/0.1-data-model/index';
+import type { MicroKey } from '../../0-core/0.1-data-model/index';
 
 export const MICROS: Record<MicroKey, { label: string; unit: 'µg' | 'mg' | 'g' }> = {
   vitA: { label: 'Vitamin A', unit: 'µg' },       // RAE
@@ -25,4 +25,3 @@ export const FDC_COLUMNS: Record<number, string> = {
   1278: 'omega3_epa', 1272: 'omega3_dha', 1404: 'omega3_ala', 1110: 'vitD_iu',
 };
 export const HELPER_COLUMNS = ['omega3_epa', 'omega3_dha', 'omega3_ala', 'vitD_iu'] as const;
-export { MICRO_KEYS };
