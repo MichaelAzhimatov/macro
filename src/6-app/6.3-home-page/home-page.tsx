@@ -1,25 +1,28 @@
 // 6.3 home-page — the Home cover: highlights, action items, and six section cards
 import type { ComponentChildren } from 'preact';
-import { Card, Flag, Heading, Label, Stat } from '../6.0-design/index';
+import { Card, Flag, Heading, Label, Stat, StatGrid } from '../6.0-design/index';
 import { homeSummary, type HomeInput } from './summary';
 
 export interface HomeProps extends HomeInput {
   logBox: ComponentChildren;     // slot: the 6.2 log box
   onWorkout: () => void;
+  onToday?: () => void;          // opens the Today screen
 }
 
-export function HomePage({ logBox, onWorkout, ...input }: HomeProps) {
+export function HomePage({ logBox, onWorkout, onToday, ...input }: HomeProps) {
   const s = homeSummary(input);
   const cards: [string, string, (() => void)?][] = [
-    ['1 Today', s.cards.today], ['2 Workout', s.cards.workout, onWorkout], ['3 Plan', s.cards.plan],
+    ['1 Today', s.cards.today, onToday], ['2 Workout', s.cards.workout, onWorkout], ['3 Plan', s.cards.plan],
     ['4 Review', s.cards.review], ['5 Health', s.cards.health], ['6 Progress', s.cards.progress],
   ];
   return (
     <main>
       <Heading>Home</Heading>
       {logBox}
-      <Stat value={String(s.calLeft)} caption="cal left" over={s.calLeft < 0} />
-      <Stat value={String(s.proteinLeft)} caption="protein left" over={s.proteinLeft < 0} />
+      <StatGrid>
+        <Stat value={String(s.calLeft)} caption="cal left" over={s.calLeft < 0} />
+        <Stat value={String(s.proteinLeft)} caption="protein left" over={s.proteinLeft < 0} />
+      </StatGrid>
       <Label>{s.weightLine}{s.goal ? ` · goal: ${s.goal}` : ""}</Label>
       {s.flags.map((f) => <Flag key={f}>{f}</Flag>)}
       {s.nextAction && <Label>Next: {s.nextAction}</Label>}

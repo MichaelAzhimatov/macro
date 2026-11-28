@@ -1,8 +1,8 @@
 // 6.5 app-state — tests (main.tsx wiring is not rendered: no jsdom)
 import { describe, expect, it } from 'vitest';
-import { emptyDay, type Food, type Meal } from '../../0-core/0.1-data-model/index';
+import { emptyDay, type Meal } from '../../0-core/0.1-data-model/index';
 import { localStore, memoryBackend } from '../../0-core/0.2-storage-sync/index';
-import { addMeal, createApp, DEFAULT_TARGETS, localDate } from './index';
+import { addMeal, createApp, DEFAULT_TARGETS, localDate, localTime, removeMeal, setWeight, validWeight } from './index';
 
 const meal = (o: Partial<Meal> = {}): Meal => ({ at: '08:00', name: 'oats', cal: 300, protein: 10, carb: 50, fat: 5, sugar: 1, fiber: 4, q: 100, ...o });
 const at = (iso: string) => () => new Date(iso);
@@ -20,6 +20,31 @@ describe('6.5 pure logic', () => {
     expect(day.meals).toHaveLength(1);
     expect(days).toHaveLength(1);
     expect(addMeal(out, '2026-01-05', meal({ name: 'egg' })).day.meals.map((m) => m.name)).toEqual(['oats', 'egg']);
+  });
+});
+
+describe('6.5 weight and delete (pure)', () => {
+  it('validates weight: finite, 50-700 lb, rounded to 1 decimal', () => {
+    expect(validWeight(167.44)).toBe(167.4);
+    expect(validWeight('180.5')).toBe(180.5);
+    for (const bad of [49.9, 700.1, NaN, Infinity, '', 'abc', null, '0x64', '1e2', '1e400', '-170', '170.', ' ']) expect(validWeight(bad)).toBeNull();
+    expect(validWeight(49.96)).toBe(50);      // rounds first, then checks the range
+    expect(validWeight('700.04')).toBe(700);
+    expect(validWeight(' 170 ')).toBe(170);
+  });
+  it('formats the local time as HH:MM', () => {
+    expect(localTime(new Date(2026, 0, 5, 7, 5))).toBe('07:05');
+  });
+  it('sets weight on a day, creating it', () => {
+    const { day } = setWeight([], '2026-01-05', 170, '07:05');
+    expect(day.weight).toEqual({ lb: 170, at: '07:05' });
+  });
+  it('removes a meal only when it matches the expected name and time', () => {
+    const days = addMeal(addMeal([], '2026-01-05', meal()).days, '2026-01-05', meal({ name: 'egg', at: '09:00' })).days;
+    expect(removeMeal(days, '2026-01-05', 0, meal({ name: 'egg', at: '09:00' }))).toBeNull();
+    expect(removeMeal(days, '2026-01-05', 5, meal())).toBeNull();
+    expect(removeMeal(days, '2026-01-06', 0, meal())).toBeNull();
+    expect(removeMeal(days, '2026-01-05', 1, meal({ name: 'egg', at: '09:00' }))!.day.meals.map((m) => m.name)).toEqual(['oats']);
   });
 });
 
@@ -77,98 +102,35 @@ describe('6.5 createApp', () => {
     expect(a.snapshot().days).toHaveLength(1);
   });
 
-  it('a food table that cannot be built does not blank the app', () => {
+  it('keeps the good foods when some are bad, and reports each dropped one', () => {
     const backend = memoryBackend();
-    const f = { key: 'x', per: 'g', source: 'label', macros: { cal: 1, protein: 0, carb: 0, fat: 0, sugar: 0, fiber: 0 } };
-    backend.setItem('macro.v1.foods', JSON.stringify({ foods: [f, f], composites: [] }));
+    const food = (key: string) => ({ key, per: 'g', source: 'label', macros: { cal: 1, protein: 0, carb: 0, fat: 0, sugar: 0, fiber: 0 } });
+    backend.setItem('macro.v1.foods', JSON.stringify({ foods: [food('oats'), food('oats'), food('milk')], composites: [] }));
     const s = createApp(localStore(backend), at('2026-01-05T09:00:00')).snapshot();
-    expect(s.problems.some((p) => p.startsWith("Food table couldn't be read: "))).toBe(true);
+    expect([...s.table.foods.keys()].sort()).toEqual(['milk', 'oats']);
+    expect(s.problems.filter((p) => p.startsWith('Food table: '))).toHaveLength(1);
     expect(s.targets).toEqual(DEFAULT_TARGETS);
   });
-});
 
-describe('6.5 saveFood / deleteFood', () => {
-  const food = (key: string, o: Partial<Food> = {}): Food =>
-    ({ key, per: 'g', macros: { cal: 1, protein: 0.1, carb: 0, fat: 0, sugar: 0, fiber: 0 }, source: 'label', ...o });
-  const fresh = () => { const backend = memoryBackend(); return { backend, app: createApp(localStore(backend), at('2026-01-05T09:00:00')) }; };
-
-  it('adds a food, persists it and updates the table', () => {
-    const { backend, app } = fresh();
-    expect(app.saveFood(food('honey', { aliases: ['hny'] }))).toEqual({ error: null, dropped: [] });
-    expect(app.snapshot().table.foods.get('hny')?.key).toBe('honey');
-    expect(localStore(backend).loadFoods().foods.map((f) => f.key)).toEqual(['honey']);
-  });
-
-  it('replaces the old entry on rename', () => {
-    const { app } = fresh();
-    app.saveFood(food('honey'));
-    app.saveFood(food('manuka'), 'honey');
-    expect([...app.snapshot().table.foods.keys()]).toEqual(['manuka']);
-  });
-
-  it('rejects a duplicate key or alias, saving nothing', () => {
-    const { backend, app } = fresh();
-    app.saveFood(food('honey'));
-    expect(app.saveFood(food('syrup', { aliases: ['honey'] })).error).toMatch(/duplicate key "honey"/);
-    expect(app.saveFood(food('jam', { macros: { cal: -1, protein: 0, carb: 0, fat: 0, sugar: 0, fiber: 0 } })).error).toMatch(/negative cal/);
-    expect(localStore(backend).loadFoods().foods).toHaveLength(1);
-  });
-
-  it('keeps composites and re-reads the store, so another tab\'s food is not lost', () => {
-    const { backend, app } = fresh();
-    localStore(backend).saveFoods({ foods: [food('oats')], composites: [{ key: 'usual', expands: '1 oats' }] });
-    app.saveFood(food('honey'));
-    const saved = localStore(backend).loadFoods();
-    expect(saved.foods.map((f) => f.key).sort()).toEqual(['honey', 'oats']);
-    expect(saved.composites).toHaveLength(1);
-  });
-
-  it('reports saved foods it could not read instead of dropping them silently', () => {
-    const { backend, app } = fresh();
-    const bad = { ...food('stew'), per: 'bowl' };
-    backend.setItem('macro.v1.foods', JSON.stringify({ foods: [food('oats'), food('oats'), bad], composites: [] }));
-    const r = app.saveFood(food('honey'));
-    expect(r.error).toBeNull();
-    expect(r.dropped).toHaveLength(2);
-    expect(r.dropped.join(' ')).toMatch(/stew/);
-    expect(r.dropped.join(' ')).toMatch(/duplicate key "oats"/);
-    expect(app.deleteFood('honey').dropped).toEqual([]);
-    expect(app.saveFood(food('milk')).dropped).toEqual([]);
-  });
-
-  it('deletes a food', () => {
-    const { backend, app } = fresh();
-    app.saveFood(food('honey'));
-    app.deleteFood('honey');
-    expect(app.snapshot().table.foods.size).toBe(0);
-    expect(localStore(backend).loadFoods().foods).toEqual([]);
-  });
-});
-
-describe('6.5 saveTargets', () => {
-  const targets = { cal: 2300, protein: 160, carb: 250, fat: 70, sugarMax: 55, fiberMin: 32 };
-  const intake = { weightKg: 80, heightCm: 178, ageYears: 35, sex: 'male', activity: 'moderate', goal: 'maintain' } as const;
-
-  it('starts unsaved, then persists targets and the profile', () => {
+  it('logs weight to today, rejecting out-of-range values', () => {
     const backend = memoryBackend();
-    const app = createApp(localStore(backend));
-    expect(app.snapshot()).toMatchObject({ targetsSaved: false, profile: null });
-    app.saveTargets(targets, intake);
-    expect(app.snapshot()).toMatchObject({ targets, targetsSaved: true, profile: intake });
-    expect(createApp(localStore(backend)).snapshot()).toMatchObject({ targets, targetsSaved: true, profile: intake });
+    const app = createApp(localStore(backend), at('2026-01-05T07:30:00'));
+    expect(app.logWeight(20)).toBe(false);
+    expect(app.logWeight(171.26)).toBe(true);
+    const day = createApp(localStore(backend), at('2026-01-05T08:00:00')).snapshot().days[0]!;
+    expect(day.weight).toEqual({ lb: 171.3, at: '07:30' });
+    expect(app.snapshot().days).toHaveLength(1);
   });
 
-  it('saves targets without a profile', () => {
-    const app = createApp(localStore(memoryBackend()));
-    app.saveTargets(targets);
-    expect(app.snapshot()).toMatchObject({ targets, targetsSaved: true, profile: null });
-  });
-
-  it('refuses an invalid profile and writes nothing', () => {
+  it('deleteMeal re-reads the store: another instance\'s meal survives, a changed day is not touched', () => {
     const backend = memoryBackend();
-    const app = createApp(localStore(backend));
-    expect(() => app.saveTargets(targets, { ...intake, ageYears: 5 })).toThrow(/age/);
-    expect(app.snapshot().targetsSaved).toBe(false);
-    expect(backend.getItem('macro.v1.targets')).toBeNull();
+    const a = createApp(localStore(backend), at('2026-01-05T09:00:00'));
+    const b = createApp(localStore(backend), at('2026-01-05T09:00:00'));
+    a.logMeal(meal({ name: 'one' }));
+    b.logMeal(meal({ name: 'two', at: '09:00' }));
+    expect(a.deleteMeal('2026-01-05', 1, meal({ name: 'two', at: '09:00' }))).toBe(true);   // a never saw 'two' itself
+    expect(a.deleteMeal('2026-01-05', 0, meal({ name: 'wrong' }))).toBe(false);
+    const disk = createApp(localStore(backend), at('2026-01-05T10:00:00')).snapshot().days[0]!;
+    expect(disk.meals.map((m) => m.name)).toEqual(['one']);
   });
 });

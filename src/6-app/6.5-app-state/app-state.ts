@@ -6,7 +6,7 @@ import { validateIntake, type Intake } from '../../5-coach/5.2-intake/index';
 import { validateReviewItems, type ReviewItem } from '../../3-progress/3.4-review-items/index';
 import { validateHealth, type HealthEntry } from '../../3-progress/3.5-health/index';
 import { validateActions, type ActionItem } from '../../3-progress/3.6-action-items/index';
-import { addMeal, DEFAULT_TARGETS, localDate } from './state';
+import { addMeal, DEFAULT_TARGETS, localDate, localTime, removeMeal, setWeight, validWeight } from './state';
 
 export interface Snapshot {
   days: Day[]; table: FoodTable; targets: Targets; today: string;
@@ -24,14 +24,10 @@ const validateProfile = (raw: unknown) => {
 export function createApp(store: Store, now: () => Date = () => new Date()) {
   let days = store.loadDays();
   const own: string[] = [];   // problems found here, not by the store
-  const { foods, composites } = store.loadFoods();
-  let table: FoodTable;
-  try {
-    table = makeTable(foods, composites);
-  } catch (e) {   // TODO: switch to 1.2 validateFoods (keeps the good foods) once it lands
-    own.push(`Food table couldn't be read: ${(e as Error).message}`);
-    table = makeTable([], []);
-  }
+  const loaded = store.loadFoods();
+  const { foods, composites, errors } = validateFoods(loaded.foods, loaded.composites);   // good foods stay; bad ones are reported
+  own.push(...errors.map((e) => `Food table: ${e}`));
+  let table = makeTable(foods, composites);
   const saved = store.loadTargets();
   let targets = saved ?? DEFAULT_TARGETS;
   let targetsSaved = saved !== null;
@@ -55,7 +51,7 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
     const skipped = store.problems().filter((p) => p.startsWith('macro.v1.foods:'));   // dropped by the store's own reader
     return { ...v, errors: [...skipped, ...v.errors] };
   };
-  const commit = (v: ReturnType<typeof validateFoods>) => {
+  const commitFoods = (v: ReturnType<typeof validateFoods>) => {
     store.saveFoods({ foods: v.foods, composites: v.composites });
     table = makeTable(v.foods, v.composites);
   };
@@ -66,12 +62,12 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
     const others = load(oldKey);
     const next = validateFoods([...others.foods, food], others.composites);
     if (next.errors.length) return { error: next.errors[0]!, dropped: [] };
-    commit(next);
+    commitFoods(next);
     return { error: null, dropped: others.errors };
   };
   const deleteFood = (key: string): Saved => {
     const v = load(key);
-    commit(v);
+    commitFoods(v);
     return { error: null, dropped: v.errors };
   };
   /** Save targets (and the intake they came from). An invalid profile throws and nothing is written. */
@@ -86,6 +82,21 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
     targets = t;
     targetsSaved = true;
   };
+  const commit = (r: { days: Day[]; day: Day }) => { store.saveDay(r.day); days = r.days; };
+  /** Delete the meal at `index` of `date` if it is still `expected`; false (nothing saved) otherwise. */
+  const deleteMeal = (date: string, index: number, expected: Meal): boolean => {
+    const r = removeMeal(store.loadDays(), date, index, expected);
+    if (r) commit(r);
+    return !!r;
+  };
+  /** Save today's weigh-in; false (nothing saved) unless finite and within 50-700 lb. */
+  const logWeight = (lb: number): boolean => {
+    const v = validWeight(lb);
+    if (v === null) return false;
+    const t = now();
+    commit(setWeight(store.loadDays(), localDate(t), v, localTime(t)));
+    return true;
+  };
   const reload = () => { days = store.loadDays(); };   // call on focus / visibilitychange
-  return { snapshot, logMeal, saveFood, deleteFood, saveTargets, reload };
+  return { snapshot, logMeal, deleteMeal, logWeight, saveFood, deleteFood, saveTargets, reload };
 }
