@@ -6,10 +6,11 @@ import { simulate, fakeEnv } from './sim/simulate';
 const SEEDS = Number(process.env.SIM_SEEDS ?? 50), STEPS = Number(process.env.SIM_STEPS ?? 300);
 
 describe('sync simulation', () => {
-  it(`${SEEDS} seeded runs of ${STEPS} random operations on 3 phones and a connector`, async () => {
+  // 'lax' is a server that ignores If-Match: the client must still end up right, because every pull re-marks what the server lacks
+  it.each([true, false])(`${SEEDS} seeded runs of ${STEPS} random operations on 3 phones and a connector (strict server: %s)`, async (strict) => {
     const failures: string[][] = [];
     for (let seed = 1; seed <= SEEDS; seed++) {
-      const bad = await simulate(seed, STEPS, fakeEnv());
+      const bad = await simulate(seed, STEPS, fakeEnv(strict));
       if (bad.length) failures.push(bad);
     }
     expect(failures.length, `${failures.length}/${SEEDS} seeds failed\n` + failures.slice(0, 3).map((f) => f.join('\n')).join('\n\n')).toBe(0);

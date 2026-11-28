@@ -1,46 +1,35 @@
-// 0.5 sync-client — test support: the random operations a user, a second phone or the connector can do, and what they must leave behind
+// 0.5 sync-client — test support: random things a user does to days and targets, and what each leaves in the oracle
 import { emptyDay, ZERO } from '../../0.1-data-model';
-import type { Day, Food, Meal } from '../../0.1-data-model';
+import type { Day, Meal } from '../../0.1-data-model';
 import type { Rng } from './prng';
 import type { Device } from './net';
-import type { SimServer } from './servers';
-import { listOk } from './net';
+import { WIPED, type Oracle } from './oracle';
 
 export const DATES = ['2030-03-01', '2030-03-02', '2030-03-03'];
+export const OLD_DATE = '2029-01-05';                    // further back than a phone pulls
+export interface OpCtx { rand: Rng; o: Oracle; nextId: () => number }
+export type Op = (dev: Device) => void | Promise<void>;
 
-/** What happened, so the end state can be judged: never forget a kept item, never revive a deleted one. */
-export function oracle() {
-  return {
-    meals: new Map<string, Set<number>>(), deleted: new Set<string>(), weights: new Map<string, Set<number>>(),
-    wipedDays: new Set<string>(), foods: new Map<string, Set<number>>(), foodsDeleted: new Set<string>(), lists: new Set<string>(),
-  };
-}
-export type Oracle = ReturnType<typeof oracle>;
+export const load = (dev: Device, date: string): Day => dev.store.loadDays().find((d) => d.date === date) ?? emptyDay(date);
+export const liveMeals = (dev: Device) => dev.store.loadDays().flatMap((d) => d.meals.map((m) => ({ date: d.date, m })));
+/** HH:MM from the device's own (skewed) clock. */
+const clock = (dev: Device) => { const d = new Date(Date.parse('2030-03-01T12:00:00Z') + dev.skewMs); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
 
-const food = (key: string, cal: number, from?: Food): Food => ({ ...from, key, per: 'g', macros: { ...ZERO, cal }, source: 'label' });
-const load = (dev: Device, date: string): Day => dev.store.loadDays().find((d) => d.date === date) ?? emptyDay(date);
-const liveMeals = (dev: Device) => dev.store.loadDays().flatMap((d) => d.meals.map((m) => ({ date: d.date, m })));
-/** Foods can be deleted by key; on code without that API the best a caller can do is leave it out of the saved list. */
-const removeFood = (dev: Device, key: string) => {
-  const s = dev.store as unknown as { deleteFood?: (k: string) => void };
-  if (s.deleteFood) return s.deleteFood(key);
-  const f = dev.store.loadFoods();
-  dev.store.saveFoods({ foods: f.foods.filter((x) => x.key !== key), composites: f.composites });
-};
-
-export function operations(rand: Rng, o: Oracle, server: SimServer, nextId: () => number) {
-  const at = (dev: Device) => { const d = new Date(Date.parse('2030-03-01T12:00:00Z') + dev.skewMs); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
-  const meal = (dev: Device, name: string, cal: number): Meal => ({ id: `m${nextId()}`, rev: 0, at: at(dev), name, ...ZERO, cal, q: 100 });
-  const add = (dev: Device, m: Meal, date: string) => {
+export function dayOps({ rand, o, nextId }: OpCtx): Record<string, Op> {
+  const value = () => o.fresh(() => 1 + rand.int(9000));   // any size: later edits are often lower than earlier ones
+  const add = (dev: Device, date: string, m: Meal) => {
     const day = load(dev, date);
     dev.store.saveDay({ ...day, meals: [...day.meals, m] });
-    o.meals.set(m.id!, new Set([m.cal]));
+    o.created.add(m.id!);
+    o.write(`meal:${m.id}`, undefined, m.cal);
   };
-  const table: Record<string, (dev: Device) => void | Promise<void>> = {
-    log: (dev) => { const n = nextId(); add(dev, meal(dev, `meal ${n}`, 100 + n), rand.pick(DATES)!); },
+  const newMeal = (dev: Device, cal: number): Meal => ({ id: `m${nextId()}`, rev: 0, at: clock(dev), name: `meal ${nextId()}`, ...ZERO, cal, q: 100 });
+  return {
+    log: (dev) => add(dev, rand.pick(DATES)!, newMeal(dev, value())),
+    logOld: (dev) => add(dev, OLD_DATE, newMeal(dev, value())),
     identical: (dev) => {
       const src = rand.pick(liveMeals(dev)); if (!src) return;
-      add(dev, { ...src.m, id: `m${nextId()}`, rev: 0 }, src.date);
+      add(dev, src.date, { ...src.m, id: `m${nextId()}`, rev: 0 });
     },
     delete: (dev) => {
       const src = rand.pick(liveMeals(dev)); if (!src) return;
@@ -50,51 +39,25 @@ export function operations(rand: Rng, o: Oracle, server: SimServer, nextId: () =
     },
     edit: (dev) => {
       const src = rand.pick(liveMeals(dev)); if (!src) return;
-      const day = load(dev, src.date), cal = 1000 + nextId();
+      const day = load(dev, src.date), cal = value();
       dev.store.saveDay({ ...day, meals: day.meals.map((m) => (m.id === src.m.id ? { ...m, cal } : m)) });
-      o.meals.get(src.m.id!)?.add(cal);
+      o.write(`meal:${src.m.id}`, src.m.cal, cal);
     },
     weigh: (dev) => {
-      const date = rand.pick(DATES)!, lb = 150 + nextId() / 10;
-      dev.store.saveDay({ ...load(dev, date), weight: { lb, at: at(dev) } });
-      (o.weights.get(date) ?? o.weights.set(date, new Set()).get(date)!).add(lb);
+      const date = rand.pick(DATES)!, lb = value() / 10 + 100, day = load(dev, date);
+      dev.store.saveDay({ ...day, weight: { lb, at: clock(dev) } });
+      o.write(`weight:${date}`, day.weight.lb, lb);
     },
     wipeDay: (dev) => {
       const date = rand.pick(DATES)!, day = load(dev, date);
       for (const m of day.meals) o.deleted.add(m.id!);
-      o.wipedDays.add(date);
+      if (day.weight.lb !== null) o.write(`weight:${date}`, day.weight.lb, WIPED);
       dev.store.deleteDay(date);
     },
-    addFood: (dev) => {
-      const key = `food${nextId()}`, f = dev.store.loadFoods();
-      dev.store.saveFoods({ foods: [...f.foods, food(key, 1)], composites: f.composites });
-      o.foods.set(key, new Set([1]));
-    },
-    editFood: (dev) => {
-      const f = dev.store.loadFoods(), pick = rand.pick(f.foods); if (!pick) return;
-      const cal = 100 + nextId();
-      dev.store.saveFoods({ foods: f.foods.map((x) => (x.key === pick.key ? food(x.key, cal, x) : x)), composites: f.composites });
-      o.foods.get(pick.key)?.add(cal);
-    },
-    deleteFood: (dev) => {
-      const pick = rand.pick(dev.store.loadFoods().foods); if (!pick) return;
-      removeFood(dev, pick.key);
-      o.foodsDeleted.add(pick.key);
-    },
-    snapshotFoods: (dev) => { dev.staleFoods = dev.store.loadFoods(); },
-    /** Save an edit made against an old copy of the food list: foods added since must survive. */
-    staleEdit: (dev) => {
-      const old = dev.staleFoods as ReturnType<Device['store']['loadFoods']> | null, pick = old && rand.pick(old.foods);
-      if (!old || !pick) return;
-      const cal = 100 + nextId();
-      dev.store.saveFoods({ foods: old.foods.map((x) => (x.key === pick.key ? food(x.key, cal, x) : x)), composites: old.composites });
-      o.foods.get(pick.key)?.add(cal);
-    },
-    coach: async () => {   // the coach writes a list on the server itself
-      const id = `r${nextId()}`;
-      o.lists.add(id);
-      await server.putList('review', [...o.lists].map((x) => ({ id: x })));
+    targets: (dev) => {
+      const t = dev.store.loadTargets(), cal = value();
+      dev.store.saveTargets({ cal, protein: 150, carb: 200, fat: 70, sugarMax: 50, fiberMin: 28 });
+      o.write('targets', t?.cal ?? null, cal);
     },
   };
-  return { table, names: Object.keys(table), listOk };
 }
