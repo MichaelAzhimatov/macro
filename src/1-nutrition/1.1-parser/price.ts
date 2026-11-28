@@ -37,6 +37,21 @@ const rounded = (m: Macros): Macros => ({
   fat: Math.round(m.fat), sugar: Math.round(m.sugar), fiber: Math.round(m.fiber * 10) / 10,
 });
 
+type Consume = (re: RegExp, onHit: (whole: string, ...g: string[]) => void) => void;
+type Add = (key: string, qty: number, shown: string) => void;
+
+/** Per-unit foods: counts, "half", bare names. Weights on units are reported, never priced. */
+function unitPass(table: FoodTable, consume: Consume, add: Add, unmatched: string[]) {
+  if (!table.unitKeys.length) return;
+  const key = `\\b${alt(table.unitKeys)}(?:e?s)?\\b`;
+  // "80g pita" is a weight we cannot price: report it, never read it as 80 pitas
+  consume(new RegExp(`\\d+(?:\\.\\d+)?\\s*(?:g|ml)\\s*${MODS}${key}`, 'g'), (whole) => unmatched.push(whole));
+  consume(new RegExp(`(\\d+(?:\\.\\d+)?)(?!\\s*(?:g|ml)\\b)\\s*(?:[a-z]+\\s+){0,2}?${key}`, 'g'),
+    (_, q, k) => add(k, parseFloat(q), `${q}x ${k}`));
+  consume(new RegExp(`\\bhalf\\s+(?:a\\s+)?${key}`, 'g'), (_, k) => add(k, 0.5, `half ${k}`));
+  consume(new RegExp(key, 'g'), (_, k) => add(k, 1, `1x ${k}`));
+}
+
 export function price(text: string, table: FoodTable): Priced {
   let { t, label } = expand(text, table);
 
@@ -65,15 +80,7 @@ export function price(text: string, table: FoodTable): Priced {
     });
   }
 
-  if (table.unitKeys.length) {
-    const key = `\\b${alt(table.unitKeys)}(?:e?s)?\\b`;
-    // "80g pita" is a weight we cannot price: report it, never read it as 80 pitas
-    consume(new RegExp(`\\d+(?:\\.\\d+)?\\s*(?:g|ml)\\s*${MODS}${key}`, 'g'), (whole) => unmatched.push(whole));
-    consume(new RegExp(`(\\d+(?:\\.\\d+)?)(?!\\s*(?:g|ml)\\b)\\s*(?:[a-z]+\\s+){0,2}?${key}`, 'g'),
-      (_, q, k) => add(k, parseFloat(q), `${q}x ${k}`));
-    consume(new RegExp(`\\bhalf\\s+(?:a\\s+)?${key}`, 'g'), (_, k) => add(k, 0.5, `half ${k}`));
-    consume(new RegExp(key, 'g'), (_, k) => add(k, 1, `1x ${k}`));
-  }
+  unitPass(table, consume, add, unmatched);
 
   unmatched.push(...leftovers(t));
 
