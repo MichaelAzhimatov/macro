@@ -23,7 +23,7 @@ export function OverallProgress({ days, lib, today, onBack }: { days: Day[]; lib
           <Label>Sessions per week</Label>
           <Chart points={v.sessions} unit="sessions" format={(y) => `${y} ${y === 1 ? 'session' : 'sessions'}`} label="Sessions per week" selected={at} onPick={setPicked} />
           <Card>{v.detail(at).map((l, i) => (i ? <div key={i} class="num">{l}</div> : <b key={i}>{l}</b>))}</Card>
-          <div><Label>Last 26 weeks, starting Monday. Volume is lb moved; timed holds are not counted.</Label></div>
+          <div><Label>Weeks start Monday (up to the last 26). Volume is lb moved; timed holds are not counted.</Label></div>
           {uncountedNote(v.uncounted) && <div><Label>{uncountedNote(v.uncounted)}</Label></div>}
         </>
       )}

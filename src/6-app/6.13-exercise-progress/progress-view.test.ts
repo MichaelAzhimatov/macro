@@ -47,12 +47,12 @@ describe('6.13 exerciseView', () => {
   });
   it('shows timed holds in seconds everywhere', () => {
     const plank = pts(PLANK, [day('2026-10-03', ['plank', [[0, 60]]]), day('2026-10-10', ['plank', [[0, 75]]])]);
-    expect(availableMetrics(plank).map((m) => m.label)).toEqual(['Reps', 'Volume']);
-    for (const m of ['reps', 'volume'] as const) {
-      const v = exerciseView(plank, m, 'Plank');
-      expect(v.chart!.unit).toBe('s');
-      expect(v.trend.text).toMatch(/ s since/);
-    }
+    expect(availableMetrics(plank).map((m) => m.label)).toEqual(['Time']);   // the top hold; Volume would just repeat it
+    const v = exerciseView(plank, 'reps', 'Plank');
+    expect(v.chart!.unit).toBe('s');
+    expect(v.trend.text).toBe('+15 s since 3 Oct, 2 sessions');
+    expect(v.caption).toMatch(/longest hold.*seconds/i);
+    expect(v.chart!.label).toBe('Plank, Time by date');
   });
 });
 
@@ -73,15 +73,22 @@ describe('6.13 pointLines and skippedNote', () => {
 describe('6.13 overallView', () => {
   const rows = setRows([day('2026-11-02', ['bench press', [[100, 10]]]), day('2026-11-04', ['bench press', [[100, 10]]]), day('2026-11-09', ['bench press', [[110, 10]]])], lib).rows;
   it('gives the last 26 calendar weeks, empty weeks as zero, with a detail line per week', () => {
-    const v = overallView(rows, '2026-11-11');
+    const long = [...setRows([day('2026-03-02', ['bench press', [[100, 10]]])], lib).rows, ...rows];
+    const v = overallView(long, '2026-11-11');
     expect(v.volume).toHaveLength(26);
     expect(v.volume.slice(-2)).toEqual([{ x: '2 Nov', y: 2000 }, { x: '9 Nov', y: 1100 }]);
-    expect(v.volume[0]).toEqual({ x: '18 May', y: 0 });
+    expect(v.volume[0]).toEqual({ x: '18 May', y: 0 });   // the first logged week was before the window, so the window is the last 26
     expect(v.sessions.slice(-2)).toEqual([{ x: '2 Nov', y: 2 }, { x: '9 Nov', y: 1 }]);
     expect(v.sessions[10]!.y).toBe(0);
     expect(v.detail(24)).toEqual(['Week of 2 Nov', 'Volume 2,000 lb', '2 sessions', '2 sets']);
     expect(v.detail(25)).toEqual(['Week of 9 Nov', 'Volume 1,100 lb', '1 session', '1 set']);
     expect(v.detail(3)).toEqual(['Week of 8 Jun', 'Volume 0 lb', '0 sessions', '0 sets']);
+  });
+  it('starts at the first logged week for a new user, not months of zeros', () => {
+    const v = overallView(rows, '2026-11-25');   // logged from 2 Nov: weeks of 2, 9, 16, 23 Nov
+    expect(v.volume.map((p) => p.x)).toEqual(['2 Nov', '9 Nov', '16 Nov', '23 Nov']);
+    expect(v.volume.map((p) => p.y)).toEqual([2000, 1100, 0, 0]);
+    expect(overallView(rows, '2026-11-04').volume).toHaveLength(1);
   });
   it('is empty with no rows', () => {
     expect(overallView([], '2026-11-11').empty).toBe(true);

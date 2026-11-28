@@ -22,7 +22,8 @@ export function average(points: SessionPoint[], metric: Metric, fromDate?: strin
   return s.length ? r1(s.reduce((a, p) => a + p.y, 0) / s.length) : null;
 }
 
-const monday = (iso: string) => {
+/** The Monday of the week a date falls in. */
+export const weekStart = (iso: string) => {
   const d = new Date(`${iso}T00:00:00Z`);
   return new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
 };
@@ -36,9 +37,9 @@ const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00
  */
 export function weeklyTotals(rows: SetRow[], metric: 'volume' | 'reps' | 'sets' = 'volume', range?: { to: string; weeks: number }): { week: string; total: number; sessions: number; uncounted: number }[] {
   const weeks = new Map<string, { total: number; days: Set<string>; blind: Set<string> }>();
-  if (range) for (let i = range.weeks - 1; i >= 0; i--) weeks.set(addDays(monday(range.to), -7 * i), { total: 0, days: new Set(), blind: new Set() });
+  if (range) for (let i = range.weeks - 1; i >= 0; i--) weeks.set(addDays(weekStart(range.to), -7 * i), { total: 0, days: new Set(), blind: new Set() });
   for (const r of rows) {
-    const key = monday(r.date);
+    const key = weekStart(r.date);
     if (range && !weeks.has(key)) continue;
     const w = weeks.get(key) ?? { total: 0, days: new Set(), blind: new Set() };
     w.days.add(r.date);
