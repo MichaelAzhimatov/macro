@@ -39,7 +39,7 @@ export const foodsReader = json<{ foods: Food[]; composites: Composite[] }>({ fo
 
 export const targetsReader = json<Targets | null>(null, (raw) =>
   isObj(raw) && TARGETS.every((k) => good(raw[k]))
-    ? { value: raw as unknown as Targets, errors: [] }
+    ? { value: Object.fromEntries(TARGETS.map((k) => [k, raw[k]])) as unknown as Targets, errors: [] }
     : { value: null, errors: ['targets are not six non-negative numbers'] });
 
 export const listReader = <T>(validate: (raw: unknown) => { items: T[]; errors: string[] }): Reader<T[]> =>

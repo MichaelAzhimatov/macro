@@ -19,11 +19,11 @@ Nothing here is automated, and no real ids or tokens ever go into git.
    ```
    **Monthly refresh:** create a new D1 database (or drop `usda_foods_fts` and `usda_foods` first),
    load the new files, point `USDA` in `wrangler.toml` at it, redeploy. The loader never uses `IF NOT EXISTS`.
-6. **Set the secret** (pick a long random string; store it in a password manager, the app needs it too):
+6. **Set the secret.** Generate it with `openssl rand -base64 32`, keep it in a password manager (the app needs it too), and paste it when wrangler asks:
    `npx wrangler secret put OWNER_TOKEN`
 7. **Deploy:** `npx wrangler deploy`
 8. **Check:** `curl https://<worker>/api/usda/search?q=whole%20milk` returns rows;
-   `curl -H "Authorization: Bearer <token>" https://<worker>/api/data/days` returns `{"value":[]}`;
+   `curl -H "Authorization: Bearer <token>" https://<worker>/api/data/days` returns `{"updated_at":null,"value":[]}`;
    without the header it returns 401.
 
 ## How the data routes behave

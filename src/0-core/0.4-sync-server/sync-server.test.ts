@@ -75,3 +75,44 @@ it('answers preflight without a token, for the configured origin only', async ()
   const other = await handle(new Request('https://x.test/api/data/days', { method: 'OPTIONS', headers: { origin: 'https://evil.test' } }), db, env);
   expect(other.headers.get('access-control-allow-origin')).toBeNull();
 });
+
+it('never wipes stored foods with unreadable or empty input', async () => {
+  const good = { foods: [{ key: 'oats', per: 'g', macros: { cal: 3.8, protein: 0.13, carb: 0.67, fat: 0.07, sugar: 0, fiber: 0.1 }, source: 'usda' }], composites: [] };
+  expect((await call('/foods', 'PUT', good)).status).toBe(200);
+  for (const bad of ['{nope', 'null', '{}', '[]', '{"foods":"x","composites":[]}', '{"foods":[{"key":1}],"composites":[]}'])
+    expect((await call('/foods', 'PUT', bad)).status, bad).toBe(422);
+  expect(((await (await call('/foods')).json()) as { value: { foods: unknown[] } }).value.foods).toHaveLength(1);
+});
+
+it('refuses a day sent as a list or anything but one object', async () => {
+  expect((await call('/days/2026-11-28', 'PUT', [day('2026-11-28')])).status).toBe(422);
+  expect((await call('/days/2026-11-28', 'PUT', 'null')).status).toBe(422);
+});
+
+it('caps the body in bytes, before and while reading', async () => {
+  const big = await handle(new Request('https://x.test/api/data/foods', { method: 'PUT', body: 'x', headers: { authorization: 'Bearer secret-token', 'content-length': '1000001' } }), db, env);
+  expect(big.status).toBe(413);
+  expect((await call('/foods', 'PUT', 'é'.repeat(600_000))).status).toBe(413); // 600k characters, 1.2 MB
+});
+
+it('treats list names as data, not object properties', async () => {
+  for (const n of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+    const r = await call(`/lists/${n}`);
+    expect(r.status, n).toBe(404);
+    expect(await r.text()).toBe('{"error":"not found"}');
+  }
+});
+
+it('stores only the six target keys', async () => {
+  await call('/targets', 'PUT', { cal: 2500, protein: 150, carb: 300, fat: 80, sugarMax: 60, fiberMin: 30, evil: '<script>' });
+  expect(((await (await call('/targets')).json()) as { value: object }).value).not.toHaveProperty('evil');
+});
+
+it('always varies on origin and hides internal errors', async () => {
+  expect((await call('/days', 'GET', undefined, null)).headers.get('vary')).toBe('origin');
+  expect((await call('/nothing')).headers.get('vary')).toBe('origin');
+  const broken: Db = { all: async () => { throw new Error('secret table name leaked'); } };
+  const r = await handle(new Request('https://x.test/api/data/days', { headers: { authorization: 'Bearer secret-token' } }), broken, env);
+  expect(r.status).toBe(500);
+  expect(await r.text()).toBe('{"error":"internal error"}');
+});

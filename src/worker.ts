@@ -18,6 +18,6 @@ export default {
       return usdaHandle(inner, d1Db(env.USDA), { origin: env.APP_ORIGIN });
     }
     if (url.pathname.startsWith('/api/data')) return handleData(request, d1Db(env.DB), env, lists);
-    return new Response('{"error":"not found"}', { status: 404, headers: { 'content-type': 'application/json' } });
+    return new Response('{"error":"not found"}', { status: 404, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
   },
 };
