@@ -14,7 +14,9 @@ export interface Priced {
 }
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const words = (keys: string[]) => keys.map(esc).join('|');
+/** Keys as a regex alternation; a key ending in consonant+y also matches its "ies" plural. */
+const words = (keys: string[]) =>
+  keys.map(k => (/[^aeiou]y$/.test(k) ? `${esc(k.slice(0, -1))}(?:y|ies)` : esc(k))).join('|');
 const MODS = '(?:(?:of|cooked|whole|boiled|fried|frozen|fresh)\\s+)*';
 /** The ONLY words that may sit next to a food without being a food: joiners, cooking, serving, meal and time words. */
 const WORDS = [
@@ -102,9 +104,9 @@ export function price(text: string, table: FoodTable): Priced {
   const unmatched: string[] = [];
   const add: Add = (key, q, shown) => {
     if (!(q > 0 && Number.isFinite(q))) return void unmatched.push(shown);
-    const m = table.foods.get(key)!.macros;
-    for (const n of Object.keys(sum) as (keyof Macros)[]) sum[n] += m[n] * q;
-    used.push({ key, text: shown });
+    const food = table.foods.get(key) ?? table.foods.get(key.replace(/ies$/, 'y'))!;
+    for (const n of Object.keys(sum) as (keyof Macros)[]) sum[n] += food.macros[n] * q;
+    used.push({ key: food.key.toLowerCase(), text: shown });
   };
   /** Replace every match with spaces so shorter keys cannot match the same text. */
   const consume: Consume = (re, onHit) => {

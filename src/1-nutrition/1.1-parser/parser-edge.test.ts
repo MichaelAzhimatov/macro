@@ -85,4 +85,25 @@ describe('1.1 parser edge cases', () => {
     expect(price('1 egg and wild honey', table).unmatched).toEqual(['wild honey']);
     expect(price('had oats for breakfast', table).unmatched).toEqual(['oats']);
   });
+
+  it('matches y to ies plurals', () => {
+    const f = (key: string, per: 'g' | 'unit', cal: number): Food =>
+      ({ key, per, macros: { cal, protein: 0, carb: 0, fat: 0, sugar: 0, fiber: 0 }, source: 'label' });
+    const t = makeTable([f('blueberry', 'g', 0.6), f('raspberry', 'unit', 2), f('tray', 'unit', 9)], []);
+    expect(price('200g blueberries', t)).toMatchObject({ macros: { cal: 120 }, unmatched: [] });
+    expect(price('200g blueberry', t).macros.cal).toBe(120);
+    expect(price('30 raspberries', t)).toMatchObject({ macros: { cal: 60 }, unmatched: [] });
+    expect(price('2 trays', t).macros.cal).toBe(18);
+    expect(price('200g blueberries', t).used).toEqual([{ key: 'blueberry', text: '200g blueberries' }]);
+  });
+
+  it('prices an alias as its food and reports the real key', () => {
+    const yogurt = { ...table.foods.get('greek yogurt')!, aliases: ['greek', 'chobani'] };
+    const t = makeTable([...FOODS.filter(f => f.key !== 'greek yogurt'), yogurt], COMPOSITES);
+    for (const name of ['greek yogurt', 'greek', 'chobani']) {
+      const r = price(`200g ${name}`, t);
+      expect(r.macros.protein).toBe(20);
+      expect(r.used.map(u => u.key)).toEqual(['greek yogurt']);
+    }
+  });
 });
