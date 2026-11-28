@@ -3,12 +3,15 @@ import type { Macros, Targets } from '../../0-core/0.1-data-model/index';
 
 const PER_G = { protein: 4, carb: 4, fat: 9 } as const;   // kcal per gram
 const DONE = 0.92;   // from here the day counts as finished: a "low" can show, and the pace line stops
+/** Share of a target eaten; NaN when there is no target (so it is left out). */
+const share = (eaten: number, target: number) => (target > 0 ? eaten / target : NaN);
 const n = (x: number) => Math.round(x).toLocaleString('en-US');
 
 /** Six meters. While the day is still in progress nothing is `low` (the pace line says who is behind); only `high` shows. */
 export function macroMeters(t: Macros, g: Targets) {
-  const finished = t.cal >= DONE * g.cal;
+  const finished = g.cal > 0 && t.cal >= DONE * g.cal;   // no calorie target: the day never counts as finished, so nothing is low
   const row = (label: string, eaten: number, target: number, unit: string, kind: 'range' | 'ceiling' | 'floor') => {
+    if (!(target > 0)) return { label, text: `${n(eaten)}${unit} · no target`, ratio: 0, state: 'good' } as const;   // nothing to compare with
     const ratio = eaten / target;
     const state = kind !== 'floor' && ratio > (kind === 'range' ? 1.2 : 1) ? 'high' : kind !== 'ceiling' && finished && ratio < 0.8 ? 'low' : 'good';
     return { label, text: `${n(eaten)} / ${n(target)}${unit}`, ratio, state } as const;
@@ -35,13 +38,15 @@ export function calorieSplit(t: Macros): { protein: number; carb: number; fat: n
 
 /** One line while the day is in progress: the biggest gap (at least 10 points) between a nutrient's share of its target and the day's calories. */
 export function paceLine(t: Macros, g: Targets): string | null {
+  if (!(g.cal > 0) || !(t.cal > 0)) return null;
   const day = t.cal / g.cal;
-  if (!(t.cal > 0) || day >= DONE) return null;
+  if (day >= DONE) return null;
   const pct = (x: number) => Math.round(x * 100);
   const gaps = [
-    { name: 'Fat', share: t.fat / g.fat, hot: true }, { name: 'Sugar', share: t.sugar / g.sugarMax, hot: true },
-    { name: 'Protein', share: t.protein / g.protein, hot: false }, { name: 'Fiber', share: t.fiber / g.fiberMin, hot: false },
-  ].map((x) => ({ ...x, gap: x.hot ? x.share - day : day - x.share }));
+    { name: 'Fat', share: share(t.fat, g.fat), hot: true }, { name: 'Sugar', share: share(t.sugar, g.sugarMax), hot: true },
+    { name: 'Protein', share: share(t.protein, g.protein), hot: false }, { name: 'Fiber', share: share(t.fiber, g.fiberMin), hot: false },
+  ].filter((x) => Number.isFinite(x.share)).map((x) => ({ ...x, gap: x.hot ? x.share - day : day - x.share }));
+  if (!gaps.length) return null;
   const worst = gaps.reduce((a, b) => (b.gap > a.gap ? b : a));
   return worst.gap >= 0.1 - 1e-9 ? `${worst.name} running ${worst.hot ? 'hot' : 'behind'} — ${pct(worst.share)} % of target at ${pct(day)} % of calories` : null;
 }

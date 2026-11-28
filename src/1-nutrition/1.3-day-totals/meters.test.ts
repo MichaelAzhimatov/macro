@@ -48,6 +48,26 @@ describe('1.3 macroMeters', () => {
   });
 });
 
+describe('1.3 targets of zero or less', () => {
+  it('a meter with no target says so: ratio 0, good, no division by zero', () => {
+    const rows = macroMeters(eaten({ cal: 1500, protein: 120, fat: 50 }), { ...T, protein: 0, fiberMin: -5 });
+    expect(rows[1]).toEqual({ label: 'Protein', text: '120 g · no target', ratio: 0, state: 'good' });
+    expect(rows[5]).toMatchObject({ text: '0 g · no target', ratio: 0, state: 'good' });
+    expect(rows[3]!.text).toBe('50 / 70 g');
+  });
+  it('with no calorie target there is no pace line and nothing is low', () => {
+    const none = { ...T, cal: 0 };
+    expect(macroMeters(eaten({ cal: 1500, protein: 1, carb: 1 }), none).map((m) => m.state)).toEqual(Array(6).fill('good'));
+    expect(macroMeters(eaten({ cal: 1500 }), none)[0]).toMatchObject({ text: '1,500 · no target', ratio: 0 });
+    expect(paceLine(eaten({ cal: 700, fat: 60 }), none)).toBeNull();
+    expect(paceLine(eaten({ cal: 700, fat: 60 }), { ...none, cal: -1 })).toBeNull();
+  });
+  it('the pace line skips a nutrient with no target', () => {
+    expect(paceLine(eaten({ cal: 700, fat: 60, protein: 35, fiber: 10, sugar: 14 }), { ...T, fat: 0 })).toBeNull();
+    expect(paceLine(eaten({ cal: 700, fat: 20, protein: 5, fiber: 10, sugar: 14 }), { ...T, protein: 0 })).toBeNull();
+  });
+});
+
 describe('1.3 calorieSplit', () => {
   it('shares of calories from protein x4, carbs x4, fat x9, summing to 100', () => {
     expect(calorieSplit(eaten({ protein: 50, carb: 100, fat: 20 }))).toEqual({ protein: 26, carb: 51, fat: 23 });
