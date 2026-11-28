@@ -62,3 +62,6 @@ button, input { font: inherit; color: inherit; }
 .stats .stat b { font-size: var(--t-l); }
 .row-text { font-size: var(--t-s); color: var(--ink); }
 .row-meta { font-size: var(--t-xs); color: var(--ink-2); font-family: var(--f-num); }
+.choices { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.choices .btn { flex: 1 1 auto; }
+.stats .label { letter-spacing: .04em; }
