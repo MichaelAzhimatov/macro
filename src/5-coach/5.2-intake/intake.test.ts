@@ -1,6 +1,6 @@
 // 5.2 intake — tests with invented profiles; expected numbers worked out by hand
 import { describe, it, expect } from 'vitest';
-import { startingTargets, validateIntake, lbToKg, inToCm } from './index';
+import { startingTargets, validateIntake, lbToKg, inToCm, REFUSE_LOSE } from './index';
 import type { Intake } from './index';
 
 const male: Intake = { weightKg: 80, heightCm: 180, ageYears: 30, sex: 'male', activity: 'moderate', goal: 'lose' };
@@ -55,6 +55,16 @@ describe('startingTargets', () => {
     const r = startingTargets({ weightKg: 45, heightCm: 150, ageYears: 60, sex: 'female', activity: 'sedentary', goal: 'lose' });
     expect(r.targets).toBeNull();
     expect(r.errors).toEqual(["Losing weight through diet alone isn't advisable for this profile — please speak with a doctor."]);
+    expect(r.explain).toContain('The 1200 kcal minimum is at or above your 1112 kcal daily burn, so there is no safe room to lose weight.');
+  });
+  it('lose: refuses when the floor leaves a deficit under 100 kcal a day', () => {
+    // BMR 1305 x 1.2 = 1566; the 1500 minimum leaves 66 kcal
+    const r = startingTargets({ weightKg: 60, heightCm: 160, ageYears: 60, sex: 'male', activity: 'sedentary', goal: 'lose' });
+    expect(r.targets).toBeNull();
+    expect(r.errors).toEqual([REFUSE_LOSE]);
+    expect(r.explain).toContain('The 1500 kcal minimum leaves a deficit of only 66 kcal a day (daily burn 1566), under the 100 kcal needed.');
+    // maintaining the same person is fine
+    expect(startingTargets({ weightKg: 60, heightCm: 160, ageYears: 60, sex: 'male', activity: 'sedentary', goal: 'maintain' }).targets?.cal).toBe(1570);
   });
   it('protein and fat use a reference weight capped at BMI 25, and the explain names it', () => {
     // 150 kg at 170 cm: BMI 25 weight is 72.25 kg

@@ -55,6 +55,17 @@ describe('reviewData', () => {
     expect(r.previous.avg?.cal).toBe(1800);
     expect(r.current).toMatchObject({ daysLogged: 1, sessions: 2 });
   });
+  it('shares come from unrounded averages', () => {
+    // averages 4 / 2.333 / 6.667 g; rounding them to 1 decimal first would turn fat 70% into 71%
+    const m = (protein: number, carb: number, fat: number) => ({ cal: 100, protein, carb, fat });
+    const r = reviewData([day('2030-01-20', m(3, 1, 7)), day('2030-01-21', m(0, 6, 6)), day('2030-01-22', m(9, 0, 7))], targets, TODAY);
+    expect(r.current.shares).toEqual({ protein: 19, carb: 11, fat: 70 });
+  });
+  it('counts skipped input days: invalid dates and overwritten duplicates', () => {
+    const r = reviewData([day('2030-01-20', { cal: 1 }), day('2030-01-20', { cal: 2 }), day('nope', { cal: 3 }), day('2030-01-21', { cal: 4 })], targets, TODAY);
+    expect(r.skipped).toBe(2);
+    expect(reviewData([], targets, TODAY).skipped).toBe(0);
+  });
   it('duplicate dates: the later entry wins; bad dates are ignored', () => {
     const r = reviewData([day('2030-01-20', { cal: 1000 }), day('2030-01-20', { cal: 2000 }), day('nope', { cal: 5 })], targets, TODAY);
     expect(r.current.daysLogged).toBe(1);
