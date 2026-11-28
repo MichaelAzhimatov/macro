@@ -116,6 +116,10 @@ describe('3.7 body weight and volume basis', () => {
     expect(pts.map((p) => [p.volume, p.basis])).toEqual([[1800, 'lb'], [1800, 'lb'], [1800, 'lb']]);
     expect(unitOf('bodyweight', 'volume', 'lb')).toBe('lb');
   });
+  it('with one weigh-in after every workout, all those days use it', () => {
+    const rows = setRows([pull('2026-10-03', null), pull('2026-10-10', null), pull('2026-10-17', null), day('2026-10-24', 175, null)], lib).rows;
+    expect(rows.map((r) => [r.volume, r.basis])).toEqual([[1750, 'lb'], [1750, 'lb'], [1750, 'lb']]);
+  });
   it('falls back to reps, marked as such, only when the log has no weigh-in at all', () => {
     const rows = setRows([pull('2026-10-03', null, 8), day('2026-10-10', null, null, ['assisted pull-up machine', [[40, 6]]]), day('2026-10-10', null, null, ['bench press', [[100, 5]]])], lib).rows;
     expect(rows.map((r) => [r.kind, r.volume, r.basis])).toEqual([['bodyweight', 8, 'reps'], ['assisted', 6, 'reps'], ['weight', 500, 'lb']]);
