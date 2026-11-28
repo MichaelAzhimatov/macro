@@ -43,6 +43,14 @@ describe('2.1 a Smith qualifier', () => {
     }
   });
 
+  it('goes through the same search when the equipment follows " on "', () => {
+    expect(nameOf('Squat on smith machine')).toBe('Smith Machine Squat');
+    expect(r('Squat on smith machine')!.confidence).toBe('suggested');
+    expect(r('Deadlift (smith)')!.confidence).toBe('suggested');
+    expect(resolveExercise(lib, 'Deadlift (smith)')).toBeNull();
+    expect(nameOf('Calf Raise on Leg Press')).toBe('Standing Calf Raises');   // not equipment: still just a note
+  });
+
   it('keeps the original, as a suggestion, when no Smith version exists', () => {
     expect(r('Lat Pulldown (smith)')!.confidence).toBe('suggested');
     expect(nameOf('Lat Pulldown (smith)')).toBe('Wide-Grip Lat Pulldown');

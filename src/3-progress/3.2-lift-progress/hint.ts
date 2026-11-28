@@ -5,36 +5,49 @@ export type Hint = 'add load' | 'reduce assistance' | 'hold' | 'drop back';
 export interface Target { sets: number; reps: number | string }   // a routine's sets and reps, e.g. 3 and "8-12"
 
 const topOf = (reps: number | string) => (typeof reps === 'number' ? reps : Number(reps.split('-')[1] ?? reps));
-const repsAtTop = (s: LiftSession) => s.sets.filter((x) => x[0] === s.top[0]).reduce((a, x) => a + x[1], 0);
+const bottomOf = (reps: number | string) => (typeof reps === 'number' ? reps : Number(reps.split('-')[0] ?? reps));
+/** Working sets: the sets at the session's top weight. Warm-ups and back-off sets at other weights do not count. */
+const working = (s: LiftSession) => s.sets.filter((x) => x[0] === s.top[0]).map((x) => x[1]);
+const total = (s: LiftSession) => working(s).reduce((a, b) => a + b, 0);
 
-/** Better than the session before: more load (less assistance), or the same with more reps. */
-function progressed(prev: LiftSession, cur: LiftSession): boolean {
-  const dir = cur.kind === 'assisted' ? -1 : 1;
-  return dir * (cur.top[0] - prev.top[0]) > 0 || (cur.top[0] === prev.top[0] && repsAtTop(cur) > repsAtTop(prev));
-}
+/** Truthful numbers for a reason: this session's own weight and working reps. */
+const show = (s: LiftSession) => `${s.top[0]}${s.kind === 'assisted' ? ' assist' : ''} x ${working(s).join('/')} (${s.date})`;
 
-/** Deterministic: two sessions at the top of the range on every set at one weight earn an increase; two stalls drop back. */
+/**
+ * Deterministic. Two sessions with enough working sets at the top of the range, at one weight, earn an increase.
+ * Two sessions at one weight that both fell below the range or missed the sets, without improving, drop back.
+ * Everything else holds, and says why.
+ */
 export function progressionHint(history: LiftSession[], target: Target): { hint: Hint; reason: string } {
   const [a, b] = history.slice(-2);
-  const top = topOf(target.reps);
   const hold = (reason: string) => ({ hint: 'hold' as const, reason });
   if (b?.kind === 'timed') return hold('Timed lifts show the seconds logged; a progression rule is not defined for them.');
   if (!a || !b) return hold('Fewer than two sessions logged, so there is nothing to compare yet.');
-  const hit = (s: LiftSession) => s.sets.length >= target.sets && s.sets.every((x) => x[0] === s.top[0] && x[1] >= top);
+  const [top, bottom, range] = [topOf(target.reps), bottomOf(target.reps), String(target.reps)];
+  const hit = (s: LiftSession) => working(s).filter((r) => r >= top).length >= target.sets;
+  const failed = (s: LiftSession) => working(s).filter((r) => r >= bottom).length < target.sets;
   const assisted = b.kind === 'assisted';
-  const unit = assisted ? ' assist' : '';
-  const range = `${target.reps}`;
-  if (hit(a) && hit(b) && a.top[0] === b.top[0]) {
-    const w = b.top[0];
-    const base = `Last two sessions: ${b.sets.length} sets of ${top}+ at ${w}${unit}, the top of ${range}.`;
-    if (assisted) return { hint: 'reduce assistance', reason: `${base} Reduce assistance.` };
-    return { hint: 'add load', reason: w > 0 ? `${base} Add load.` : `${base} Add weight or a harder variation.` };
+  const w = `${b.top[0]}${assisted ? ' assist' : ''}`;
+  if (a.top[0] !== b.top[0]) {
+    return hold(`Load changed (${show(a)}, then ${show(b)}): a deliberate change, so no stall is counted. Build reps at ${w} first.`);
   }
-  const c = history[history.length - 3];
-  if (c && !progressed(c, a) && !progressed(a, b)) {
-    const w = b.top[0];
-    if (assisted) return hold(`No progress in the last two sessions at ${w} assist — keep going or ask your coach.`);
-    return { hint: 'drop back', reason: `No progress in the last two sessions (${w} x ${repsAtTop(a)} on ${a.date}, ${w} x ${repsAtTop(b)} on ${b.date} in total reps). Drop back to a lighter load and build up again.` };
+  if (hit(a) && hit(b)) {
+    const base = `Last two sessions: ${show(a)} and ${show(b)} — the top of ${range} on all working sets.`;
+    if (assisted) {
+      return b.top[0] === 0
+        ? { hint: 'add load', reason: 'No assistance needed — move to bodyweight or a harder variation.' }
+        : { hint: 'reduce assistance', reason: `${base} Reduce assistance.` };
+    }
+    return { hint: 'add load', reason: b.top[0] > 0 ? `${base} Add load.` : `${base} Add weight or a harder variation.` };
   }
-  return hold(hit(b) ? `Top of ${range} on every set once at ${b.top[0]}${unit}; one more session there earns an increase.` : `Top set ${b.top[0]}${unit} x ${b.top[1]}; reps are still below ${top} on some set, so keep the same load.`);
+  if (failed(a) && failed(b) && total(b) <= total(a)) {
+    if (assisted) return hold(`No progress in the last two sessions at ${w} — keep going or ask your coach.`);
+    return { hint: 'drop back', reason: `Below ${bottom} reps or short of ${target.sets} sets twice at ${w} (${show(a)}, then ${show(b)}), with no improvement. Drop back to a lighter load and build up again.` };
+  }
+  if (hit(b)) return hold(`Top of ${range} on every working set once at ${w} (${show(b)}); one more session there earns an increase.`);
+  const d = total(b) - total(a);
+  if (d === 0) return hold(`Same as last time at ${w} — aim for one more rep.`);
+  return hold(d > 0
+    ? `Up from last time at ${w} (${show(a)}, then ${show(b)}), improving. Keep the load until every working set reaches ${top}.`
+    : `Fewer reps than last time at ${w} (${show(a)}, then ${show(b)}); keep the load and rebuild.`);
 }

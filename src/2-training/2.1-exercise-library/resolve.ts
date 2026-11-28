@@ -74,7 +74,8 @@ function resolveUncached(lib: Library, full: string): Resolved | null {
   const settle = (id: string, b: string, extra = ''): Resolved => {
     const e = lib.byId.get(id)!, q = variantOf(b);
     if (e.kind === 'timed' || (!lacks(e, q) && !conflicts(e, q))) return found(id, b, 'exact', extra);
-    const better = containing(lib, `${b} ${q}`, contextOf(`${b} ${q}`), false);
+    const note = q.replace(/^(?:on|with|using|in)\s+/i, '');   // "on smith machine": the equipment is what counts
+    const better = containing(lib, `${b} ${note}`, contextOf(`${b} ${note}`), false);
     return better ? { id: better, variant: '', confidence: 'suggested' } : found(id, b, 'suggested', extra);
   };
   for (const b of bases.slice(1)) {

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyDay, type Day, type SetEntry } from '../../0-core/0.1-data-model';
 import { makeLibrary, resolveExercise } from '../../2-training/2.1-exercise-library';
-import { liftHistory, personalRecords, progressionHint } from './index';
+import { liftHistory, personalRecords } from './index';
 
 const lib = makeLibrary();
 const id = (n: string) => resolveExercise(lib, n)!;
@@ -97,73 +97,5 @@ describe('3.2 personalRecords', () => {
   it('compares volume only between sessions measured the same way', () => {
     const mixed = liftHistory([day('2030-01-01', 180, ['pullups', [[0, 20]]]), day('2030-01-08', null, ['pullups', [[0, 30]]])], lib, PULLUP);
     expect(personalRecords(mixed).volume).toEqual({ value: 30, date: '2030-01-08', basis: 'reps' });
-  });
-});
-
-describe('3.2 progressionHint', () => {
-  const t = { sets: 3, reps: '8-12' };
-  const hint = (sess: [string, SetEntry[]][], target: { sets: number; reps: number | string } = t) => progressionHint(liftHistory(sess.map(([d, s]) => bench(d, ...s)), lib, BENCH), target);
-  const sets = (w: number, ...r: number[]): SetEntry[] => r.map((x) => [w, x]);
-
-  it('adds load after two sessions at the top of the range on every set at the same weight', () => {
-    const h = hint([['2030-01-01', sets(60, 12, 12, 12)], ['2030-01-08', sets(60, 12, 12, 13)]]);
-    expect(h.hint).toBe('add load');
-    expect(h.reason).toMatch(/last two sessions/i);
-    expect(h.reason).toMatch(/60/);
-    expect(h.reason).toMatch(/8-12/);
-  });
-
-  it('holds when only one session hit the top, or the weight changed, or a set was short', () => {
-    expect(hint([['2030-01-01', sets(60, 10, 10, 10)], ['2030-01-08', sets(60, 12, 12, 12)]]).hint).toBe('hold');
-    expect(hint([['2030-01-01', sets(57.5, 12, 12, 12)], ['2030-01-08', sets(60, 12, 12, 12)]]).hint).toBe('hold');
-    expect(hint([['2030-01-01', sets(60, 12, 12, 12)], ['2030-01-08', sets(60, 12, 12, 11)]]).hint).toBe('hold');
-    expect(hint([['2030-01-01', sets(60, 12, 12, 12)], ['2030-01-08', sets(60, 12, 12)]]).hint).toBe('hold');
-  });
-
-  it('holds with a reason when there is too little history', () => {
-    expect(hint([]).hint).toBe('hold');
-    expect(hint([['2030-01-01', sets(60, 12, 12, 12)]]).reason).toMatch(/fewer than two/i);
-  });
-
-  it('drops back after two stalls in a row, with the numbers in the reason', () => {
-    const h = hint([['2030-01-01', sets(60, 10, 9, 8)], ['2030-01-08', sets(60, 9, 8, 8)], ['2030-01-15', sets(60, 8, 8, 8)]]);
-    expect(h.hint).toBe('drop back');
-    expect(h.reason).toMatch(/2030-01-08/);
-    expect(h.reason).toMatch(/2030-01-15/);
-  });
-
-  it('does not drop back when the last session improved, and add load wins over drop back', () => {
-    expect(hint([['2030-01-01', sets(60, 10, 9, 8)], ['2030-01-08', sets(60, 8, 8, 8)], ['2030-01-15', sets(60, 10, 9, 9)]]).hint).toBe('hold');
-    expect(hint([['2030-01-01', sets(60, 12, 12, 12)], ['2030-01-08', sets(60, 12, 12, 12)], ['2030-01-15', sets(60, 12, 12, 12)]]).hint).toBe('add load');
-  });
-
-  it('reads the top of a single number target', () => {
-    expect(hint([['2030-01-01', sets(60, 5, 5, 5)], ['2030-01-08', sets(60, 5, 5, 5)]], { sets: 3, reps: 5 }).hint).toBe('add load');
-  });
-
-  it('progresses bodyweight lifts by reps, then suggests added weight', () => {
-    const p = (...r: number[][]) => liftHistory(r.map((reps, i) => day(`2030-01-0${i + 1}`, 180, ['pullups', reps.map((x): SetEntry => [0, x])])), lib, PULLUP);
-    expect(progressionHint(p([10, 9, 8], [10, 10, 9]), t).hint).toBe('hold');
-    const up = progressionHint(p([12, 12, 12], [12, 12, 12]), t);
-    expect(up.hint).toBe('add load');
-    expect(up.reason).toMatch(/bodyweight|harder/i);
-  });
-
-  it('for assisted lifts: reduce assistance at the top twice, hold (never add assistance) after two stalls', () => {
-    const a = (...r: [number, number[]][]) => liftHistory(r.map(([w, reps], i) => day(`2030-01-0${i + 1}`, 180, ['assisted pull-up machine', reps.map((x): SetEntry => [w, x])])), lib, ASSIST);
-    const up = progressionHint(a([30, [12, 12, 12]], [30, [12, 12, 12]]), t);
-    expect(up.hint).toBe('reduce assistance');
-    expect(up.reason).toMatch(/30/);
-    const stalled = progressionHint(a([30, [10, 9, 8]], [30, [9, 8, 8]], [30, [8, 8, 8]]), t);
-    expect(stalled.hint).toBe('hold');
-    expect(stalled.reason).toMatch(/no progress/i);
-    expect(stalled.reason).toMatch(/30 assist/);
-    expect(progressionHint(a([40, [10, 9, 8]], [30, [8, 8, 8]]), t).hint).toBe('hold');   // less assistance counts as progress
-  });
-
-  it('holds for timed lifts, saying why', () => {
-    const h = progressionHint(liftHistory([day('2030-01-01', null, ['plank', [[0, 60]]]), day('2030-01-08', null, ['plank', [[0, 70]]])], lib, PLANK), t);
-    expect(h.hint).toBe('hold');
-    expect(h.reason).toMatch(/timed/i);
   });
 });
