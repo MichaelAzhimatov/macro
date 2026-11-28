@@ -1,7 +1,11 @@
 // 1.3 day-totals — sums a day's meals, what is left, and how much was itemised
 import { ZERO, type Day, type Macros, type Targets } from '../../0-core/0.1-data-model/index';
 
-const num = (v: unknown): number => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : 0);
+/** Finite numbers and numeric strings only; anything else, and negatives, count as 0. */
+const num = (v: unknown): number => {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
 const meals = (day: Day): Record<string, unknown>[] => {
   const all: unknown[] = Array.isArray(day?.meals) ? Array.from(day.meals) : [];
   return all.filter((m): m is Record<string, unknown> => !!m && typeof m === 'object');
@@ -31,7 +35,7 @@ export function itemisedShare(day: Day): number {
   for (const m of meals(day)) {
     const c = num(m.cal);
     cal += c;
-    weighted += c * Math.min(100, Math.max(0, num(m.q)));
+    weighted += c * Math.min(100, num(m.q));
   }
   return cal > 0 ? Math.round(weighted / cal) : 0;
 }

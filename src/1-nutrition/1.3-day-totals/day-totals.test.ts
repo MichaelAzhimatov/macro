@@ -39,4 +39,12 @@ describe('1.3 itemisedShare', () => {
     expect(itemisedShare(dayOf([]))).toBe(0);
     expect(itemisedShare(dayOf([null, meal({ cal: 0, q: 80 })]))).toBe(0);
   });
+  it('stays within 0-100 and ignores negative calories', () => {
+    expect(itemisedShare(dayOf([meal({ cal: 500, q: 100 }), meal({ cal: -400, q: 0 })]))).toBe(100);
+    expect(itemisedShare(dayOf([meal({ cal: true as unknown as number, q: 100 })]))).toBe(0);
+  });
+  it('treats booleans, arrays, objects and negatives as 0 in totals', () => {
+    const bad = [true, [5], { a: 1 }, -50] as unknown as number[];
+    expect(dayTotals(dayOf(bad.map((cal) => meal({ cal }))))).toEqual({ cal: 0, protein: 0, carb: 0, fat: 0, sugar: 0, fiber: 0 });
+  });
 });
