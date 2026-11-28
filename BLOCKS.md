@@ -25,7 +25,7 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 3.4 | review-items | Progress | 0.1, 0.3 | done | C |
 | 3.5 | health | Progress | 0.1, 0.3 | done | C |
 | 3.6 | action-items | Progress | 0.1, 0.3 | done | C |
-| 4.1 | usda | Food data | 1.2 | planned | |
+| 4.1 | usda | Food data | 1.2 | done | D |
 | 4.2 | open-food-facts | Food data | 1.2 | planned | |
 | 4.3 | barcode | Food data | 4.1, 4.2 | planned | |
 | 4.4 | receipts | Food data | 1.7 | planned | |
@@ -36,4 +36,5 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 6.1 | two-page-swipe | App | 6.0 | done | A |
 | 6.2 | log-box | App | 6.0, 1.1 | done | A |
 | 6.3 | home-page | App | 6.0, 6.2, features 1, 3 | done | B |
+| 6.5 | app-state | App | 0.2, 1.2, 6.1–6.3 | done | B |
 | 6.4 | workout-page | App | 6.0, 2.3, 2.4 | planned | |
