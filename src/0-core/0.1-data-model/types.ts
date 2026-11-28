@@ -22,6 +22,8 @@ export interface Food {
   aliases?: string[];     // other names for the same food, e.g. a brand ("chobani")
   bare?: number;          // grams assumed when named without a quantity ("tomato")
   note?: string;
+  fdc_id?: number;        // USDA FoodData Central id, when the numbers came from there
+  barcode?: string;       // digits only, as printed (UPC/EAN)
 }
 
 /** A named standard meal that expands to an ingredient list. */
