@@ -1,26 +1,27 @@
-// 0.2 storage-sync — the dirty journal: what changed on this device since it was last synced, and when
+// 0.2 storage-sync — the sync journal: what changed on this device, in order, and the server tag last seen for each record
 import type { Backend } from './store';
 
 const KEY = 'macro.v1.dirty';
-export type Dirty = Record<string, string>;   // "day:2030-01-02" | "foods" | "targets" | "list:<name>" -> ISO time of change
+export interface JournalState { n: number; init: boolean; dirty: Record<string, number>; seen: Record<string, string> }
 
-export function journal(backend: Backend, now: () => string, problems: Map<string, string[]>) {
-  let quiet = false;
-  const read = (): Dirty => {
+/** A counter orders changes (no clocks). Keys: "day:<date>", "foods", "targets". */
+export function journal(backend: Backend, problems: Map<string, string[]>) {
+  const read = (): JournalState => {
     const raw = backend.getItem(KEY);
-    if (raw === null) return {};
-    try { return JSON.parse(raw) as Dirty; } catch { problems.set(KEY, [`${KEY}: unreadable, treated as empty`]); return {}; }
+    const empty = { n: 0, init: false, dirty: {}, seen: {} };
+    if (raw === null) return empty;
+    try { return { ...empty, ...(JSON.parse(raw) as Partial<JournalState>) }; } catch {
+      problems.set(KEY, [`${KEY}: unreadable, treated as empty`]);
+      return empty;
+    }
   };
+  const edit = (f: (s: JournalState) => void) => { const s = read(); f(s); backend.setItem(KEY, JSON.stringify(s)); };
   return {
-    mark(key: string) { if (!quiet) backend.setItem(KEY, JSON.stringify({ ...read(), [key]: now() })); },
-    dirty: read,
-    clean(key: string, stamp: string) {
-      const d = read();
-      if (d[key] === stamp) { delete d[key]; backend.setItem(KEY, JSON.stringify(d)); }
-    },
-    quietly<T>(fn: () => T): T {
-      quiet = true;
-      try { return fn(); } finally { quiet = false; }
-    },
+    read,
+    mark: (key: string) => edit((s) => { s.dirty[key] = ++s.n; }),
+    clean: (key: string, stamp: number) => edit((s) => { if (s.dirty[key] === stamp) delete s.dirty[key]; }),
+    setSeen: (key: string, tag: string) => edit((s) => { s.seen[key] = tag; }),
+    /** First use only: everything already stored counts as unsynced. */
+    init: (keys: () => string[]) => edit((s) => { if (!s.init) { for (const k of keys()) s.dirty[k] = ++s.n; s.init = true; } }),
   };
 }

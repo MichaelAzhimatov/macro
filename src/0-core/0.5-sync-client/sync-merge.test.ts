@@ -1,100 +1,94 @@
 // 0.5 sync-client — tests for pulling and merging
 import { describe, it, expect } from 'vitest';
-import { server, phone, day, meal, listOk, targets } from './test-server';
+import { server, phone, day, meal, targets, TOKEN, BASE } from './test-server';
+import { syncClient } from './index';
+import { localStore, memoryBackend } from '../0.2-storage-sync';
 import type { Day } from '../0.1-data-model';
 
-describe('body measurements travel unchanged', () => {
-  it('bodyAt and sites go up and come down', async () => {
-    const srv = server();
-    const a = phone(srv);
-    const d = day('2030-01-10', { body: { waist: 32 }, bodyAt: '13:30' });
-    a.store.saveDay(d);
-    await a.client.sync();
-    expect((srv.rows.get('day:2030-01-10')!.body as Day).bodyAt).toBe('13:30');
-    const b = phone(srv);
-    await b.client.sync();
-    expect(b.store.loadDays()).toEqual([d]);
-  });
-});
+const ids = (d: Day | undefined) => d?.meals.map((m) => m.id).sort();
 
-describe('pull and merge', () => {
-  it('takes the last 60 days only, into an empty phone, without marking dirty', async () => {
+describe('pull', () => {
+  it('takes the last 60 days only, without marking anything dirty', async () => {
     const srv = server();
     srv.put('day:2030-01-10', day('2030-01-10', { notes: 'new' }));
     srv.put('day:2029-01-01', day('2029-01-01'));
     const { store, client } = phone(srv);
-    expect(await client.pull()).toMatchObject({ status: 'ok', pulled: 1 });
+    expect(await client.pull()).toMatchObject({ status: 'ok' });
     expect(store.loadDays().map((d) => d.date)).toEqual(['2030-01-10']);
     expect(store.dirty()).toEqual({});
     expect(srv.calls[0]?.path).toContain('from=2029-11-12');
   });
-  it('a clean local day is replaced by the server version', async () => {
-    const srv = server();
-    const { store, client } = phone(srv);
-    store.quietly(() => store.saveDay(day('2030-01-10', { notes: 'old' })));
-    srv.put('day:2030-01-10', day('2030-01-10', { notes: 'server' }));
-    await client.pull();
-    expect(store.loadDays()[0]?.notes).toBe('server');
-  });
   it('HEADLINE: meals logged on both sides while apart are both kept, on both sides', async () => {
     const srv = server();
     const { store, client } = phone(srv);
-    store.saveDay(day('2030-01-10', { meals: [meal('breakfast')] }));
-    await client.sync();                                              // both have the breakfast
-    store.saveDay(day('2030-01-10', { meals: [meal('breakfast'), meal('A: phone lunch', '12:00')] }));   // offline on the phone
-    srv.put('day:2030-01-10', day('2030-01-10', { meals: [meal('breakfast'), meal('B: connector snack', '15:00')] })); // via the connector
+    store.saveDay(day('2030-01-10', { meals: [meal('1', 'breakfast')] }));
+    await client.sync();
+    store.saveDay(day('2030-01-10', { meals: [meal('1', 'breakfast'), meal('A', 'phone lunch', '12:00')] }));   // offline on the phone
+    srv.put('day:2030-01-10', { ...(srv.rows.get('day:2030-01-10')!.body as object), meals: [meal('1', 'breakfast'), meal('B', 'connector snack', '15:00')] });
     expect(await client.sync()).toMatchObject({ status: 'ok' });
-    const names = (ds: Day[]) => ds[0]!.meals.map((m) => m.name).sort();
-    expect(names(store.loadDays())).toEqual(['A: phone lunch', 'B: connector snack', 'breakfast']);
-    expect(names([srv.rows.get('day:2030-01-10')!.body as Day])).toEqual(['A: phone lunch', 'B: connector snack', 'breakfast']);
+    expect(ids(store.loadDays()[0])).toEqual(['1', 'A', 'B']);
+    expect(ids(srv.rows.get('day:2030-01-10')!.body as Day)).toEqual(['1', 'A', 'B']);
     expect(store.dirty()).toEqual({});
   });
-  it('same meal on both sides is not duplicated; the newer copy wins', async () => {
+  it('two identical meals stay two; a deleted meal never comes back, from either side', async () => {
+    const srv = server();
+    const a = phone(srv), b = phone(srv);
+    a.store.saveDay(day('2030-01-10', { meals: [meal('x1', 'toast'), meal('x2', 'toast')] }));
+    await a.client.sync();
+    await b.client.sync();
+    expect(ids(b.store.loadDays()[0])).toEqual(['x1', 'x2']);
+    a.store.saveDay({ ...a.store.loadDays()[0]!, meals: [meal('x2', 'toast')], deleted: ['x1'] });
+    b.store.saveDay({ ...b.store.loadDays()[0]!, notes: 'edited on b' });       // b still holds x1
+    await b.client.sync();
+    await a.client.sync();
+    await b.client.sync();
+    expect(ids(a.store.loadDays()[0])).toEqual(['x2']);
+    expect(ids(b.store.loadDays()[0])).toEqual(['x2']);
+    expect(b.store.loadDays()[0]!.notes).toBe('edited on b');
+  });
+  it('a meal logged while a sync is in flight is not lost', async () => {
+    const srv = server();
+    srv.put('day:2030-01-10', day('2030-01-10', { meals: [meal('s')] }));
+    const store = localStore(memoryBackend());
+    store.saveDay(day('2030-01-10', { meals: [meal('a')] }));
+    let once = true;
+    const during = (async (...a: Parameters<typeof fetch>) => {
+      const r = await srv.fetch(...a);
+      if (once) { once = false; store.saveDay({ ...store.loadDays()[0]!, meals: [meal('a'), meal('late')] }); }   // the user logs a meal while the reply is on its way
+      return r;
+    }) as typeof fetch;
+    await syncClient({ baseUrl: BASE, token: TOKEN, store, fetch: during, now: () => new Date('2030-01-11T00:00:00Z') }).sync();
+    expect(ids(store.loadDays()[0])).toEqual(['a', 'late', 's']);
+    expect(ids(srv.rows.get('day:2030-01-10')!.body as Day)).toEqual(['a', 'late', 's']);
+  });
+  it('weight and other fields: the group with the higher rev wins; a blank day never erases a real one', async () => {
     const srv = server();
     const { store, client } = phone(srv);
-    srv.put('day:2030-01-10', day('2030-01-10', { meals: [meal('x', '08:00', 100)] }));
-    store.saveDay(day('2030-01-10', { meals: [meal('x', '08:00', 500)] }));   // phone edit is newer than the server's write
-    await client.sync();
-    expect(store.loadDays()[0]!.meals).toHaveLength(1);
-    expect(store.loadDays()[0]!.meals[0]!.cal).toBe(500);
-  });
-  it('weight: the newer side wins; a null weight never erases a real one', async () => {
-    const srv = server();
-    const { store, client, clock } = phone(srv);
-    clock.at('2030-01-09T00:00:00Z');
     store.saveDay(day('2030-01-10', { weight: { lb: 170, at: null } }));
-    srv.put('day:2030-01-10', day('2030-01-10', { weight: { lb: 168, at: null } }));  // written after the phone's edit
+    await client.sync();
+    srv.put('day:2030-01-10', { ...(srv.rows.get('day:2030-01-10')!.body as object), weight: { lb: 168, at: null }, revs: { weight: 5, sleep: 0, body: 0, session: 0, notes: 0 } });
     await client.sync();
     expect(store.loadDays()[0]!.weight.lb).toBe(168);
-    clock.at('2030-01-20T00:00:00Z');
-    store.saveDay(day('2030-01-10', { weight: { lb: null, at: null }, meals: [meal('m')] }));
-    await client.sync();
-    expect(store.loadDays()[0]!.weight.lb).toBe(168);
-  });
-  it('a locally deleted day is not resurrected by pull', async () => {
-    const srv = server();
-    const { store, client } = phone(srv);
     store.saveDay(day('2030-01-10'));
     await client.sync();
-    store.deleteDay('2030-01-10');
-    await client.sync();
-    expect(store.loadDays()).toEqual([]);
-    expect(srv.rows.has('day:2030-01-10')).toBe(false);
+    expect(store.loadDays()[0]!.weight.lb).toBeNull();      // an explicit clear is an edit (higher rev), not a loss
   });
-  it('foods, targets and lists: newer server wins; newer local is kept and pushed', async () => {
+  it('foods and targets are merged in and out; a newer rev wins', async () => {
     const srv = server();
-    const { store, client, clock } = phone(srv);
-    clock.at('2030-01-09T00:00:00Z');
-    store.saveTargets({ ...targets, cal: 1 });          // phone edit, then the server gets a newer one
-    srv.put('targets', { ...targets, cal: 2222 });
-    store.saveList('review', [{ id: 'local' }], listOk); // phone edit is newer than anything on the server
-    srv.rows.set('list:review', { body: [{ id: 'old' }], updated_at: '2000-01-01T00:00:00.000Z' });
-    srv.put('foods', { foods: [], composites: [{ key: 'a', expands: 'b' }] });
+    const { store, client } = phone(srv);
+    store.saveTargets({ ...targets, cal: 1 });
+    srv.put('targets', { ...targets, cal: 2222, rev: 7 });
+    srv.put('foods', { foods: [{ key: 'a', per: 'g', macros: { cal: 1, protein: 0, carb: 0, fat: 0, sugar: 0, fiber: 0 }, source: 'label', rev: 0 }], composites: [], deleted: {} });
     await client.sync();
     expect(store.loadTargets()?.cal).toBe(2222);
-    expect(store.loadList('review', listOk)).toEqual([{ id: 'local' }]);
-    expect(srv.rows.get('list:review')!.body).toEqual([{ id: 'local' }]);
-    expect(store.loadFoods().composites).toHaveLength(1);
-    expect(store.dirty()).toEqual({});
+    expect(store.loadFoods().foods.map((f) => f.key)).toEqual(['a']);
+  });
+  it('bodyAt and sites travel unchanged', async () => {
+    const srv = server();
+    const a = phone(srv), b = phone(srv);
+    a.store.saveDay(day('2030-01-10', { body: { waist: 32 }, bodyAt: '13:30' }));
+    await a.client.sync();
+    await b.client.sync();
+    expect(b.store.loadDays()[0]).toMatchObject({ body: { waist: 32 }, bodyAt: '13:30' });
   });
 });

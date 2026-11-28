@@ -1,3 +1,3 @@
-**0.5 sync-client** — keeps the phone (working copy) and the server (0.4) in step; offline-first.
+**0.5 sync-client** — keeps the phone (working copy) and the server (0.4) in step; offline-first, clock-free.
 In: `syncClient({ baseUrl, token, store, lists?, fetch?, now? })`. Out: `push()`, `pull()`, `sync()` (pull then push) returning `{ status, message, pushed, pulled }`.
-Conflicts: meals of a day are unioned by (at, name), so neither side loses one; weight and other fields go to the newer change; foods, targets and lists go to the newer side.
+Rules (the merge itself lives in 0.2): items have an `id` and a `rev`; deletes are tombstones, never HTTP DELETE; the higher `rev` wins, a tie goes to the larger content text; day fields travel in groups with their own `rev`. A PUT sends `If-None-Match: *` to create or `If-Match: <updated_at>` to update; on 412 it merges the server's copy and retries (3 times). Coach lists (`lists`) are read-only on the phone. Acceptance gate: `sync-sim.test.ts` (seeded random runs, `SIM_SEEDS=1000` for a deep run).

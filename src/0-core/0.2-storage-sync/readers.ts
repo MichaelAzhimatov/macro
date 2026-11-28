@@ -1,6 +1,7 @@
 // 0.2 storage-sync — readers: stored text in, clean value plus a list of problems out
 import { importJson } from '../0.3-import-export';
-import type { Day, Food, Composite, Targets } from '../0.1-data-model';
+import type { Day, Targets } from '../0.1-data-model';
+import type { FoodsRecord } from './merge';
 
 export type Reader<T> = (text: string) => { value: T; errors: string[] };
 
@@ -26,7 +27,7 @@ export const daysReader: Reader<Day[]> = (text) => {
   return { value: r.days, errors: r.errors };
 };
 
-export const foodsReader = json<{ foods: Food[]; composites: Composite[] }>({ foods: [], composites: [] }, (raw) => {
+export const foodsReader = json<FoodsRecord>({ foods: [], composites: [], deleted: {} }, (raw) => {
   const o = isObj(raw) ? raw : {};
   const foods = Array.isArray(o.foods) ? o.foods : [];
   const comps = Array.isArray(o.composites) ? o.composites : [];
@@ -34,7 +35,8 @@ export const foodsReader = json<{ foods: Food[]; composites: Composite[] }>({ fo
     ...foods.filter((f) => !isFood(f)).map((f) => `skipped bad food ${isObj(f) ? JSON.stringify(f.key) : '?'}`),
     ...comps.filter((c) => !isComposite(c)).map(() => 'skipped bad composite'),
   ];
-  return { value: { foods: foods.filter(isFood), composites: comps.filter(isComposite) }, errors };
+  const dead = isObj(o.deleted) ? Object.fromEntries(Object.entries(o.deleted).filter(([, v]) => typeof v === 'number' && Number.isFinite(v))) : {};
+  return { value: { foods: foods.filter(isFood), composites: comps.filter(isComposite), deleted: dead as Record<string, number> }, errors };
 });
 
 export const targetsReader = json<Targets | null>(null, (raw) =>

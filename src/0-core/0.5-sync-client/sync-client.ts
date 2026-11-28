@@ -1,100 +1,114 @@
-// 0.5 sync-client — pushes local changes to the 0.4 server and pulls the rest; local data is never lost
-import { importJson } from '../0.3-import-export';
+// 0.5 sync-client — pushes local changes to the 0.4 server and pulls the rest; nothing local is ever lost
+import { normalizeDay } from '../0.3-import-export';
+import { canon } from '../0.2-storage-sync';
 import type { Store } from '../0.2-storage-sync';
-import type { Day } from '../0.1-data-model';
-import { mergeDay } from './merge';
 
 export interface SyncOptions {
   baseUrl: string;
   token: string;
   store: Store;
+  /** Lists the coach writes on the server (name -> validator). The phone only reads them. */
   lists?: Record<string, (raw: unknown) => { items: unknown[]; errors: string[] }>;
   fetch?: typeof fetch;
   now?: () => Date;
 }
-export interface SyncResult { status: 'ok' | 'offline' | 'rejected' | 'error'; message: string; pushed: number; pulled: number }
+export interface SyncResult { status: 'ok' | 'offline' | 'rejected' | 'error' | 'conflict'; message: string; pushed: number; pulled: number }
 
-const MESSAGE = { ok: 'Synced', offline: 'Not synced — offline', rejected: 'Sync key rejected', error: 'Not synced — server error' };
+const MESSAGE = { ok: 'Synced', offline: 'Not synced — offline', rejected: 'Sync key rejected', error: 'Not synced — server error', conflict: 'Not synced — changed elsewhere, try again' };
 const PULL_DAYS = 60;
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const asDay = (v: unknown): Day | undefined => importJson(JSON.stringify([v])).days[0];
+const RETRIES = 3;
 
-interface Ctx { o: SyncOptions; store: Store; fetch: typeof fetch; bad: boolean; pushed: number; pulled: number }
-type Reply = { ok: boolean; json: { updated_at?: string; value?: unknown } | null };
+interface Ctx { o: SyncOptions; store: Store; fetch: typeof fetch; bad: boolean; conflict: boolean; pushed: number; pulled: number }
+type Reply = { ok: boolean; status: number; json: { updated_at?: string; value?: unknown } | null };
+/** What one record needs: where it lives, how to take a server copy in, how to read the local copy. */
+interface Rec { key: string; path: string; absorb: (v: unknown) => void; local: () => unknown; same: (v: unknown) => boolean }
 
-/** The token appears only in this header. Throws 'offline' or 'rejected'; other failures set `bad` and return ok:false. */
-async function call(c: Ctx, method: string, path: string, body?: unknown): Promise<Reply> {
+/** The token appears only in this header. Throws 'offline' or 'rejected'; other failures come back as a status. */
+async function call(c: Ctx, method: string, path: string, body?: unknown, extra: Hdrs = {}): Promise<Reply> {
   let res: Response;
   try {
-    res = await c.fetch(c.o.baseUrl + path, { method, headers: { authorization: `Bearer ${c.o.token}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await c.fetch(c.o.baseUrl + path, { method, headers: { authorization: `Bearer ${c.o.token}`, 'content-type': 'application/json', ...extra }, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch { throw new Error('offline'); }
   if (res.status === 401) throw new Error('rejected');
-  if (!res.ok && res.status !== 404) c.bad = true;
-  return { ok: res.ok, json: res.ok ? ((await res.json().catch(() => null)) as Reply['json']) : null };
+  return { ok: res.ok, status: res.status, json: (await res.json().catch(() => null)) as Reply['json'] };
+}
+type Hdrs = { [k: string]: string };
+
+/** Take a server copy in. Anything the server lacks stays here and is marked for pushing. */
+function take(c: Ctx, r: Rec, value: unknown, tag?: string) {
+  r.absorb(value);
+  if (tag) c.store.setSeen(r.key, tag);
+  if (!r.same(value)) c.store.mark(r.key);
+  c.pulled++;
 }
 
-/** Pull one whole record. Server wins unless a newer local change is waiting to be pushed. */
-async function pullRecord(c: Ctx, key: string, path: string, local: () => unknown, write: (v: any) => void) {
-  const r = await call(c, 'GET', path);
-  if (!r.ok || r.json?.value == null) return;
-  const stamp = c.store.dirty()[key];
-  if (stamp && stamp >= (r.json.updated_at ?? '')) return;
-  if (!same(local(), r.json.value)) { c.store.quietly(() => write(r.json!.value)); c.pulled++; }
-  if (stamp) c.store.clean(key, stamp);
+async function pullOne(c: Ctx, r: Rec) {
+  const res = await call(c, 'GET', r.path);
+  if (res.ok && res.json?.value != null) take(c, r, res.json.value, res.json.updated_at);
+  else if (res.status !== 404) c.bad = true;
 }
 
-async function pullDays(c: Ctx, from: string) {
-  const r = await call(c, 'GET', `/api/data/days?from=${from}`);
-  const list = Array.isArray(r.json?.value) ? r.json.value : [];
-  for (const raw of list) {
-    const server = asDay(raw);
-    if (!server) continue;
-    const key = `day:${server.date}`, stamp = c.store.dirty()[key];
-    const local = c.store.loadDays().find((d) => d.date === server.date);
-    if (stamp && !local) continue;                                   // deleted here, waiting to be pushed
-    if (!stamp || !local) { if (!same(local, server)) { c.store.quietly(() => c.store.saveDay(server)); c.pulled++; } continue; }
-    const one = await call(c, 'GET', `/api/data/days/${server.date}`);   // dirty on both sides: needs the server's time
-    const localNewer = stamp > (one.json?.updated_at ?? '');
-    const merged = localNewer ? mergeDay(local, server) : mergeDay(server, local);
-    c.store.quietly(() => c.store.saveDay(merged));
-    if (same(merged, server)) c.store.clean(key, stamp); else c.pulled++;
+/** Push one record. A stale tag gets 412 with the server's copy: merge it in and try again. */
+async function pushOne(c: Ctx, r: Rec) {
+  for (let i = 0; i <= RETRIES; i++) {
+    const stamp = c.store.dirty()[r.key];
+    if (stamp === undefined) return;
+    const body = r.local();
+    if (body === undefined) return c.store.clean(r.key, stamp);
+    const tag = c.store.seen(r.key);
+    const res = await call(c, 'PUT', r.path, body, tag ? { 'if-match': tag } : { 'if-none-match': '*' });
+    if (res.ok) { c.store.setSeen(r.key, res.json?.updated_at ?? ''); c.store.clean(r.key, stamp); c.pushed++; return; }
+    if (res.status !== 412) { c.bad = true; return; }
+    if (res.json?.value !== undefined) take(c, r, res.json.value, res.json.updated_at); else c.store.setSeen(r.key, '');
   }
+  c.conflict = true;
 }
+
+const dayRecord = (c: Ctx, date: string): Rec => ({
+  key: `day:${date}`, path: `/api/data/days/${date}`,
+  absorb: (v) => c.store.absorbDay(normalizeDay(v)),
+  local: () => c.store.loadDays().find((d) => d.date === date),
+  same: (v) => canon(normalizeDay(v)) === canon(c.store.loadDays().find((d) => d.date === date)),
+});
+const foodsRecord = (c: Ctx): Rec => ({
+  key: 'foods', path: '/api/data/foods', absorb: (v) => c.store.absorbFoods(v as never),
+  local: () => { const f = c.store.loadFoods(); return f.foods.length || f.composites.length || Object.keys(f.deleted ?? {}).length ? f : undefined; },
+  same: (v) => canon({ deleted: {}, ...(v as object) }) === canon(c.store.loadFoods()),
+});
+const targetsRecord = (c: Ctx): Rec => ({
+  key: 'targets', path: '/api/data/targets', absorb: (v) => c.store.absorbTargets(v as never),
+  local: () => c.store.loadTargets() ?? undefined, same: (v) => canon(v) === canon(c.store.loadTargets()),
+});
 
 async function pull(c: Ctx) {
   const from = new Date((c.o.now ?? (() => new Date()))().getTime() - PULL_DAYS * 86_400_000).toISOString().slice(0, 10);
-  await pullDays(c, from);
-  await pullRecord(c, 'foods', '/api/data/foods', () => c.store.loadFoods(), (v) => c.store.saveFoods(v));
-  await pullRecord(c, 'targets', '/api/data/targets', () => c.store.loadTargets(), (v) => c.store.saveTargets(v));
+  const list = await call(c, 'GET', `/api/data/days?from=${from}`);
+  if (!list.ok) c.bad = true;
+  for (const raw of Array.isArray(list.json?.value) ? list.json.value : []) {
+    try { const r = dayRecord(c, normalizeDay(raw).date); take(c, r, raw); } catch { /* an unreadable server day is skipped */ }
+  }
+  await pullOne(c, foodsRecord(c));
+  await pullOne(c, targetsRecord(c));
   for (const [name, validate] of Object.entries(c.o.lists ?? {})) {
-    await pullRecord(c, `list:${name}`, `/api/data/lists/${name}`, () => c.store.loadList(name, validate), (v) => c.store.saveList(name, v, validate));
+    const res = await call(c, 'GET', `/api/data/lists/${name}`);
+    const items = res.ok && res.json?.value != null ? validate(res.json.value).items : null;
+    if (items && canon(items) !== canon(c.store.loadList(name, validate))) c.store.saveList(name, items, validate);
   }
 }
 
-async function pushKey(c: Ctx, key: string, stamp: string) {
-  const [kind, name = ''] = key.split(/:(.*)/s);
-  const { store } = c;
-  let r: Reply;
-  if (kind === 'day') {
-    const day = store.loadDays().find((d) => d.date === name);
-    r = await call(c, day ? 'PUT' : 'DELETE', `/api/data/days/${name}`, day);
-  } else if (kind === 'foods') r = await call(c, 'PUT', '/api/data/foods', store.loadFoods());
-  else if (kind === 'targets') {
-    const t = store.loadTargets();
-    if (!t) return store.clean(key, stamp);
-    r = await call(c, 'PUT', '/api/data/targets', t);
-  } else if (kind === 'list' && c.o.lists?.[name]) r = await call(c, 'PUT', `/api/data/lists/${name}`, store.loadList(name, c.o.lists[name]!));
-  else return;
-  if (r.ok) { store.clean(key, stamp); c.pushed++; }
+async function push(c: Ctx) {
+  for (const key of Object.keys(c.store.dirty())) {
+    if (key.startsWith('day:')) await pushOne(c, dayRecord(c, key.slice(4)));
+    else if (key === 'foods') await pushOne(c, foodsRecord(c));
+    else if (key === 'targets') await pushOne(c, targetsRecord(c));
+  }
 }
 
-const push = async (c: Ctx) => { for (const [k, s] of Object.entries(c.store.dirty())) await pushKey(c, k, s); };
-
-/** Runs one operation, turning failures into a status the UI can show. Local data is never touched on failure. */
+/** Runs one operation, turning failures into a status the UI can show. Local data is never lost on failure. */
 async function run(o: SyncOptions, op: (c: Ctx) => Promise<void>): Promise<SyncResult> {
-  const c: Ctx = { o, store: o.store, fetch: o.fetch ?? globalThis.fetch.bind(globalThis), bad: false, pushed: 0, pulled: 0 };
+  const c: Ctx = { o, store: o.store, fetch: o.fetch ?? globalThis.fetch.bind(globalThis), bad: false, conflict: false, pushed: 0, pulled: 0 };
   let status: SyncResult['status'] = 'ok';
-  try { await op(c); if (c.bad) status = 'error'; } catch (e) {
+  try { c.store.initSync(); await op(c); status = c.conflict ? 'conflict' : c.bad ? 'error' : 'ok'; } catch (e) {
     status = e instanceof Error && (e.message === 'offline' || e.message === 'rejected') ? e.message : 'error';
   }
   return { status, message: MESSAGE[status], pushed: c.pushed, pulled: c.pulled };

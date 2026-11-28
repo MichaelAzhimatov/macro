@@ -1,5 +1,5 @@
 // 6.5 app-state — pure helpers: the local date, adding a meal to a day list, default targets
-import { emptyDay, type Day, type Meal, type Targets } from '../../0-core/0.1-data-model/index';
+import { emptyDay, newId, type Day, type Meal, type Targets } from '../../0-core/0.1-data-model/index';
 
 /** Generic starting targets until onboarding (5.2) exists. */
 export const DEFAULT_TARGETS: Targets = { cal: 2500, protein: 150, carb: 300, fat: 80, sugarMax: 60, fiberMin: 30 };
@@ -13,7 +13,7 @@ export function localDate(d: Date): string {
 /** Append a meal to the day with `date` (created if missing). Returns the new list and the changed day. */
 export function addMeal(days: Day[], date: string, meal: Meal): { days: Day[]; day: Day } {
   const old = days.find((d) => d.date === date) ?? emptyDay(date);
-  const day = { ...old, meals: [...old.meals, meal] };
+  const day = { ...old, meals: [...old.meals, { ...meal, id: meal.id ?? newId(), rev: meal.rev ?? 0 }] };
   const rest = days.filter((d) => d.date !== date);
   return { days: [...rest, day].sort((a, b) => a.date.localeCompare(b.date)), day };
 }
@@ -44,6 +44,6 @@ export function removeMeal(days: Day[], date: string, index: number, expected: M
   const old = days.find((d) => d.date === date);
   const m = old?.meals[index];
   if (!old || !m || m.name !== expected.name || m.at !== expected.at) return null;
-  const day = { ...old, meals: old.meals.filter((_, i) => i !== index) };
+  const day = { ...old, meals: old.meals.filter((_, i) => i !== index), deleted: [...old.deleted, ...(m.id ? [m.id] : [])] };   // a tombstone, so sync cannot bring it back
   return { days: put(days, day), day };
 }

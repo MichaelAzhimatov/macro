@@ -1,43 +1,79 @@
-// 0.5 sync-client — tests against a fake fetch that follows the 0.4 contract over an in-memory map
+// 0.5 sync-client — tests for pushing, the header contract, and failures
 import { describe, it, expect } from 'vitest';
 import { syncClient } from './index';
 import { server, phone, day, meal, listOk, targets, TOKEN, BASE } from './test-server';
+import { localStore, memoryBackend } from '../0.2-storage-sync';
+import { ZERO } from '../0.1-data-model';
 
+const food = { key: 'rice', per: 'g' as const, macros: { ...ZERO, cal: 1 }, source: 'label' as const };
 
 describe('push', () => {
-  it('sends dirty days, foods, targets and lists, then clears them', async () => {
+  it('sends dirty days, foods and targets, then clears them; nothing else is sent', async () => {
     const srv = server();
     const { store, client } = phone(srv);
     store.saveDay(day('2030-01-10', { notes: 'a' }));
-    store.saveFoods({ foods: [], composites: [{ key: 'x', expands: 'y' }] });
+    store.saveFoods({ foods: [food], composites: [] });
     store.saveTargets(targets);
-    store.saveList('review', [{ id: 'r' }], listOk);
     const r = await client.push();
-    expect(r).toMatchObject({ status: 'ok', pushed: 4 });
-    expect([...srv.rows.keys()].sort()).toEqual(['day:2030-01-10', 'foods', 'list:review', 'targets']);
+    expect(r).toMatchObject({ status: 'ok', pushed: 3 });
+    expect([...srv.rows.keys()].sort()).toEqual(['day:2030-01-10', 'foods', 'targets']);
     expect(store.dirty()).toEqual({});
     expect((await client.push()).pushed).toBe(0);
   });
-  it('pushes a local delete as DELETE', async () => {
+  it('follows the header contract: create with If-None-Match: *, update with If-Match, and never DELETE', async () => {
     const srv = server();
     const { store, client } = phone(srv);
-    store.saveDay(day('2030-01-10'));
+    store.saveDay(day('2030-01-10', { meals: [meal('a')] }));
     await client.push();
+    expect(srv.calls[0]!.headers.get('if-none-match')).toBe('*');
+    const tag = srv.rows.get('day:2030-01-10')!.updated_at;
     store.deleteDay('2030-01-10');
     await client.push();
-    expect(srv.rows.has('day:2030-01-10')).toBe(false);
-    expect(srv.calls.at(-1)).toMatchObject({ method: 'DELETE' });
+    const put = srv.calls.at(-1)!;
+    expect(put.method).toBe('PUT');
+    expect(put.headers.get('if-match')).toBe(tag);
+    expect(srv.calls.some((c) => c.method === 'DELETE')).toBe(false);
+    expect((srv.rows.get('day:2030-01-10')!.body as { deleted: string[] }).deleted).toEqual(['a']);
   });
   it('keeps an entry dirty when it changed while the request was in flight', async () => {
     const srv = server();
-    const { store, client } = phone(srv);
+    const { store } = phone(srv);
     store.saveDay(day('2030-01-10', { notes: 'v1' }));
-    const inner = srv.fetch;
     let first = true;
-    const slow = (async (...a: Parameters<typeof fetch>) => { if (first) { first = false; store.saveDay(day('2030-01-10', { notes: 'v2' })); } return inner(...a); }) as typeof fetch;
-    const c2 = syncClient({ baseUrl: BASE, token: TOKEN, store, fetch: slow });
-    await c2.push();
+    const slow = (async (...a: Parameters<typeof fetch>) => { if (first) { first = false; store.saveDay(day('2030-01-10', { notes: 'v2' })); } return srv.fetch(...a); }) as typeof fetch;
+    await syncClient({ baseUrl: BASE, token: TOKEN, store, fetch: slow }).push();
     expect(Object.keys(store.dirty())).toEqual(['day:2030-01-10']);
+  });
+  it('a stale tag gets 412: it merges the server copy in and retries, keeping both sides', async () => {
+    const srv = server();
+    const a = phone(srv), b = phone(srv);
+    a.store.saveDay(day('2030-01-10', { meals: [meal('a')] }));
+    await a.client.sync();
+    await b.client.sync();                                              // b learns the tag
+    srv.put('day:2030-01-10', { ...(srv.rows.get('day:2030-01-10')!.body as object), meals: [meal('a'), meal('c')] });   // someone else writes
+    b.store.saveDay(day('2030-01-10', { meals: [meal('a'), meal('b')] }));
+    const r = await b.client.push();
+    expect(r.status).toBe('ok');
+    const ids = (srv.rows.get('day:2030-01-10')!.body as { meals: { id: string }[] }).meals.map((m) => m.id).sort();
+    expect(ids).toEqual(['a', 'b', 'c']);
+  });
+  it('gives up with a conflict status after 3 retries, and keeps the change', async () => {
+    const srv = server();
+    const { store, client } = phone(srv);
+    store.saveDay(day('2030-01-10'));
+    const always = (async (url: string, init: RequestInit) => (init.method === 'PUT' ? new Response(JSON.stringify({ updated_at: 'x', value: day('2030-01-10') }), { status: 412 }) : srv.fetch(url, init))) as unknown as typeof fetch;
+    const r = await syncClient({ baseUrl: BASE, token: TOKEN, store, fetch: always }).push();
+    expect(r).toMatchObject({ status: 'conflict', message: 'Not synced — changed elsewhere, try again' });
+    expect(Object.keys(store.dirty())).toEqual(['day:2030-01-10']);
+  });
+  it('lists are the coach\'s: the phone pulls them and never pushes', async () => {
+    const srv = server();
+    srv.put('list:review', [{ id: 'r1' }]);
+    const { store, client } = phone(srv);
+    store.saveList('review', [{ id: 'mine' }], listOk);
+    await client.sync();
+    expect(store.loadList('review', listOk)).toEqual([{ id: 'r1' }]);
+    expect(srv.calls.some((c) => c.method === 'PUT' && c.path.includes('lists'))).toBe(false);
   });
 });
 
@@ -59,6 +95,21 @@ describe('failures leave local data untouched and report a status', () => {
     store.saveDay(day('2030-01-10'));
     const r = await client.sync();
     expect(JSON.stringify(r)).not.toContain(TOKEN);
-    expect(srv.calls.every((c) => !c.path.includes(TOKEN))).toBe(true);
+    expect(srv.calls.every((c) => !c.path.includes(TOKEN) && !(c.body ?? '').includes(TOKEN))).toBe(true);
+  });
+});
+
+describe('first sync', () => {
+  it('data saved before the journal existed is merged, never overwritten', async () => {
+    const srv = server();
+    srv.put('day:2030-01-10', day('2030-01-10', { meals: [meal('server')] }));
+    const b = memoryBackend();
+    localStore(b).saveDay(day('2030-01-10', { meals: [meal('old')] }));
+    b.removeItem('macro.v1.dirty');
+    const store = localStore(b);
+    await syncClient({ baseUrl: BASE, token: TOKEN, store, fetch: srv.fetch, now: () => new Date('2030-01-11T00:00:00Z') }).sync();
+    const ids = (d: unknown) => (d as { meals: { id: string }[] }).meals.map((m) => m.id).sort();
+    expect(ids(store.loadDays()[0])).toEqual(['old', 'server']);
+    expect(ids(srv.rows.get('day:2030-01-10')!.body)).toEqual(['old', 'server']);
   });
 });

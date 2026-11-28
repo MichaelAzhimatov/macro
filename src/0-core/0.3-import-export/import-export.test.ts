@@ -26,7 +26,7 @@ describe('importLegacyLog', () => {
     expect(d.date).toBe('2030-01-02');
     expect(d.meals).toHaveLength(1);
     expect(d.meals[0]).toMatchObject({ at: null, name: 'a: b, [c]', cal: 500, q: 80 });
-    expect(d.training).toEqual([{ at: null, exercise: 'Squat', sets: [[100, 10], [0, 12]] }]);
+    expect(d.training).toEqual([{ id: expect.any(String), rev: 0, at: null, exercise: 'Squat', sets: [[100, 10], [0, 12]] }]);
     expect(d.session?.minutes).toBe(45);
     expect(d.body).toEqual({ waist: 32 });
   });

@@ -1,6 +1,7 @@
 // 0.3 import-export — turns untrusted parsed records into clean Day objects; JSON in/out
 import { emptyDay } from '../0.1-data-model';
 import { isValidIso } from './validate';
+import { hash } from './hash';
 import type { Day, Meal, Exercise, SetEntry, Session } from '../0.1-data-model';
 
 type Obj = Record<string, unknown>;
@@ -39,7 +40,11 @@ function entries(v: unknown, warn: Warn, path: string): { item: Obj; i: number }
   return out;
 }
 
-function meal(m: Obj, warn: Warn, p: string): Meal {
+const rev = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0);
+/** The id a meal or exercise already has, else one made from where it sits, so re-imports give the same ids. */
+const idOf = (v: unknown, prefix: string, seed: string): string => (typeof v === 'string' && v ? v : prefix + hash(seed));
+
+function meal(m: Obj, warn: Warn, p: string, seed: string): Meal {
   const mac = (k: string) => {
     const n = numField(m[k], 0, warn, `${p}.${k}`);
     if (n < 0) { warn(`${p}.${k} negative, set to 0`); return 0; }
@@ -47,13 +52,14 @@ function meal(m: Obj, warn: Warn, p: string): Meal {
   };
   let q = mac('q');
   if (q > 100) { warn(`${p}.q above 100, set to 100`); q = 100; }
+  const at = timeField(m.at, warn, `${p}.at`), name = text(m.name, warn, `${p}.name`, true);
   return {
-    at: timeField(m.at, warn, `${p}.at`), name: text(m.name, warn, `${p}.name`, true),
+    id: idOf(m.id, 'm', `${seed}|${at}|${name}`), rev: rev(m.rev), at, name,
     cal: mac('cal'), protein: mac('protein'), carb: mac('carb'), fat: mac('fat'), sugar: mac('sugar'), fiber: mac('fiber'), q,
   };
 }
 
-function exercise(e: Obj, warn: Warn, p: string): Exercise {
+function exercise(e: Obj, warn: Warn, p: string, seed: string): Exercise {
   const sets: SetEntry[] = [];
   const raw = e.sets;
   if (raw !== undefined && raw !== null && !Array.isArray(raw)) warn(`${p}.sets is not a list, dropped`);
@@ -62,7 +68,8 @@ function exercise(e: Obj, warn: Warn, p: string): Exercise {
     if (Number.isFinite(w) && Number.isFinite(r) && s[0] !== null && s[1] !== null) sets.push([w, r]);
     else if (s !== null) warn(`${p}.sets[${i}] ${JSON.stringify(s)} is not [weight, reps], dropped`);
   });
-  return { at: timeField(e.at, warn, `${p}.at`), exercise: text(e.exercise, warn, `${p}.exercise`, true), sets };
+  const at = timeField(e.at, warn, `${p}.at`), name = text(e.exercise, warn, `${p}.exercise`, true);
+  return { id: idOf(e.id, 'x', `${seed}|${at}|${name}`), rev: rev(e.rev), at, exercise: name, sets };
 }
 
 function session(s: unknown, warn: Warn): Session | null {
@@ -86,8 +93,13 @@ export function normalizeDay(raw: unknown, warn: Warn = () => {}): Day {
   day.sleep = {
     bed: timeField(sl.bed, w, 'sleep.bed'), wake: timeField(sl.wake, w, 'sleep.wake'), hours: numField(sl.hours, null, w, 'sleep.hours'),
   };
-  day.meals = entries(raw.meals, w, 'meals').map(({ item, i }) => meal(item, w, `meals[${i}]`));
-  day.training = entries(raw.training, w, 'training').map(({ item, i }) => exercise(item, w, `training[${i}]`));
+  const dead = new Set(Array.isArray(raw.deleted) ? raw.deleted.filter((x): x is string => typeof x === 'string') : []);
+  day.deleted = [...dead].sort();
+  const alive = <T extends { id?: string }>(xs: T[]) => xs.filter((x) => !dead.has(x.id!));
+  day.meals = alive(entries(raw.meals, w, 'meals').map(({ item, i }) => meal(item, w, `meals[${i}]`, `${day.date}|${i}`)));
+  day.training = alive(entries(raw.training, w, 'training').map(({ item, i }) => exercise(item, w, `training[${i}]`, `${day.date}|${i}`)));
+  const rv = isObj(raw.revs) ? raw.revs : {};
+  for (const g of Object.keys(day.revs) as (keyof Day['revs'])[]) day.revs[g] = rev(rv[g]);
   day.session = session(raw.session, w);
   const body = isObj(raw.body) ? raw.body : {};
   // the measurement time: `bodyAt` in our own format, `body.at` in the legacy one; never a site
