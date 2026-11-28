@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SyncResult } from '../../0-core/0.5-sync-client';
 import { memoryBackend } from '../../0-core/0.2-storage-sync';
-import { cleanUrl, loadConfig, maskKey, saveConfig } from './config';
+import { cleanUrl, loadConfig, maskKey, planSave, saveConfig } from './config';
 import { createSyncController } from './controller';
 import { debounced, keptPreview, pillText, statusText } from './status';
 
@@ -17,7 +17,7 @@ describe('6.14 statusText', () => {
     expect(statusText({ ...base, last: res('rejected') })).toMatch(/didn't accept your key/);
     expect(statusText({ ...base, last: res('error') })).toMatch(/server problem/i);
     expect(statusText({ ...base, last: res('conflict') })).toMatch(/changed elsewhere/i);
-    expect(statusText({ ...base, last: res('too-large') })).toMatch(/food table is too big/i);
+    expect(statusText({ ...base, last: res('too-large') })).toBe('Some data is too big to sync. Remove old entries or foods you no longer need.');
     expect(statusText({ ...base, last: res('damaged') })).toMatch(/damaged/);
   });
   it('covers not set up, never synced, and syncing', () => {
@@ -39,7 +39,7 @@ describe('6.14 pillText', () => {
     for (const s of ['offline', 'conflict', 'error'] as const) expect(pillText({ ...base, last: res(s) })).toBeNull();   // normal, not worth a banner
     expect(pillText({ ...base, damaged: ['days'] })).toBe('Sync: damaged data, open Settings');
     expect(pillText({ ...base, last: res('rejected') })).toBe('Sync: key rejected');
-    expect(pillText({ ...base, last: res('too-large') })).toBe('Sync: food table too large');
+    expect(pillText({ ...base, last: res('too-large') })).toBe('Sync: some data too large');
   });
 });
 
@@ -81,7 +81,18 @@ describe('6.14 config', () => {
     expect(cleanUrl(' https://sync.example.workers.dev/// ')).toEqual({ url: 'https://sync.example.workers.dev' });
     expect(cleanUrl('http://localhost:8787')).toEqual({ url: 'http://localhost:8787' });
     expect(cleanUrl('http://127.0.0.1:8787/')).toEqual({ url: 'http://127.0.0.1:8787' });
+    expect(cleanUrl('http://[::1]:8787')).toEqual({ url: 'http://[::1]:8787' });
     for (const bad of ['', 'sync.example.com', 'http://example.com', 'ftp://x.test', 'https://']) expect(cleanUrl(bad), bad).toHaveProperty('error');
+  });
+  it('is strict: no look-alike hosts, no credentials, no scripts, no spaces', () => {
+    for (const bad of ['http://localhost.evil.com', 'http://127.0.0.1.evil.com', 'http://localhost@evil.com', 'https://user:pw@x.test', 'https://user@x.test', 'javascript:alert(1)',
+      'data:text/html,hi', 'https://x.test/a b', 'https://x .test', 'file:///etc/passwd', 'https://x.test\nHost: evil']) expect(cleanUrl(bad), bad).toHaveProperty('error');
+  });
+  it('keeps only the origin and path, normalised', () => {
+    expect(cleanUrl('HTTPS://X.TEST')).toEqual({ url: 'https://x.test' });
+    expect(cleanUrl('https://x.test:443/')).toEqual({ url: 'https://x.test' });
+    expect(cleanUrl('https://x.test/api/')).toEqual({ url: 'https://x.test/api' });
+    expect(cleanUrl('https://x.test/?a=b#frag')).toEqual({ url: 'https://x.test' });
   });
   it('keeps the key under its own localStorage key, never shows more than the last 4', () => {
     const b = memoryBackend();
@@ -92,6 +103,21 @@ describe('6.14 config', () => {
     expect(maskKey('abcdef-secret-1234')).toBe('••••1234');
     expect(maskKey('abc')).toBe('••••');
     expect(maskKey('')).toBe('');
+  });
+});
+
+describe('6.14 planSave', () => {
+  const saved = { url: 'https://a.test', key: 'k-aaaa1111' };
+  it('keeps the saved key for the same server when the field is blank', () => {
+    expect(planSave(saved, 'https://a.test/', '')).toEqual({ config: saved });
+    expect(planSave(saved, 'https://a.test/api', '')).toEqual({ config: { url: 'https://a.test/api', key: saved.key } });   // same origin: only another origin needs the key again
+    expect(planSave(saved, 'https://a.test', ' new-key ')).toEqual({ config: { url: 'https://a.test', key: 'new-key' } });
+  });
+  it('asks for the key again when the origin changes, and when there is none', () => {
+    expect(planSave(saved, 'https://b.test', '')).toEqual({ error: 'Enter the key for the new server.' });
+    expect(planSave(saved, 'https://b.test', 'k2')).toEqual({ config: { url: 'https://b.test', key: 'k2' } });
+    expect(planSave(null, 'https://a.test', '')).toEqual({ error: 'Enter the sync key.' });
+    expect(planSave(saved, 'http://example.com', 'k')).toHaveProperty('error');
   });
 });
 
@@ -145,6 +171,15 @@ describe('6.14 controller', () => {
     expect((await ctl.syncNow())!.status).toBe('error');
     expect(told).toBeGreaterThan(0);
     expect(ctl.status()).toMatch(/server problem/i);
+  });
+  it('shows a failed confirmation on the status line instead of throwing', async () => {
+    const { ctl, store } = setup();
+    store.acknowledgeProblems = () => { throw new Error('storage full'); };
+    await expect(ctl.acknowledge()).resolves.toBeUndefined();
+    expect(ctl.status()).toBe("Couldn't save your confirmation. Try again.");
+    store.acknowledgeProblems = () => undefined;
+    await ctl.acknowledge();
+    expect(ctl.status()).toBe('Synced at 14:05');
   });
   it('holds the damaged review until acknowledged, then syncs', async () => {
     const { ctl, calls, store } = setup();

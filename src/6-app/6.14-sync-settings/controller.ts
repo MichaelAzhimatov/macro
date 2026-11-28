@@ -17,8 +17,8 @@ export type SyncController = ReturnType<typeof createSyncController>;
 export function createSyncController(d: SyncDeps) {
   const listeners = new Set<() => void>();
   const tell = () => listeners.forEach((f) => f());
-  let last: SyncResult | null = null, at: Date | null = null, busy = false, again = false;
-  const input = (): StatusInput => ({ configured: d.load() !== null, busy, damaged: d.store.damaged(), last, at });
+  let last: SyncResult | null = null, at: Date | null = null, busy = false, again = false, problem: string | null = null;
+  const input = (): StatusInput => ({ configured: d.load() !== null, busy, damaged: d.store.damaged(), last, at, problem });
 
   const syncNow = async (): Promise<SyncResult | null> => {
     const cfg = d.load();
@@ -40,7 +40,10 @@ export function createSyncController(d: SyncDeps) {
     syncNow,
     /** Call after any change made by the user, on start, and when the app returns to the front. */
     schedule: () => { if (d.load()) wait.call(); },
-    acknowledge: async () => { d.store.acknowledgeProblems(); tell(); await syncNow(); },
+    acknowledge: async () => {
+      try { d.store.acknowledgeProblems(); problem = null; } catch { problem = "Couldn't save your confirmation. Try again."; tell(); return; }   // e.g. the phone is full
+      tell(); await syncNow();
+    },
     status: () => statusText(input()),
     pill: () => pillText(input()),
     state: () => input(),

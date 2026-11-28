@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Backend, Store } from '../../0-core/0.2-storage-sync';
 import { Button, Card, Field, Flag, Heading, Label } from '../6.0-design';
-import { cleanUrl, loadConfig, maskKey, saveConfig } from './config';
+import { loadConfig, maskKey, planSave, saveConfig } from './config';
 import type { SyncController } from './controller';
 import { keptPreview } from './status';
 
@@ -26,12 +26,10 @@ export function SyncSection({ sync, store, backend, app, download, fileName }: P
   const [key, setKey] = useState('');   // never filled in from storage: only the last 4 characters are ever shown
   const [error, setError] = useState('');
   const save = () => {
-    const u = cleanUrl(url);
-    const k = key.trim() || saved?.key || '';
-    if ('error' in u) return setError(u.error);
-    if (!k) return setError('Enter the sync key.');
-    saveConfig(backend, u.url, k);
-    setUrl(u.url); setKey(''); setError('');
+    const plan = planSave(saved, url, key);
+    if ('error' in plan) return setError(plan.error);
+    saveConfig(backend, plan.config.url, plan.config.key);
+    setUrl(plan.config.url); setKey(''); setError('');
     sync.schedule();
   };
   const damaged = store.damaged();
