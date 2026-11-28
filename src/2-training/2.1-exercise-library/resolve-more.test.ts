@@ -1,0 +1,63 @@
+// 2.1 exercise-library — tests: plurals, setup words, partial names, lists
+import { describe, expect, it } from 'vitest';
+import { makeLibrary, norm, resolveWithVariant } from './index';
+
+const lib = makeLibrary();
+
+describe('2.1 plurals, setup words and partial names', () => {
+  const nameOf = (n: string) => { const r = resolveWithVariant(lib, n); return r && lib.byId.get(r.id)!.name; };
+
+  it('treats -es and -ies plurals like -s', () => {
+    expect(norm('crunches')).toBe(norm('crunch'));
+    expect(norm('lunges')).toBe(norm('lunge'));
+    expect(norm('presses')).toBe(norm('press'));
+    expect(norm('flies')).toBe(norm('flyes'));
+    expect(norm('raises')).toBe(norm('raise'));
+    expect(nameOf('Cable Crunches')).toBe('Cable Crunch');
+    expect(nameOf('Dumbbell Flies')).toBe('Dumbbell Flyes');
+  });
+
+  it.each([
+    ['Single-Arm Dumbbell Row', 'One-Arm Dumbbell Row', ''],
+    ['One Arm DB Row (selector)', 'One-Arm Dumbbell Row', 'selector'],
+    ['Dual-Pulley Chest Press', 'Cable Chest Press', ''],
+    ['Pectoral Fly Machine', 'Butterfly', ''],
+    ['Seated Dumbbell Overhead Press', 'Dumbbell Shoulder Press', ''],
+    ['Adduction Machine (selector)', 'Thigh Adductor', 'selector'],
+    ['Abduction Machine', 'Thigh Abductor', ''],
+    ['Calf Raise on Leg Press', 'Standing Calf Raises', 'on Leg Press'],
+    ['Reverse Lunge (dumbbells)', 'Dumbbell Rear Lunge', ''],
+    ['Reverse Landmine Lunge', 'Landmine Lunge', ''],
+    ['Barbell Bench Press', 'Barbell Bench Press - Medium Grip', ''],
+  ])('%s', (logged, expected, variant) => {
+    expect(nameOf(logged)).toBe(expected);
+    expect(resolveWithVariant(lib, logged)!.variant).toBe(variant);
+  });
+
+  it('matches when every word of the logged name is in a library name, and the shortest wins', () => {
+    expect(nameOf('Incline Press Dumbbell')).toBe('Incline Dumbbell Press');
+    expect(nameOf('Walking Lunges, dumbbells')).toBe('Bodyweight Walking Lunge');   // not the barbell one: the log said dumbbells
+  });
+
+  it('allows one missing word when three or more distinguish the exercise (equipment words are optional)', () => {
+    expect(nameOf('Dumbbell Hammer Preacher Curl')).toBe('Preacher Hammer Dumbbell Curl');
+  });
+
+  it('drops one unknown word only when three or more remain, and only for a close match', () => {
+    const r = resolveWithVariant(lib, 'Incline Zottman Press');
+    expect(r && lib.byId.get(r.id)!.name).toMatch(/incline/i);
+    expect(resolveWithVariant(lib, 'Zottman Press')).toBeNull();
+  });
+
+  it('does not guess from a single word, or from words that match nothing', () => {
+    expect(resolveWithVariant(lib, 'Press')).toBeNull();
+    expect(resolveWithVariant(lib, 'Zottman Wrist Special')).toBeNull();
+    expect(resolveWithVariant(lib, 'Bench Zottman')).toBeNull();
+  });
+
+  it('leaves a list of several exercises unresolved', () => {
+    for (const n of ['Core: plank, side plank, dead bug', 'Rehab (3 of 4 exercises)', 'Plank, side plank, dead bug', 'Warm-up exercises']) {
+      expect(resolveWithVariant(lib, n)).toBeNull();
+    }
+  });
+});
