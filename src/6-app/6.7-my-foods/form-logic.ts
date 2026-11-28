@@ -84,3 +84,9 @@ export function filterFoods(foods: Food[], query: string): Food[] {
   const q = query.trim().toLowerCase();
   return q ? foods.filter((f) => [f.key, ...(f.aliases ?? [])].some((n) => n.toLowerCase().includes(q))) : foods;
 }
+
+/** One result line: calories and protein per 100 g, then the product's serving when USDA has one. */
+export function usdaLine(r: UsdaRow): string {
+  const serving = r.serving_text ?? (r.serving_g ? `${g1(r.serving_g)} g` : '');
+  return `${Math.round(r.cal)} cal · ${g1(r.protein)} g protein · per 100 g${serving ? ` · serving ${serving}` : ''}`;
+}

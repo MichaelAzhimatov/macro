@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Food } from '../../0-core/0.1-data-model';
 import type { UsdaRow } from '../../4-food-data/4.1-usda/4.1.2-client';
-import { blankForm, filterFoods, fromFood, fromUsda, listLine, sourceOptions, toFood, type FormValues } from './index';
+import { blankForm, filterFoods, fromFood, fromUsda, listLine, usdaLine, sourceOptions, toFood, type FormValues } from './index';
 
 const form = (o: Partial<FormValues> = {}): FormValues =>
   ({ ...blankForm(), key: 'Honey', cal: '304', protein: '0.3', carb: '82', sugar: '82', ...o });
@@ -149,5 +149,14 @@ describe('6.7 fromUsda', () => {
     expect(err(form({ source: 'usda' }))).toMatch(/only by the USDA import/);
     const old: Food = { key: 'skyr', per: 'g', macros: { cal: 0.6, protein: 0.1, carb: 0.04, fat: 0, sugar: 0.04, fiber: 0 }, source: 'usda', fdc_id: 77, barcode: '00818290019592' };
     expect(ok({ ...fromFood(old), protein: '11' }, old)).toMatchObject({ fdc_id: 77, barcode: '00818290019592', source: 'usda' });
+  });
+});
+
+describe('6.7 usdaLine', () => {
+  const base = { fdc_id: 1, name: 'x', brand: null, barcode: null, dataset: 'sr_legacy', category: null, serving_g: null, serving_text: null, usda_date: '2018-04-01', cal: 93.3333, protein: 7.3333, carb: 1, fat: 1, sugar: 1, fiber: 1, kind: 'generic' as const };
+  it('shows calories and protein per 100 g, plus the serving when there is one', () => {
+    expect(usdaLine(base)).toBe('93 cal · 7.3 g protein · per 100 g');
+    expect(usdaLine({ ...base, serving_text: '1 CONTAINER', serving_g: 150 })).toBe('93 cal · 7.3 g protein · per 100 g · serving 1 CONTAINER');
+    expect(usdaLine({ ...base, serving_g: 150 })).toBe('93 cal · 7.3 g protein · per 100 g · serving 150 g');
   });
 });
