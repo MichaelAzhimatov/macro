@@ -124,4 +124,17 @@ describe('1.1 parser edge cases', () => {
     expect(kinds('1 egg with honey')).toEqual(['unknown:honey']);
     expect(kinds('2 regular lunch')).toEqual(['quantity:2']);
   });
+
+  it('treats number words as quantities, so the meal is blocked', () => {
+    const kinds = (text: string) => priced(text, table).unmatched.map(u => `${u.kind}:${u.text}`);
+    expect(kinds('three eggs')).toEqual(['quantity:three']);
+    expect(kinds('a dozen eggs')).toEqual(['quantity:dozen']);
+    expect(kinds('two bananas and 50g oats')).toEqual(['quantity:two']);
+    expect(kinds('no eggs today')).toEqual(['quantity:no']);
+    expect(kinds('a few sardines')).toEqual(['quantity:few']);
+    expect(kinds('a couple of eggs')).toEqual(['quantity:couple']);
+    expect(kinds('double egg')).toEqual(['quantity:double']);
+    expect(kinds('half-dozen eggs')).toEqual(['quantity:half', 'quantity:dozen']);
+    expect(kinds('1 egg with honey')).toEqual(['unknown:honey']);
+  });
 });

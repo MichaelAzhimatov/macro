@@ -30,6 +30,12 @@ const WORDS = [
 ].join('|');
 const FILLER = '(?:(?!(?:and|with|plus)\\b)[a-z]+\\s+){0,2}?';
 const NUM = '(\\d+\\s*/\\s*\\d+|\\d+(?:\\.\\d+)?|½)';
+/** Words that state an amount (or negate one): a miss containing one is a quantity miss, so it blocks logging. */
+const NUMBER_WORDS = [
+  'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
+  'dozen', 'couple', 'double', 'few', 'half', 'no',
+].join('|');
+const QUANTITY = new RegExp(`[\\d½]|\\b(?:${NUMBER_WORDS})\\b`);
 const NUMBER_PHRASE = /(?:\d+(?:[./]\d+)*|½)\s*(?:[a-z][a-z ]*)?/g;
 const WEIGHT = '\\d+(?:\\.\\d+)?\\s*(?:g|ml)';
 
@@ -60,7 +66,7 @@ function expand(text: string, table: FoodTable) {
 /** A miss, classed by whether it carries a number and whether a known food is involved. */
 const miss = (text: string, knownFood: boolean): Unmatched => ({
   text: text.trim(),
-  kind: /[\d½]/.test(text) ? 'quantity' : knownFood ? 'no-amount' : 'unknown',
+  kind: QUANTITY.test(text) ? 'quantity' : knownFood ? 'no-amount' : 'unknown',
 });
 
 /** What is left once everything known is consumed: number phrases, then any unknown word(s). */
