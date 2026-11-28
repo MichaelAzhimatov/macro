@@ -22,9 +22,12 @@ const KCAL_PER_KG = 7700, FAT_SHARE = 0.27, FAT_MIN_PER_KG = 0.6, FIBER_PER_1000
 export const lbToKg = (lb: number) => lb * 0.45359237;
 export const inToCm = (inch: number) => inch * 2.54;
 
-const RANGE = { ageYears: [16, 90], weightKg: [30, 300], heightCm: [120, 230] } as const;
+const RANGE = { ageYears: [18, 90], weightKg: [30, 300], heightCm: [120, 230] } as const;
 
-/** Never throws: returns the clean intake or null with every problem listed. */
+const FIELDS = ['weightKg', 'heightCm', 'ageYears', 'sex', 'activity', 'goal'] as const;
+export const REFUSE_LOSE = "Losing weight through diet alone isn't advisable for this profile — please speak with a doctor.";
+
+/** Never throws: returns the clean intake (known fields only) or null with every problem listed. */
 export function validateIntake(raw: unknown): { intake: Intake | null; errors: string[] } {
   let o: Record<string, unknown>;
   try { o = asObj(raw); } catch { return { intake: null, errors: ['intake must be an object'] }; }
@@ -42,34 +45,50 @@ export function validateIntake(raw: unknown): { intake: Intake | null; errors: s
   else if (o.goal === 'lose' && typeof o.weightKg === 'number' && o.weightKg >= RANGE.weightKg[0] && (rate ?? -GOAL.lose.rate) > o.weightKg * 0.01) {
     errors.push(`losing ${rate ?? -GOAL.lose.rate} kg per week is more than 1% of body weight; give a smaller rate`);
   }
-  return errors.length ? { intake: null, errors } : { intake: o as unknown as Intake, errors };
+  if (errors.length) return { intake: null, errors };
+  const intake = Object.fromEntries(FIELDS.map((k) => [k, o[k]])) as unknown as Intake;
+  return { intake: rate === undefined ? intake : { ...intake, rate: rate as number }, errors };
 }
 
-/** Takes a validated intake. Every step adds one line to `explain`. */
-export function startingTargets(i: Intake): { targets: Targets; explain: string[] } {
-  const explain: string[] = [];
-  const bmr = 10 * i.weightKg + 6.25 * i.heightCm - 5 * i.ageYears + (i.sex === 'male' ? 5 : -161);
-  explain.push(`BMR (Mifflin-St Jeor): 10 x ${i.weightKg} kg + 6.25 x ${i.heightCm} cm - 5 x ${i.ageYears} y ${i.sex === 'male' ? '+ 5' : '- 161'} = ${Math.round(bmr)} kcal at rest.`);
-  const tdee = bmr * ACTIVITY[i.activity];
-  explain.push(`Daily burn: ${Math.round(bmr)} x ${ACTIVITY[i.activity]} (${i.activity} activity) = ${Math.round(tdee)} kcal.`);
-  const kgPerWeek = i.goal === 'maintain' ? 0 : Math.abs(i.rate ?? GOAL[i.goal].rate) * (i.goal === 'lose' ? -1 : 1);
-  const adj = (kgPerWeek * KCAL_PER_KG) / 7;
-  explain.push(`Goal ${i.goal}: ${kgPerWeek} kg/week x ${KCAL_PER_KG} kcal per kg / 7 days = ${adj >= 0 ? '+' : ''}${Math.round(adj)} kcal a day.`);
-  let cal = Math.round((tdee + adj) / 10) * 10;
-  const floor = FLOOR[i.sex];
-  if (cal < floor) {
-    explain.push(`Calories would be ${cal}, below the ${floor} kcal minimum for ${i.sex === 'male' ? 'men' : 'women'}, so they are raised to ${floor}.`);
-    cal = floor;
-  } else explain.push(`Calories: ${Math.round(tdee)} ${adj >= 0 ? '+' : '-'} ${Math.abs(Math.round(adj))}, rounded to ${cal} kcal.`);
-  const protein = Math.round(GOAL[i.goal].protein * i.weightKg);
-  explain.push(`Protein: ${GOAL[i.goal].protein} g per kg x ${i.weightKg} kg = ${protein} g.`);
-  const fatShare = Math.round((cal * FAT_SHARE) / 9), fatMin = Math.round(FAT_MIN_PER_KG * i.weightKg);
-  const fat = Math.max(fatShare, fatMin);
+/** Protein, fat and carbs for a calorie target; protein and fat use a reference weight capped at BMI 25. */
+function macros(i: Intake, cal: number, explain: string[]): { protein: number; fat: number; carb: number } {
+  const ref = Math.min(i.weightKg, Math.round(25 * (i.heightCm / 100) ** 2 * 100) / 100);
+  if (ref < i.weightKg) explain.push(`Protein and fat use a reference weight ${ref} kg (BMI 25 at ${i.heightCm} cm), not your ${i.weightKg} kg.`);
+  let protein = Math.round(GOAL[i.goal].protein * ref);
+  const fatShare = Math.round((cal * FAT_SHARE) / 9), fat = Math.max(fatShare, Math.round(FAT_MIN_PER_KG * ref));
+  const room = Math.floor((cal - fat * 9) / 4);
+  explain.push(`Protein: ${GOAL[i.goal].protein} g per kg x ${ref} kg = ${protein} g.`);
   explain.push(fat === fatShare ? `Fat: ${FAT_SHARE * 100}% of ${cal} kcal / 9 = ${fat} g.` : `Fat: ${FAT_SHARE * 100}% of calories would be ${fatShare} g, below the ${FAT_MIN_PER_KG} g per kg minimum, so ${fat} g.`);
   const carbRaw = (cal - protein * 4 - fat * 9) / 4;
-  const carb = Math.max(0, Math.round(carbRaw));
-  explain.push(carbRaw < 0 ? `Carbs: protein and fat already use all ${cal} kcal, so carbs are 0 g (calories will run over).` : `Carbs: the rest, (${cal} - ${protein} x 4 - ${fat} x 9) / 4 = ${carb} g.`);
+  let carb = Math.round(carbRaw) + 0;   // + 0 avoids -0
+  if (carbRaw < 0) {
+    explain.push(`Protein ${protein} g and fat ${fat} g would use more than ${cal} kcal, so protein is reduced to ${room} g and carbs are 0 g.`);
+    protein = room; carb = 0;
+  } else explain.push(`Carbs: the rest, (${cal} - ${protein} x 4 - ${fat} x 9) / 4 = ${carb} g.`);
+  return { protein, fat, carb };
+}
+
+/** Takes a validated intake. Every step adds one line to `explain`. `targets` is null (with `errors`) only
+ *  when a lose goal cannot be met safely: the calorie floor is at or above maintenance. */
+export function startingTargets(i: Intake): { targets: Targets | null; explain: string[]; errors: string[] } {
+  const explain: string[] = [];
+  const bmr = Math.round(10 * i.weightKg + 6.25 * i.heightCm - 5 * i.ageYears + (i.sex === 'male' ? 5 : -161));
+  explain.push(`BMR (Mifflin-St Jeor): 10 x ${i.weightKg} kg + 6.25 x ${i.heightCm} cm - 5 x ${i.ageYears} y ${i.sex === 'male' ? '+ 5' : '- 161'} = ${bmr} kcal at rest.`);
+  const tdee = Math.round(bmr * ACTIVITY[i.activity]);
+  explain.push(`Daily burn: ${bmr} x ${ACTIVITY[i.activity]} (${i.activity} activity) = ${tdee} kcal.`);
+  const kgPerWeek = i.goal === 'maintain' ? 0 : Math.abs(i.rate ?? GOAL[i.goal].rate) * (i.goal === 'lose' ? -1 : 1);
+  const adj = Math.round((kgPerWeek * KCAL_PER_KG) / 7);
+  explain.push(`Goal ${i.goal}: ${kgPerWeek} kg/week x ${KCAL_PER_KG} kcal per kg / 7 days = ${adj >= 0 ? '+' : ''}${adj} kcal a day.`);
+  const floor = FLOOR[i.sex];
+  if (i.goal === 'lose' && floor >= tdee) return { targets: null, explain, errors: [REFUSE_LOSE] };
+  let cal = Math.round((tdee + adj) / 10) * 10;
+  if (cal < floor) {
+    explain.push(`Calories would be ${cal}, below the ${floor} kcal minimum for ${i.sex === 'male' ? 'men' : 'women'}, so they are raised to ${floor}.`
+      + (i.goal === 'lose' ? ` The deficit was reduced to ${tdee - floor} kcal a day to keep intake safe.` : ''));
+    cal = floor;
+  } else explain.push(`Calories: ${tdee} ${adj >= 0 ? '+' : '-'} ${Math.abs(adj)}, rounded to ${cal} kcal.`);
+  const { protein, fat, carb } = macros(i, cal, explain);
   const fiberMin = Math.round((cal / 1000) * FIBER_PER_1000), sugarMax = Math.round((cal * SUGAR_SHARE) / 4);
   explain.push(`Fiber: ${FIBER_PER_1000} g per 1000 kcal = ${fiberMin} g. Sugar limit: ${SUGAR_SHARE * 100}% of calories / 4 = ${sugarMax} g.`);
-  return { targets: { cal, protein, carb, fat, sugarMax, fiberMin }, explain };
+  return { targets: { cal, protein, carb, fat, sugarMax, fiberMin }, explain, errors: [] };
 }
