@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { Day } from '../../0-core/0.1-data-model';
 import type { Library } from '../../2-training/2.1-exercise-library';
-import { sessionPoints, setRows, type Metric } from '../../3-progress/3.7-workout-sets';
+import { dayLabel, sessionPoints, setRows, type Metric } from '../../3-progress/3.7-workout-sets';
 import { Button, Card, Chart, Choice, Heading, Label } from '../6.0-design';
 import { availableMetrics, exerciseView, pointLines, skippedNote } from './progress-view';
 
@@ -31,7 +31,7 @@ export function ExerciseProgress({ days, lib, exerciseId, variant: v0 = null, on
       {v.caption && <div><Label>{v.caption}</Label></div>}
       {point && (
         <Card>
-          <b>{point.date}</b>
+          <b>{dayLabel(point.date)} {point.date.slice(0, 4)}</b>
           {pointLines(point).map((l, i) => <div key={i} class="num">{l}</div>)}
         </Card>
       )}

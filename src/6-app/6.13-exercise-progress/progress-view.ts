@@ -51,7 +51,7 @@ export function overallView(rows: SetRow[]) {
     sessions: volume.map((w): ChartPoint => ({ x: dayLabel(w.week), y: w.sessions })),
     detail: (i: number) => {
       const w = volume[i]!;
-      return [`Week of ${dayLabel(w.week)}`, `Volume ${w.total.toLocaleString('en-US')} lb`, plural(w.sessions, 'session'), plural(sets.get(w.week) ?? 0, 'set')];
+      return [`Week of ${dayLabel(w.week)}`, `Volume ${Math.round(w.total).toLocaleString('en-US')} lb`, plural(w.sessions, 'session'), plural(sets.get(w.week) ?? 0, 'set')];
     },
   };
 }

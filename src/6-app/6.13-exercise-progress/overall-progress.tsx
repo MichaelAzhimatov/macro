@@ -21,7 +21,7 @@ export function OverallProgress({ days, lib, onBack }: { days: Day[]; lib: Libra
           <Label>Total volume per week</Label>
           <Chart points={v.volume} unit="lb" label="Total volume per week" selected={at} onPick={setPicked} />
           <Label>Sessions per week</Label>
-          <Chart points={v.sessions} unit="sessions" label="Sessions per week" selected={at} onPick={setPicked} />
+          <Chart points={v.sessions} unit="sessions" format={(y) => `${y} ${y === 1 ? 'session' : 'sessions'}`} label="Sessions per week" selected={at} onPick={setPicked} />
           <Card>{v.detail(at).map((l, i) => (i ? <div key={i} class="num">{l}</div> : <b key={i}>{l}</b>))}</Card>
           <div><Label>Weeks start Monday. Volume is load × reps; timed holds are not counted.</Label></div>
         </>
