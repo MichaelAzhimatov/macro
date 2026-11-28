@@ -8,7 +8,8 @@ export interface SessionSet { weight: number; reps: number; done: boolean; at?: 
 export type Target = Omit<RoutineExercise, 'exerciseId'>;
 export interface SessionExercise {
   exerciseId: string; name: string; variant?: string; target: Target; sets: SessionSet[];
-  bodyweight?: true;   // logged with weight 0
+  bodyweight?: true;   // shown as reps; any weight is added load
+  assisted?: true;     // the weight is assistance: less is better
   skipped?: true;
 }
 export interface Session { routineId?: string; name: string; startedAt: string; exercises: SessionExercise[]; finishedAt?: string }
@@ -24,18 +25,21 @@ export function makeEntry(lib: Library, exerciseId: string, target: Target, vari
     exerciseId, name: info?.name ?? exerciseId, ...(variant ? { variant } : {}), target,
     sets: Array.from({ length: target.sets }, () => row(target.load ?? 0, lowEnd(target.reps))),
     ...(info?.kind === 'bodyweight' ? { bodyweight: true as const } : {}),
+    ...(info?.kind === 'assisted' ? { assisted: true as const } : {}),
   };
 }
 
 /** A session with no routine ("just train"). */
 export const newSession = (name: string, now: Date): Session => ({ name, startedAt: now.toISOString(), exercises: [] });
 
-/** One entry per routine exercise; rows copy last time's sets (exact matches only), else the routine's target. */
+/** One entry per routine exercise, with the routine's number of rows. Rows copy the LAST sets of last time (the working
+ *  sets, so warm-ups add no rows; exact matches only); rows with no history use the routine's target. */
 export function startSession(routine: Routine, days: Day[], lib: Library, now: Date): Session {
   const exercises = routine.exercises.map(({ exerciseId, ...target }) => {
     const entry = makeEntry(lib, exerciseId, target);
     const last = lastPerformance(days, lib, exerciseId);
-    return last ? { ...entry, sets: last.sets.map(([w, r]) => row(w, r)) } : entry;
+    const hist = (last?.sets ?? []).slice(-entry.sets.length).map(([w, r]) => row(w, r));
+    return { ...entry, sets: [...hist, ...entry.sets.slice(hist.length)] };
   });
   return { ...newSession(routine.name, now), routineId: routine.id, exercises };
 }

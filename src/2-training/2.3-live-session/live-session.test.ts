@@ -5,12 +5,12 @@ import { makeLibrary, resolveWithVariant } from '../2.1-exercise-library/index';
 import type { Routine } from '../2.2-routines/index';
 import {
   addExercise, addSet, applyToRoutine, completeSet, currentPosition, editSet, finishSession, makeEntry, moveExercise,
-  newSession, removeSet, routineChanged, skipExercise, startSession, type Session,
+  newSession, removeSet, routineChanged, skipExercise, startSession, uncompleteSet, type Session,
 } from './index';
 
 const lib = makeLibrary();
 const id = (name: string) => resolveWithVariant(lib, name)!.id;
-const SQUAT = id('squat'), BIKE = id('air bike');
+const SQUAT = id('squat'), BIKE = id('air bike'), ASSIST = id('assisted pull-up machine');
 const routine: Routine = { id: 'a', name: 'Training A', exercises: [
   { exerciseId: SQUAT, sets: 3, reps: '8-12', load: 100, restSec: 120 },
   { exerciseId: BIKE, sets: 2, reps: 20, restSec: 60 },
@@ -28,9 +28,15 @@ describe('2.3 startSession', () => {
     expect(s.exercises[0]!.name).toBe(lib.byId.get(SQUAT)!.name);
   });
 
-  it('copies last time: same number of sets, same weight and reps', () => {
-    const s = start([history('2026-01-01', lib.byId.get(SQUAT)!.name, [[110, 10], [110, 9]])]);
-    expect(s.exercises[0]!.sets).toEqual([{ weight: 110, reps: 10, done: false }, { weight: 110, reps: 9, done: false }]);
+  it('keeps the routine\'s number of rows and fills them from the LAST sets of last time (warm-ups add no rows)', () => {
+    const name = lib.byId.get(SQUAT)!.name;
+    const s = start([history('2026-01-01', name, [[45, 10], [100, 8], [110, 10], [110, 9]])]);
+    expect(s.exercises[0]!.sets).toEqual([{ weight: 100, reps: 8, done: false }, { weight: 110, reps: 10, done: false }, { weight: 110, reps: 9, done: false }]);
+  });
+
+  it('fills the rows it can and uses the routine target for the rest', () => {
+    const s = start([history('2026-01-01', lib.byId.get(SQUAT)!.name, [[110, 10]])]);
+    expect(s.exercises[0]!.sets).toEqual([{ weight: 110, reps: 10, done: false }, { weight: 100, reps: 8, done: false }, { weight: 100, reps: 8, done: false }]);
   });
 
   it('does not prefill from a suggested (unconfirmed) match', () => {
@@ -48,6 +54,9 @@ describe('2.3 operations', () => {
     const s2 = editSet(s1, 0, 0, { reps: 9 });
     expect(s2.exercises[0]!.sets[0]).toMatchObject({ reps: 9, done: true });
     expect(addSet(s2, 0).exercises[0]!.sets).toHaveLength(4);
+    const back = uncompleteSet(s2, 0, 0);
+    expect(back.exercises[0]!.sets[0]).toEqual({ weight: 105, reps: 9, done: false });
+    expect(uncompleteSet(s0, 5, 0)).toBe(s0);
     expect(removeSet(s2, 0, 1).exercises[0]!.sets).toHaveLength(2);
     expect(completeSet(s0, 9, 0, { weight: 1, reps: 1 }, T1)).toBe(s0);   // out of range changes nothing
     expect(editSet(s0, 0, 9, { reps: 1 })).toBe(s0);
@@ -89,38 +98,40 @@ describe('2.3 finishSession', () => {
     return completeSet(s, 1, 0, { weight: 30, reps: 20 }, T1);
   };
 
-  it('logs done sets only, bodyweight as weight 0, with the session times', () => {
+  it('logs done sets only, keeping any added load on bodyweight lifts, with the session times', () => {
     const r = finishSession(done(), routine, T2);
     expect(r.day.training).toEqual([
       { at: '18:05', exercise: lib.byId.get(SQUAT)!.name, sets: [[105, 10], [105, 9]] },
-      { at: '18:05', exercise: lib.byId.get(BIKE)!.name, sets: [[0, 20]] },
+      { at: '18:05', exercise: lib.byId.get(BIKE)!.name, sets: [[30, 20]] },
     ]);
     expect(r.day.session).toEqual({ name: 'Training A', start: '18:00', end: '18:50', minutes: 50 });
     expect(r.session.finishedAt).toBe(T2.toISOString());
   });
 
-  it('leaves out skipped exercises and exercises with no done set', () => {
+  it('a skipped exercise keeps the sets it did; one with none is left out', () => {
     const r = finishSession(skipExercise(done(), 1), routine, T2);
-    expect(r.day.training.map((t) => t.exercise)).toEqual([lib.byId.get(SQUAT)!.name]);
+    expect(r.day.training.map((t) => t.exercise)).toEqual([lib.byId.get(SQUAT)!.name, lib.byId.get(BIKE)!.name]);
+    const none = finishSession(skipExercise(completeSet(start(), 0, 0, { weight: 100, reps: 8 }, T1), 1), routine, T2);
+    expect(none.day.training.map((t) => t.exercise)).toEqual([lib.byId.get(SQUAT)!.name]);
     expect(finishSession(start(), routine, T2).day.training).toEqual([]);
+    expect(none.changed).toBe(true);   // the skip still counts as a change to the routine
   });
 
-  it('writes a name that reads back (exact) as the same exercise, with or without a variant', () => {
-    const s = addExercise(done(), { ...makeEntry(lib, SQUAT, { sets: 1, reps: 5, restSec: 60 }), variant: 'tempo' });
-    const withVariant = completeSet(s, 2, 0, { weight: 60, reps: 5 }, T1);
-    for (const t of finishSession(withVariant, routine, T2).day.training) {
-      const back = resolveWithVariant(lib, t.exercise)!;
-      expect(back.id).toBe(t.exercise.includes('tempo') ? SQUAT : back.id);
-    }
-    const names = finishSession(withVariant, routine, T2).day.training.map((t) => resolveWithVariant(lib, t.exercise)!);
-    expect(names[0]).toMatchObject({ id: SQUAT, confidence: 'exact' });
-    expect(names[1]).toMatchObject({ id: BIKE, confidence: 'exact' });
-    expect(names[2]).toMatchObject({ id: SQUAT, variant: 'tempo' });
+  it('writes the exact library name, with the variant in its own field, that reads back as the same exercise', () => {
+    const entry = { ...makeEntry(lib, SQUAT, { sets: 1, reps: 5, restSec: 60 }), variant: 'tempo' };
+    const s = completeSet(addExercise(done(), entry), 2, 0, { weight: 60, reps: 5 }, T1);
+    const out = finishSession(s, routine, T2).day.training;
+    expect(out[2]).toMatchObject({ exercise: lib.byId.get(SQUAT)!.name, variant: 'tempo' });
+    expect('variant' in out[0]!).toBe(false);
+    for (const t of out) expect(resolveWithVariant(lib, t.exercise)).toMatchObject({ confidence: 'exact', id: id(t.exercise) });
+    expect(out.map((t) => resolveWithVariant(lib, t.exercise)!.id)).toEqual([SQUAT, BIKE, SQUAT]);
   });
 
   it('says whether the routine changed', () => {
     expect(finishSession(done(), routine, T2).changed).toBe(false);
-    expect(finishSession(addSet(done(), 0), routine, T2).changed).toBe(true);
+    expect(finishSession(addSet(done(), 0), routine, T2).changed).toBe(false);   // an untouched extra row is not a change
+    expect(finishSession(completeSet(addSet(done(), 0), 0, 3, { weight: 105, reps: 8 }, T1), routine, T2).changed).toBe(true);
+    expect(finishSession(removeSet(done(), 0, 2), routine, T2).changed).toBe(true);
     expect(finishSession(skipExercise(done(), 1), routine, T2).changed).toBe(true);
     expect(finishSession(moveExercise(done(), 0, 1), routine, T2).changed).toBe(true);
     expect(routineChanged(undefined, done())).toBe(false);
@@ -129,11 +140,24 @@ describe('2.3 finishSession', () => {
 
 describe('2.3 applyToRoutine', () => {
   it('saves the new shape: set counts, order, dropped skips, heaviest done weight as the load', () => {
-    let s = addSet(start(), 0);
-    s = completeSet(s, 0, 0, { weight: 110, reps: 8 }, T1);
+    let s = completeSet(addSet(start(), 0), 0, 0, { weight: 110, reps: 8 }, T1);
+    s = completeSet(s, 0, 3, { weight: 110, reps: 6 }, T1);
     s = skipExercise(moveExercise(s, 0, 1), 0);   // bike moves first and is skipped
     const r = applyToRoutine(routine, s);
     expect(r).toEqual({ id: 'a', name: 'Training A', exercises: [{ exerciseId: SQUAT, sets: 4, reps: '8-12', load: 110, restSec: 120 }] });
+  });
+
+  it('does not count an untouched extra row as a set', () => {
+    expect(applyToRoutine(routine, addSet(start(), 0)).exercises[0]!.sets).toBe(3);
+  });
+
+  it('saves the LEAST assistance done for assisted lifts', () => {
+    const r: Routine = { id: 'b', name: 'B', exercises: [{ exerciseId: ASSIST, sets: 2, reps: 8, load: 60, restSec: 90 }] };
+    let s = startSession(r, [], lib, T0);
+    expect(s.exercises[0]!.assisted).toBe(true);
+    s = completeSet(completeSet(s, 0, 0, { weight: 50, reps: 8 }, T1), 0, 1, { weight: 40, reps: 6 }, T1);
+    expect(applyToRoutine(r, s).exercises[0]!.load).toBe(40);
+    expect(applyToRoutine(r, startSession(r, [], lib, T0)).exercises[0]!.load).toBe(60);
   });
 
   it('keeps the old load when nothing was done, and takes a new exercise from its target', () => {

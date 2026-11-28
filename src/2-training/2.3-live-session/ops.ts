@@ -12,6 +12,10 @@ export type Values = { weight: number; reps: number };
 export const completeSet = (s: Session, i: number, j: number, v: Values, now: Date): Session =>
   onSet(s, i, j, () => ({ ...v, done: true, at: now.toISOString() }));
 
+/** Take a tick back (a set ticked by mistake); its numbers stay. */
+export const uncompleteSet = (s: Session, i: number, j: number): Session =>
+  onSet(s, i, j, ({ at: _at, ...r }) => ({ ...r, done: false }));
+
 /** Change a row's numbers; whether it is done stays as it was. */
 export const editSet = (s: Session, i: number, j: number, v: Partial<Values>): Session =>
   onSet(s, i, j, (r) => ({ ...r, ...v }));

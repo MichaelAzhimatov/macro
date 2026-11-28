@@ -8,23 +8,23 @@ const hhmm = (iso: string) => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 const active = (s: Session) => s.exercises.filter((e) => !e.skipped);
-/** The name history uses: the library name, plus the variant in brackets (2.1 reads it back as the same exercise). */
-const logName = (e: SessionExercise) => (e.variant ? `${e.name} (${e.variant})` : e.name);
+/** Rows the user kept: the routine's number of rows, plus any extra row that was actually done (untouched extras do not count). */
+const kept = (e: SessionExercise) => e.sets.filter((r, j) => r.done || j < e.target.sets).length;
 
 /** Did the workout's plan change (exercises, order, skips, number of sets) compared with the saved routine? */
 export function routineChanged(routine: Routine | undefined, s: Session): boolean {
   if (!routine) return false;
   const a = active(s);
   return a.length !== routine.exercises.length
-    || a.some((e, i) => e.exerciseId !== routine.exercises[i]!.exerciseId || e.sets.length !== routine.exercises[i]!.sets);
+    || a.some((e, i) => e.exerciseId !== routine.exercises[i]!.exerciseId || kept(e) !== routine.exercises[i]!.sets);
 }
 
-/** Close the session. `day` is what to put in that day's log: done sets only, bodyweight as weight 0. */
+/** Close the session. `day` is what to put in that day's log: every done set (a skipped exercise keeps the sets it did). */
 export function finishSession(s: Session, routine: Routine | undefined, now: Date) {
-  const training: Exercise[] = active(s).flatMap((e) => {
+  const training: Exercise[] = s.exercises.flatMap((e) => {
     const done = e.sets.filter((r) => r.done);
     return done.length
-      ? [{ at: done[0]!.at ? hhmm(done[0]!.at) : null, exercise: logName(e), sets: done.map((r): [number, number] => [e.bodyweight ? 0 : r.weight, r.reps]) }]
+      ? [{ at: done[0]!.at ? hhmm(done[0]!.at) : null, exercise: e.name, ...(e.variant ? { variant: e.variant } : {}), sets: done.map((r): [number, number] => [r.weight, r.reps]) }]
       : [];
   });
   const end = now.toISOString();
@@ -39,10 +39,11 @@ export function finishSession(s: Session, routine: Routine | undefined, now: Dat
 export function applyToRoutine(routine: Routine | undefined, s: Session, name = s.name): Routine {
   const exercises = active(s).map((e) => {
     const old = routine?.exercises.find((x) => x.exerciseId === e.exerciseId);
-    const heaviest = Math.max(0, ...e.sets.filter((r) => r.done).map((r) => r.weight));
-    const load = heaviest > 0 ? heaviest : (old?.load ?? e.target.load);
+    const weights = e.sets.filter((r) => r.done).map((r) => r.weight);
+    const best = e.assisted ? Math.min(...weights) : Math.max(0, ...weights);   // assisted: the least help; else the heaviest
+    const load = weights.length && (e.assisted || best > 0) ? best : (old?.load ?? e.target.load);
     return {
-      exerciseId: e.exerciseId, sets: e.sets.length, reps: old?.reps ?? e.target.reps,
+      exerciseId: e.exerciseId, sets: kept(e), reps: old?.reps ?? e.target.reps,
       ...(load === undefined ? {} : { load }), restSec: old?.restSec ?? e.target.restSec,
     };
   });
