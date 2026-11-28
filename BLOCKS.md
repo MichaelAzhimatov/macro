@@ -52,5 +52,6 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 6.4 | workout-page | App | 2.1, 2.2, 2.3, 2.4, 6.0, 6.5, 6.11, 6.13 | done | B |
 | 6.10 | day-detail | App | 1.3, 6.0 | done | B |
 | 6.11 | routine-editor | App | 2.1, 2.2, 6.0 | done | A |
-| 6.12 | settings-data | App | 0.3, 2.1, 2.2, 6.0, 6.5 | done | B |
+| 6.12 | settings-data | App | 0.3, 2.1, 2.2, 6.0, 6.5, 6.14 | done | B |
 | 6.13 | exercise-progress | App | 2.1, 3.7, 6.0 | done | D |
+| 6.14 | sync-settings | App | 0.2, 0.5, 6.0, 6.5 | done | D |

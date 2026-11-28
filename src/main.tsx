@@ -16,16 +16,29 @@ import { RestTimer } from './2-training/2.4-rest-timer/index';
 import { WorkoutPage } from './6-app/6.4-workout-page/index';
 import { SettingsScreen } from './6-app/6.12-settings-data/index';
 import { createApp, DEFAULT_TARGETS } from './6-app/6.5-app-state/index';
+import { syncClient } from './0-core/0.5-sync-client/index';
+import { createSyncController, loadConfig } from './6-app/6.14-sync-settings/index';
+import { validateActions } from './3-progress/3.6-action-items/index';
+import { validateHealth } from './3-progress/3.5-health/index';
+import { validateReviewItems } from './3-progress/3.4-review-items/index';
 
-const app = createApp(localStore());
+const store = localStore();
+const app = createApp(store);
+const sync = createSyncController({   // auto-sync after changes, once at start and when the app returns to the front; only when a URL and key are set
+  app, store, load: () => loadConfig(localStorage),
+  make: (cfg) => syncClient({ baseUrl: cfg.url, token: cfg.key, store, lists: { review: validateReviewItems, health: validateHealth, actions: validateActions } }),
+});
 let goTo: (page: number) => void = () => {};
 const listeners = new Set<() => void>();   // both pages re-read the snapshot when either changes data
 const refreshAll = () => listeners.forEach((f) => f());
+sync.subscribe(refreshAll);   // a finished sync shows what it merged in, and the pill
+sync.schedule();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync.schedule(); });
 
 function Workout() {
   const [s, setS] = useState(app.snapshot());
   useEffect(() => { const f = () => setS(app.snapshot()); listeners.add(f); return () => void listeners.delete(f); }, []);
-  return <WorkoutPage snapshot={s} workout={app.workout} onChange={refreshAll}
+  return <WorkoutPage snapshot={s} workout={app.workout} onChange={() => { refreshAll(); sync.schedule(); }}
     restTimer={(seconds, dismiss, startedAt) => <RestTimer key={startedAt} seconds={seconds} startedAt={startedAt} onDone={dismiss} />} />;
 }
 
@@ -34,7 +47,7 @@ function Home() {
   const [view, setView] = useState<'cover' | 'today' | 'review' | 'health' | 'progress' | 'plan' | 'foods' | 'targets' | 'settings'>('cover');
   const [prefill, setPrefill] = useState<string | undefined>();   // a food name from the log box's "Not in your foods"   // book model: cover, then one level in
   const back = () => setView('cover');
-  const change = () => { app.reload(); refreshAll(); };   // also shows what really is on disk after a refused delete
+  const change = () => { app.reload(); refreshAll(); sync.schedule(); };   // also shows what really is on disk after a refused delete
   useEffect(() => { const f = () => setS(app.snapshot()); listeners.add(f); return () => void listeners.delete(f); }, []);
   useEffect(() => {   // new day or another tab's changes: re-read when the app comes back to the front
     const refresh = () => { if (!document.hidden) { app.reload(); setS(app.snapshot()); } };
@@ -65,17 +78,17 @@ function Home() {
             onDelete={(k) => { app.deleteFood(k); change(); }} />
         </>
       )}
-      {view === 'settings' && <SettingsScreen snapshot={s} app={app} onChange={change} onTargets={() => setView('targets')} onBack={back} />}
+      {view === 'settings' && <SettingsScreen snapshot={s} app={app} onChange={change} onTargets={() => setView('targets')} onBack={back} sync={{ sync, store, backend: localStorage }} />}
       {view === 'review' && <ReviewScreen items={s.review} onBack={back} />}
       {view === 'health' && <HealthScreen entries={s.health} today={s.today} onBack={back} />}
       {view === 'progress' && <ProgressScreen days={s.days} actions={s.actions} today={s.today} targets={s.targets} lib={s.lib} routines={s.routines} onBack={back} />}
       {view === 'plan' && <PlanScreen routines={s.routines} lib={s.lib} onBack={back} />}
       {view === 'cover' && (
         <HomePage {...s} goal="" onWorkout={() => goTo(1)} onToday={() => setView('today')} onReview={() => setView('review')}
-          onHealth={() => setView('health')} onProgress={() => setView('progress')} onSettings={() => setView('settings')}
+          onHealth={() => setView('health')} onProgress={() => setView('progress')} onSettings={() => setView('settings')} syncPill={sync.pill()}
           onPlan={() => setView('plan')}
           plan={s.routines.length ? { title: s.routines.map((r) => r.name).join(' · ') } : undefined}
-          logBox={<LogBox table={s.table} error={s.storageError} onLog={(m) => { const saved = app.logMeal(m); refreshAll(); return saved; }}
+          logBox={<LogBox table={s.table} error={s.storageError} onLog={(m) => { const saved = app.logMeal(m); refreshAll(); if (saved !== false) sync.schedule(); return saved; }}
             onAddFood={(k) => { setPrefill(k); setView('foods'); }} />} />
       )}
     </>

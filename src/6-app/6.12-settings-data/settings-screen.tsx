@@ -5,15 +5,17 @@ import { downloadText } from './download';
 import { ImportFoods } from './import-foods';
 import { ImportLog } from './import-log';
 import { NamesSection } from './names-screen';
+import { SyncSection, type SyncWiring } from '../6.14-sync-settings/index';
 import { exportFileName } from './preview';
 
-interface Props { snapshot: Snapshot; app: App; onChange: () => void; onTargets: () => void; onBack: () => void }
+interface Props { snapshot: Snapshot; app: App; onChange: () => void; onTargets: () => void; onBack: () => void; sync?: SyncWiring }
 
-export function SettingsScreen({ snapshot: s, app, onChange, onTargets, onBack }: Props) {
+export function SettingsScreen({ snapshot: s, app, onChange, onTargets, onBack, sync }: Props) {
   return (
     <main>
       <Button ghost onTap={onBack}>← Back</Button>
       <Heading>Settings</Heading>
+      {sync && <SyncSection {...sync} app={app} download={downloadText} fileName={exportFileName(s.today)} />}
       <ImportLog snapshot={s} app={app} onChange={onChange} />
       <ImportFoods app={app} onChange={onChange} />
       <NamesSection snapshot={s} app={app} onChange={onChange} />
