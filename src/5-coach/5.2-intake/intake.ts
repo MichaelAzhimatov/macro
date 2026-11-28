@@ -17,6 +17,7 @@ const GOAL = {   // protein g/kg, default kg/week (signed), words
   lose: { protein: 2.2, rate: -0.5 }, maintain: { protein: 1.8, rate: 0 }, gain: { protein: 1.8, rate: 0.25 },
 } as const;
 const FLOOR = { female: 1200, male: 1500 } as const;
+const MIN_DEFICIT = 100;   // kcal a day the calorie floor must leave for a lose goal
 const KCAL_PER_KG = 7700, FAT_SHARE = 0.27, FAT_MIN_PER_KG = 0.6, FIBER_PER_1000 = 14, SUGAR_SHARE = 0.1;
 
 export const lbToKg = (lb: number) => lb * 0.45359237;
@@ -69,7 +70,7 @@ function macros(i: Intake, cal: number, explain: string[]): { protein: number; f
 }
 
 /** Takes a validated intake. Every step adds one line to `explain`. `targets` is null (with `errors`) only
- *  when a lose goal cannot be met safely: the calorie floor is at or above maintenance. */
+ *  when a lose goal cannot be met safely: the calorie floor leaves under 100 kcal a day of deficit. */
 export function startingTargets(i: Intake): { targets: Targets | null; explain: string[]; errors: string[] } {
   const explain: string[] = [];
   const bmr = Math.round(10 * i.weightKg + 6.25 * i.heightCm - 5 * i.ageYears + (i.sex === 'male' ? 5 : -161));
@@ -80,7 +81,12 @@ export function startingTargets(i: Intake): { targets: Targets | null; explain: 
   const adj = Math.round((kgPerWeek * KCAL_PER_KG) / 7);
   explain.push(`Goal ${i.goal}: ${kgPerWeek} kg/week x ${KCAL_PER_KG} kcal per kg / 7 days = ${adj >= 0 ? '+' : ''}${adj} kcal a day.`);
   const floor = FLOOR[i.sex];
-  if (i.goal === 'lose' && floor >= tdee) return { targets: null, explain, errors: [REFUSE_LOSE] };
+  if (i.goal === 'lose' && tdee - floor < MIN_DEFICIT) {
+    explain.push(floor >= tdee
+      ? `The ${floor} kcal minimum is at or above your ${tdee} kcal daily burn, so there is no safe room to lose weight.`
+      : `The ${floor} kcal minimum leaves a deficit of only ${tdee - floor} kcal a day (daily burn ${tdee}), under the ${MIN_DEFICIT} kcal needed.`);
+    return { targets: null, explain, errors: [REFUSE_LOSE] };
+  }
   let cal = Math.round((tdee + adj) / 10) * 10;
   if (cal < floor) {
     explain.push(`Calories would be ${cal}, below the ${floor} kcal minimum for ${i.sex === 'male' ? 'men' : 'women'}, so they are raised to ${floor}.`
