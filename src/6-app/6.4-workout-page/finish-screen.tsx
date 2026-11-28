@@ -31,7 +31,7 @@ export function FinishScreen({ session, routine, onDone, onDiscard, onBack }: Pr
       )}
       {!routine && v.exercises > 0 && <TextBox placeholder="save as a workout: name it" onSubmit={(t) => onDone(true, t)} />}
       {!(routine && changed) && <Button onTap={() => onDone(false)}>{routine ? 'Done' : 'Done without saving'}</Button>}
-      <Button ghost onTap={onBack}>← Back to workout</Button>
+      <Button ghost onTap={onBack}>← Back</Button>
       <Button ghost onTap={() => (sure ? onDiscard() : setSure(true))}>{sure ? 'Tap again to discard' : 'Discard workout'}</Button>
     </main>
   );

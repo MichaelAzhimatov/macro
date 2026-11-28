@@ -1,4 +1,5 @@
 // 6.11 routine-editor — pure editing logic: a routine as typed text, rows moved and removed, errors put on their row
+import { searchExercises, type Library } from '../../2-training/2.1-exercise-library/index';
 import { validateRoutines, type Routine, type RoutineExercise } from '../../2-training/2.2-routines/index';
 
 export interface EditorRow { key: string; exerciseId: string; sets: string; reps: string; load: string; rest: string }
@@ -19,6 +20,15 @@ export const fromRoutine = (r: Routine): EditorForm => ({
 /** The same defaults a quick workout starts with (3 sets of 10, 90 s rest). */
 export const addRow = (f: EditorForm, exerciseId: string): EditorForm =>
   ({ ...f, rows: [...f.rows, { key: mint(), exerciseId, sets: '3', reps: '10', load: '', rest: '90' }] });
+
+/** Put a removed row back at `at` (clamped), for Undo. */
+export const insertRow = (f: EditorForm, row: EditorRow, at: number): EditorForm => {
+  const i = Math.max(0, Math.min(at, f.rows.length));
+  return { ...f, rows: [...f.rows.slice(0, i), row, ...f.rows.slice(i)] };
+};
+
+/** What the editor's add-exercise search lists: 2.1's own order, the first six. */
+export const exerciseMatches = (lib: Library, q: string) => searchExercises(lib, q, 6);
 
 export const removeRow = (f: EditorForm, i: number): EditorForm => ({ ...f, rows: f.rows.filter((_, j) => j !== i) });
 

@@ -89,6 +89,7 @@ export function searchExercises(lib: Library, query: string, limit = 20): Exerci
   return lib.all
     .map((e) => ({ e, r: rank(e, q, qw) }))
     .filter((x) => x.r < 9)
+    .map((x) => ({ ...x, r: x.r >= 1 && x.r <= 2 && x.e.aliases?.length ? 0.5 : x.r }))   // a staple (it has aliases) beats a generic name match
     .sort((a, b) => a.r - b.r || a.e.name.length - b.e.name.length || a.e.name.localeCompare(b.e.name))
     .slice(0, limit)
     .map((x) => x.e);

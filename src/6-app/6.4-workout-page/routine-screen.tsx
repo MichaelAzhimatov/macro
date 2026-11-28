@@ -31,7 +31,7 @@ export function RoutineScreen({ routine, lib, extras, onAdd, onStart, onEdit, on
   const [adding, setAdding] = useState(false);
   return (
     <main>
-      <Button ghost onTap={onBack}>← Workout</Button>
+      <Button ghost onTap={onBack}>← Back</Button>
       <Heading>{routine.name}</Heading>
       {routineView(routine, lib).map((r, i) => <Row key={i} text={r.text} meta={r.meta} />)}
       {extras.map((id, i) => <Row key={`x${i}`} text={lib.byId.get(id)?.name ?? id} meta="added for today" />)}

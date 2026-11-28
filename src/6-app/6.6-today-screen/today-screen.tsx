@@ -25,7 +25,7 @@ export function TodayScreen({ snapshot: s, onBack, onDelete, onWeigh, onMyFoods,
   const history = historyRows(s.days, s.today);
   return (
     <main>
-      <Button ghost onTap={onBack}>← Home</Button>
+      <Button ghost onTap={onBack}>← Back</Button>
       <Heading>Log</Heading>
       <div><Button ghost onTap={onMyFoods}>My foods</Button> <Button ghost onTap={onTargets}>Targets</Button></div>
       <StatGrid>

@@ -12,7 +12,7 @@ interface Props { snapshot: Snapshot; app: App; onChange: () => void; onTargets:
 export function SettingsScreen({ snapshot: s, app, onChange, onTargets, onBack }: Props) {
   return (
     <main>
-      <Button ghost onTap={onBack}>← Home</Button>
+      <Button ghost onTap={onBack}>← Back</Button>
       <Heading>Settings</Heading>
       <ImportLog snapshot={s} app={app} onChange={onChange} />
       <ImportFoods app={app} onChange={onChange} />

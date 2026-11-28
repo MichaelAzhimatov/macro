@@ -20,7 +20,7 @@ export function HealthScreen({ entries, today, onBack }: { entries: HealthEntry[
   const v = healthView(entries, today);
   return (
     <main>
-      <Button ghost onTap={onBack}>Back</Button>
+      <Button ghost onTap={onBack}>← Back</Button>
       <Heading>Health</Heading>
       {v.empty && <Label>{v.empty}</Label>}
       <Rows title="Active" rows={v.active} />
