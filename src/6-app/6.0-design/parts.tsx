@@ -31,13 +31,14 @@ export const SourcePill = ({ source }: { source: 'label' | 'measured' | 'usda' |
 /** A guardrail warning. Shown only when something is off. */
 export const Flag = ({ children }: Kids) => <div class="flag" role="status">{children}</div>;
 
-export const TextBox = ({ placeholder, onSubmit }: { placeholder: string; onSubmit: (text: string) => void }) => (
+/** One-line input. Return false from onSubmit to keep the text (e.g. so the user can fix it). */
+export const TextBox = ({ placeholder, onSubmit }: { placeholder: string; onSubmit: (text: string) => boolean | void }) => (
   <form
     onSubmit={(e) => {
       e.preventDefault();
       const input = e.currentTarget.elements.namedItem('t') as HTMLInputElement;
-      if (input.value.trim()) onSubmit(input.value.trim());
-      input.value = '';
+      const text = input.value.trim();
+      if (text && onSubmit(text) !== false) input.value = '';
     }}
   >
     <input class="input" name="t" placeholder={placeholder} autocomplete="off" enterkeyhint="done" />
