@@ -20,7 +20,7 @@ export const StatGrid = ({ children }: Kids) => <div class="stats">{children}</d
 
 /** One list row: main text plus a small numeric meta line (e.g. a meal and its macros). */
 export const Row = ({ text, meta }: { text: string; meta: string }) => (
-  <div><div class="row-text">{text}</div><div class="row-meta">{meta}</div></div>
+  <div><div class="row-text">{text}</div>{meta ? <div class="row-meta">{meta}</div> : null}</div>
 );
 
 /** A big number with a caption, e.g. "1,240 · cal left". `over` colours it as over target. */
