@@ -58,3 +58,7 @@ button, input { font: inherit; color: inherit; }
 .card > * + * { margin-top: var(--s-2); }
 .card > :first-child { margin-top: 0; }
 .pill + .pill { margin-left: var(--s-1); }
+.stats  { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-3) var(--s-2); }
+.stats .stat b { font-size: var(--t-l); }
+.row-text { font-size: var(--t-s); color: var(--ink); }
+.row-meta { font-size: var(--t-xs); color: var(--ink-2); font-family: var(--f-num); }

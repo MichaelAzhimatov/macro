@@ -15,6 +15,14 @@ export const Heading = ({ children }: Kids) => <h2 class="h">{children}</h2>;
 
 export const Label = ({ children }: Kids) => <span class="label">{children}</span>;
 
+/** A compact grid of Stats (3 per row), e.g. the six daily numbers. */
+export const StatGrid = ({ children }: Kids) => <div class="stats">{children}</div>;
+
+/** One list row: main text plus a small numeric meta line (e.g. a meal and its macros). */
+export const Row = ({ text, meta }: { text: string; meta: string }) => (
+  <div><div class="row-text">{text}</div><div class="row-meta">{meta}</div></div>
+);
+
 /** A big number with a caption, e.g. "1,240 · cal left". `over` colours it as over target. */
 export const Stat = ({ value, caption, over }: { value: string; caption: string; over?: boolean }) => (
   <div class={over ? 'stat over' : 'stat'}>
