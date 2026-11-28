@@ -43,7 +43,7 @@ describe('4.5 reference', () => {
   });
   it('says how a limit applies: sodium has one but low does not matter; supplement-only limits are not applied to food', () => {
     expect(reference('sodium', 'male', 40)).toMatchObject({ value: 1500, ul: 2300, lowMatters: false, ulFromFood: true });
-    expect(reference('sodium', 'male', 60)!.value).toBe(1300);
+    for (const age of [19, 40, 51, 60, 70, 71, 90]) expect(reference('sodium', 'female', age)).toMatchObject({ value: 1500, ul: 2300 });   // 2019 DRI: one adequate intake for all adults
     expect(reference('magnesium', 'male', 40)).toMatchObject({ ul: 350, ulFromFood: false });
     expect(reference('b12', 'male', 40)!.ul).toBeUndefined();
   });

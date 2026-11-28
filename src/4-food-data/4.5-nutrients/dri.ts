@@ -1,7 +1,7 @@
 // 4.5 nutrients — daily reference amounts for adults (19+), by sex and age band, as data.
 // Source: National Academies of Sciences, Engineering, and Medicine, Dietary Reference Intakes tables (RDA/AI and Tolerable Upper
 // Intake Levels); sodium and potassium from the 2019 DRI report; cross-check: NIH Office of Dietary Supplements fact sheets.
-// STATUS: values to be verified by the checker (row by row) before release. Pregnancy and lactation are not covered.
+// STATUS: values checked against the National Academies DRI tables (2026-11-28, controller); pregnancy and lactation not covered.
 import type { MicroKey } from '../../0-core/0.1-data-model/index';
 
 export type Sex = 'male' | 'female';
@@ -43,7 +43,7 @@ export const DRI: Record<MicroKey, Entry> = {
   sodium: {
     type: 'AI', ulFromFood: true, lowMatters: false,
     note: 'adequate intake; the 2,300 mg limit is the Chronic Disease Risk Reduction level, not a tolerable upper intake level',
-    bands: age('any', [[19, 50, 1500, 2300], [51, 70, 1300, 2300], [71, 200, 1200, 2300]]),
+    bands: ALL(1500, 2300),
   },
   omega3: {
     type: 'AI', ulFromFood: false, lowMatters: true,
