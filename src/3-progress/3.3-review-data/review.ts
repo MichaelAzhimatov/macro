@@ -19,6 +19,7 @@ export interface ReviewData {
   previous: Period;
   weight: WeightTrend & { to: string };     // ends today, unlike the food windows
   flagsSummary: Record<string, number>;     // "nutrient:direction:window" -> review days raised
+  skipped: number;                          // input days ignored: invalid date, or overwritten by a later duplicate
   notes: { date: string; text: string }[];
   lifts: never[];                           // placeholder until 3.2
 }
@@ -43,8 +44,9 @@ function period(byDate: Day[], from: string, to: string): Period {
   const base = { from, to, daysLogged: done.length, sessions: inside.filter((d) => d.session).length };
   if (!done.length) return { ...base, avg: null, shares: null, itemised: null };
   const totals = done.map(dayTotals);
-  const avg = Object.fromEntries(KEYS.map((k) => [k, r1(totals.reduce((s, t) => s + t[k], 0) / done.length)])) as unknown as Macros;
-  const kcal = { protein: avg.protein * 4, carb: avg.carb * 4, fat: avg.fat * 9 };
+  const mean = (k: keyof Macros) => totals.reduce((s, t) => s + t[k], 0) / done.length;   // unrounded
+  const avg = Object.fromEntries(KEYS.map((k) => [k, r1(mean(k))])) as unknown as Macros;
+  const kcal = { protein: mean('protein') * 4, carb: mean('carb') * 4, fat: mean('fat') * 9 };
   const sum = kcal.protein + kcal.carb + kcal.fat;
   const pct = (n: number) => Math.round((n / sum) * 100);
   return {
@@ -80,6 +82,7 @@ export function reviewData(days: Day[], targets: Targets, today: string, window 
     previous: period(sorted, addDays(from, -window), addDays(from, -1)),
     weight: { ...weightTrend(sorted, window, today), to: today },
     flagsSummary: summariseFlags(sorted, targets, from, to),
+    skipped: days.length - sorted.length,
     notes: sorted.filter((d) => d.date >= from && d.date <= to && typeof d.notes === 'string' && d.notes.trim())
       .map((d) => ({ date: d.date, text: d.notes.trim() })),
     lifts: [],
