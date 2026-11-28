@@ -4,7 +4,7 @@ import type { Day, Targets } from '../0.1-data-model';
 import type { Backend, FoodsRecord, Store } from './store';
 import { foodsReader, targetsReader, listReader } from './readers';
 import { journal } from './journal';
-import { KEY, copyAside, makeIo } from './io';
+import { KEY, copyAside, listKeys, makeIo } from './io';
 import { dayStore } from './day-store';
 import { DELETE_JUMP, mergeDay, mergeFoods, mergeTargets, normKey, type Revisioned } from './merge';
 import { stampDay, stampFoods, stampTargets } from './stamp';
@@ -60,9 +60,15 @@ export function localStore(backend: Backend = globalThis.localStorage): Store {
     loadList: (name, validate) => io.load(`macro.v1.${name}`, listReader(validate), []),
     saveList: (name, items, validate) => io.save(`macro.v1.${name}`, listReader(validate), JSON.stringify(items)),
     preserve: (name) => copyAside(backend, `macro.v1.${name}`),
+    /** Every kept-aside copy of the named blobs. Days are one key each (`day.<date>`), so asking for 'days' finds those too. */
     kept: (names) => {
       const out: Record<string, string> = {};
-      for (const name of names) for (let n = 0, v = backend.getItem(`macro.v1.${name}.corrupt.0`); v !== null; v = backend.getItem(`macro.v1.${name}.corrupt.${++n}`)) out[`${name}.corrupt.${n}`] = v;
+      const wanted = (name: string) => names.includes(name) || (names.includes('days') && /^day\.\d{4}-\d{2}-\d{2}$/.test(name));
+      for (const key of listKeys(backend)) {
+        const m = /^macro\.v1\.(.+)\.corrupt\.\d+$/.exec(key);
+        const raw = m && wanted(m[1]!) ? backend.getItem(key) : null;
+        if (raw !== null) out[key.slice('macro.v1.'.length)] = raw;
+      }
       return out;
     },
     dirty: () => j.read().dirty,

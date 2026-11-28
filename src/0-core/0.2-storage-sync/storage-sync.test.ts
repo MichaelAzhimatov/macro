@@ -175,3 +175,24 @@ describe('preserving unreadable blobs on a fresh store (no load first)', () => {
     expect(b.getItem('macro.v1.targets.corrupt.0')).toBeNull();
   });
 });
+
+describe('0.2 kept copies of damaged days', () => {
+  it('kept("days") finds a day kept aside under its own key, and the blob ones too', () => {
+    const b = memoryBackend();
+    b.setItem('macro.v1.day.2026-11-28', '{broken day');
+    b.setItem('macro.v1.days.corrupt.0', 'old blob');
+    const s = localStore(b);
+    expect(s.loadDays()).toEqual([]);
+    s.saveDay({ ...emptyDay('2026-11-28'), notes: 'fresh' });   // saving over the unreadable day keeps a copy
+    expect(b.getItem('macro.v1.day.2026-11-28.corrupt.0')).toBe('{broken day');
+    expect(s.kept(['days'])).toEqual({ 'day.2026-11-28.corrupt.0': '{broken day', 'days.corrupt.0': 'old blob' });
+  });
+  it('only returns the kinds asked for', () => {
+    const b = memoryBackend();
+    b.setItem('macro.v1.day.2026-11-28.corrupt.0', 'x');
+    b.setItem('macro.v1.foods.corrupt.0', 'y');
+    expect(localStore(b).kept(['foods'])).toEqual({ 'foods.corrupt.0': 'y' });
+    expect(localStore(b).kept(['targets'])).toEqual({});
+  });
+});
+
