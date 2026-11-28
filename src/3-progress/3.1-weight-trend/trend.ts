@@ -12,23 +12,30 @@ export interface WeightTrend {
 
 const DAY = 86_400_000;
 const dayNo = (iso: string) => Math.floor(Date.parse(iso + 'T00:00:00Z') / DAY);
-const round1 = (n: number) => Math.round(n * 10) / 10;
-const mean = (r: { lb: number }[]) => (r.length ? round1(r.reduce((s, x) => s + x.lb, 0) / r.length) : null);
+const validDate = (s: unknown): s is string =>
+  typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
+const round1 = (n: number) => Math.round(n * 10) / 10 + 0;   // + 0 avoids -0
+const avg = (r: { lb: number }[]) => (r.length ? r.reduce((s, x) => s + x.lb, 0) / r.length : null);
+const r1 = (n: number | null) => (n === null ? null : round1(n));
 
 /** Windows are by calendar date: current = (today − window, today], previous = the window before. */
 export function weightTrend(days: Day[], window = 14, today?: string): WeightTrend {
-  const end = dayNo(today ?? days[days.length - 1]?.date ?? '');
-  const all = days
-    .filter((d) => typeof d?.weight?.lb === 'number' && d.weight.lb > 0)
-    .map((d) => ({ date: d.date, lb: d.weight.lb as number, n: dayNo(d.date) }));
-  const inRange = (lo: number, hi: number) => all.filter((r) => r.n > lo && r.n <= hi);
+  const dated = days.filter((d) => validDate(d?.date));
+  const end = dayNo(today ?? dated.reduce((m, d) => (d.date > m ? d.date : m), ''));
+  const byDate = new Map<string, { date: string; lb: number }>();   // later entry wins
+  for (const d of dated) {
+    const lb = d.weight?.lb;
+    if (typeof lb === 'number' && Number.isFinite(lb) && lb > 0) byDate.set(d.date, { date: d.date, lb });
+  }
+  const all = [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const inRange = (lo: number, hi: number) => all.filter((r) => dayNo(r.date) > lo && dayNo(r.date) <= hi);
   const cur = inRange(end - window, end);
   const prev = inRange(end - 2 * window, end - window);
-  const m = mean(cur), pm = mean(prev);
+  const m = avg(cur), pm = avg(prev);
   return {
-    readings: cur.map(({ date, lb }) => ({ date, lb })),
-    mean: m, count: cur.length,
-    previousMean: pm, previousCount: prev.length,
+    readings: cur,
+    mean: r1(m), count: cur.length,
+    previousMean: r1(pm), previousCount: prev.length,
     change: m !== null && pm !== null ? round1(m - pm) : null,
   };
 }

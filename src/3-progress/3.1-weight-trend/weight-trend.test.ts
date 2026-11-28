@@ -46,6 +46,29 @@ describe('3.1 weightTrend', () => {
   });
 });
 
+describe('3.1 input hardening', () => {
+  it('defaults today to the latest date, not the last array element', () => {
+    const t = weightTrend([d(iso(5), 181), d(iso(9), 180), d(iso(2), 190)], 3);
+    expect(t.readings).toEqual([{ date: iso(9), lb: 180 }]);
+  });
+
+  it('computes change from unrounded means', () => {
+    const t = weightTrend([d(iso(0), 180.04), d(iso(1), 179.96)], 1);
+    expect(t).toMatchObject({ mean: 180, previousMean: 180, change: -0.1 });
+  });
+
+  it('skips impossible dates and non-finite weights', () => {
+    const t = weightTrend([d('2026-02-30', 150), d(iso(0), Infinity), d(iso(1), 180)], 14);
+    expect(t.count).toBe(1);
+    expect(t.readings).toEqual([{ date: iso(1), lb: 180 }]);
+  });
+
+  it('counts a duplicated date once, the later entry winning', () => {
+    const t = weightTrend([d(iso(0), 190), d(iso(0), 180)], 14);
+    expect(t).toMatchObject({ count: 1, mean: 180 });
+  });
+});
+
 describe('3.1 enoughReadings', () => {
   it('needs at least min readings in the window', () => {
     const t = weightTrend(run(0, 13, (i) => (i < 2 ? null : 180)), 14);
