@@ -1,5 +1,6 @@
 // 6.7 my-foods — pure form logic: label numbers (per 100 g or per item) to and from a Food
 import type { Food, Macros, Provenance } from '../../0-core/0.1-data-model';
+import { toFood as usdaToFood, type UsdaRow } from '../../4-food-data/4.1-usda/4.1.2-client';
 import { validateFoods } from '../../1-nutrition/1.2-food-table';
 
 const NUMS = ['cal', 'protein', 'carb', 'fat', 'sugar', 'fiber'] as const;
@@ -16,6 +17,10 @@ export const blankForm = (key = ''): FormValues =>
 export const sourceOptions = (old?: Food): Provenance[] =>
   old?.source === 'usda' ? ['label', 'measured', 'reference', 'usda'] : ['label', 'measured', 'reference'];
 
+/** Where an imported food came from; `missing` names the nutrients USDA did not report. */
+export interface UsdaOrigin { fdc_id: number; barcode?: string; missing?: string[] }
+export interface UsdaDraft { values: FormValues; missing: string[]; origin: UsdaOrigin }
+
 const clean = (x: number) => String(+x.toFixed(4));
 
 export function fromFood(f: Food): FormValues {
@@ -28,8 +33,17 @@ const PLAIN = /^-?(\d+(\.\d*)?|\.\d+)$/;   // plain decimals only: no hex, expon
 const six = (x: number) => Number(x.toPrecision(6));
 const squash = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 
-/** A Food ready to save, or the first problem in plain words (1.2's own checks included). */
-export function toFood(v: FormValues, old?: Food): { food: Food } | { error: string } {
+/** A USDA search result as an add-food form: per 100 g numbers, nutrients USDA did not report left blank. */
+export function fromUsda(row: UsdaRow): UsdaDraft {
+  const { food, missing } = usdaToFood(row, squash(row.name).slice(0, 80));
+  const values = fromFood(food);
+  for (const m of missing) values[m as (typeof NUMS)[number]] = '';
+  const barcode = row.barcode && /^\d{6,14}$/.test(row.barcode) ? { barcode: row.barcode } : {};
+  return { values, missing, origin: { fdc_id: row.fdc_id, ...barcode, missing } };
+}
+
+/** A Food ready to save, or the first problem in plain words (1.2's own checks included). `origin` marks a USDA import. */
+export function toFood(v: FormValues, old?: Food, origin?: UsdaOrigin): { food: Food } | { error: string } {
   const key = squash(v.key);
   if (!key) return { error: 'Give the food a name.' };
   const shown = old ? fromFood(old) : null;
@@ -46,10 +60,14 @@ export function toFood(v: FormValues, old?: Food): { food: Food } | { error: str
   const bare = v.per === 'g' && bareText !== '' ? Number(bareText) : undefined;
   if (bareText !== '' && v.per === 'g' && !(PLAIN.test(bareText) && bare! > 0)) return { error: 'Bare grams must be a number above 0.' };
   const aliases = v.aliases.split(',').map(squash).filter(Boolean);
-  if (v.source === 'usda' && old?.source !== 'usda') return { error: 'usda is set only by the USDA import.' };
+  if (v.source === 'usda' && old?.source !== 'usda' && !origin) return { error: 'usda is set only by the USDA import.' };
+  const blanks = (origin?.missing ?? []).filter((m) => v[m as (typeof NUMS)[number]]?.trim() === '');
+  const note = blanks.length ? `USDA did not report ${blanks.join(', ')} (counted as 0)` : old?.note;
+  const ids = origin ?? old;   // a USDA import, or the ids an imported food already carries
   const food: Food = {
     key, per: v.per, macros, source: v.source,
-    ...(bare ? { bare } : {}), ...(aliases.length ? { aliases } : {}), ...(old?.note ? { note: old.note } : {}),
+    ...(bare ? { bare } : {}), ...(aliases.length ? { aliases } : {}), ...(note ? { note } : {}),
+    ...(ids?.fdc_id ? { fdc_id: ids.fdc_id } : {}), ...(ids?.barcode ? { barcode: ids.barcode } : {}),
   };
   const [first] = validateFoods([food], []).errors;
   return first ? { error: first.replace('food table: ', '') } : { food };
@@ -65,4 +83,10 @@ export function listLine(f: Food): string {
 export function filterFoods(foods: Food[], query: string): Food[] {
   const q = query.trim().toLowerCase();
   return q ? foods.filter((f) => [f.key, ...(f.aliases ?? [])].some((n) => n.toLowerCase().includes(q))) : foods;
+}
+
+/** One result line: calories and protein per 100 g, then the product's serving when USDA has one. */
+export function usdaLine(r: UsdaRow): string {
+  const serving = r.serving_text ?? (r.serving_g ? `${g1(r.serving_g)} g` : '');
+  return `${Math.round(r.cal)} cal · ${g1(r.protein)} g protein · per 100 g${serving ? ` · serving ${serving}` : ''}`;
 }

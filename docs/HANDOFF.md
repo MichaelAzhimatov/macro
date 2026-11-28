@@ -43,7 +43,7 @@ Last updated: 2026-11-28.
 
 ## 3. State at handoff
 
-`main`: 28 blocks done, 362 tests green, app builds (see BLOCKS.md).
+`main`: 30 blocks done, 460 tests green, app builds (see BLOCKS.md).
 
 Home side (done on main): log box, Log screen (today + history with tap-to-expand day
 detail), My foods, onboarding with starting targets, Review / Health / Progress screens,
@@ -54,10 +54,10 @@ In progress (branches pushed to GitHub as `lane-a` … `lane-d`):
 
 | Lane | Branch | Work | Status |
 |---|---|---|---|
-| A | lane-a | 2.1 exercise library (656 public-domain + 8 own), 2.2 routines | Built; last pass on name matching (private check: 49 of 66 real names resolve) |
+| A | lane-a | 2.1/2.2 merged; next 3.2 lift progress (+ Smith qualifier fix) | Planning |
 | C | lane-c | **Sync redesign** (meal ids, tombstones, revs, If-Match), seeded multi-device simulation test as the acceptance gate; then 2.4 rest timer (plan approved) | Building; uncommitted work in the lane |
 | D | lane-d | Merged to main (0.4 sync server, 4.1.1 USDA API, 5.1 connector) | Free for next task |
-| B | lane-b | — | Merged; free for the next task |
+| B | lane-b | 2.3 live session, then 6.4 Workout page | Planning |
 
 ## 4. Decisions already made (do not re-open without the owner)
 
@@ -81,7 +81,7 @@ In progress (branches pushed to GitHub as `lane-a` … `lane-d`):
 1. (done) Lane D: 0.4 + 4.1.1 + 5.1 merged after three security rounds.
 2. Lane C: sync redesign passes the simulation (50 seeds in CI, 1000 locally), checker
    review, merge. Then wire sync into the app (settings screen: server URL + key, status).
-3. Lane A: finish exercise matching, merge 2.1/2.2.
+3. (done) Lane A: 2.1/2.2 merged (private check: 52 exact all correct, 11 suggested, 3 multi-exercise unresolved).
 4. Workout side: 2.3 live session, 6.4 Workout page (routines → exercise screen → one-line
    sets prefilled from last time → rest timer → finish), 2.5 progression, 3.2 lift progress.
 5. Deploy (needs the owner's free Cloudflare account): follow docs/DEPLOY.md, then add the

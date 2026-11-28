@@ -1,7 +1,8 @@
 // 6.7 my-foods — tests for the pure form logic (no DOM)
 import { describe, expect, it } from 'vitest';
 import type { Food } from '../../0-core/0.1-data-model';
-import { blankForm, filterFoods, fromFood, listLine, sourceOptions, toFood, type FormValues } from './index';
+import type { UsdaRow } from '../../4-food-data/4.1-usda/4.1.2-client';
+import { blankForm, filterFoods, fromFood, fromUsda, listLine, usdaLine, sourceOptions, toFood, type FormValues } from './index';
 
 const form = (o: Partial<FormValues> = {}): FormValues =>
   ({ ...blankForm(), key: 'Honey', cal: '304', protein: '0.3', carb: '82', sugar: '82', ...o });
@@ -107,5 +108,55 @@ describe('6.7 precision and strictness', () => {
     expect(err(form({ bare: '0x10' }))).toMatch(/bare/i);
     expect(err(form({ bare: '1e2' }))).toMatch(/bare/i);
     expect(ok(form({ cal: ' 12.5 ', fat: '.5' })).macros.fat).toBe(0.005);
+  });
+});
+
+describe('6.7 fromUsda', () => {
+  const row: UsdaRow = { fdc_id: 2756285, name: 'Chobani  Yogurt, Greek, BLENDED', brand: 'Chobani', barcode: '00818290019592', dataset: 'branded',
+    category: 'Yogurt', serving_g: 150, serving_text: '1 CONTAINER', usda_date: '2026-04-23', cal: 93.3333, protein: 7.3333, carb: 12, fat: 1.6667, sugar: null, fiber: null, kind: 'branded' };
+
+  it('prefills a per 100 g form from the USDA numbers, with the name as the key', () => {
+    const d = fromUsda(row);
+    expect(d.values).toMatchObject({ key: 'chobani yogurt, greek, blended', per: 'g', source: 'usda', cal: '93.3333', protein: '7.3333', carb: '12', fat: '1.6667', aliases: '' });
+    expect(d.origin).toEqual({ fdc_id: 2756285, barcode: '00818290019592', missing: ['sugar', 'fiber'] });
+  });
+  it('leaves what USDA did not report blank and names it', () => {
+    const d = fromUsda(row);
+    expect([d.values.sugar, d.values.fiber]).toEqual(['', '']);
+    expect(d.missing).toEqual(['sugar', 'fiber']);
+  });
+  it('drops a barcode that is not 6 to 14 digits rather than failing the save', () => {
+    expect(fromUsda({ ...row, barcode: 'n/a' }).origin).not.toHaveProperty('barcode');
+    expect(fromUsda({ ...row, barcode: null }).origin).not.toHaveProperty('barcode');
+  });
+  it('saves as a usda food per gram, keeping fdc_id and barcode, and notes the blanks it counted as 0', () => {
+    const d = fromUsda(row);
+    const r = toFood(d.values, undefined, d.origin);
+    if ('error' in r) throw new Error(r.error);
+    expect(r.food).toMatchObject({ key: 'chobani yogurt, greek, blended', per: 'g', source: 'usda', fdc_id: 2756285, barcode: '00818290019592' });
+    expect(r.food.macros.cal).toBeCloseTo(0.933333);
+    expect(r.food.macros).toMatchObject({ sugar: 0, fiber: 0 });
+    expect(r.food.note).toBe('USDA did not report sugar, fiber (counted as 0)');
+  });
+  it('writes no note for blanks the user filled in from the label', () => {
+    const d = fromUsda(row);
+    const r = toFood({ ...d.values, sugar: '9', fiber: '0.5' }, undefined, d.origin);
+    if ('error' in r) throw new Error(r.error);
+    expect(r.food.note).toBeUndefined();
+    expect(r.food.macros).toMatchObject({ sugar: 0.09, fiber: 0.005 });
+  });
+  it('still refuses source usda for a hand-typed food, and keeps ids when editing an imported one', () => {
+    expect(err(form({ source: 'usda' }))).toMatch(/only by the USDA import/);
+    const old: Food = { key: 'skyr', per: 'g', macros: { cal: 0.6, protein: 0.1, carb: 0.04, fat: 0, sugar: 0.04, fiber: 0 }, source: 'usda', fdc_id: 77, barcode: '00818290019592' };
+    expect(ok({ ...fromFood(old), protein: '11' }, old)).toMatchObject({ fdc_id: 77, barcode: '00818290019592', source: 'usda' });
+  });
+});
+
+describe('6.7 usdaLine', () => {
+  const base = { fdc_id: 1, name: 'x', brand: null, barcode: null, dataset: 'sr_legacy', category: null, serving_g: null, serving_text: null, usda_date: '2018-04-01', cal: 93.3333, protein: 7.3333, carb: 1, fat: 1, sugar: 1, fiber: 1, kind: 'generic' as const };
+  it('shows calories and protein per 100 g, plus the serving when there is one', () => {
+    expect(usdaLine(base)).toBe('93 cal · 7.3 g protein · per 100 g');
+    expect(usdaLine({ ...base, serving_text: '1 CONTAINER', serving_g: 150 })).toBe('93 cal · 7.3 g protein · per 100 g · serving 1 CONTAINER');
+    expect(usdaLine({ ...base, serving_g: 150 })).toBe('93 cal · 7.3 g protein · per 100 g · serving 150 g');
   });
 });

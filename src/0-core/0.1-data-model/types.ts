@@ -23,6 +23,8 @@ export interface Food {
   bare?: number;          // grams assumed when named without a quantity ("tomato")
   note?: string;
   rev?: number;           // bumped on each edit (sync)
+  fdc_id?: number;        // USDA FoodData Central id, when the numbers came from there
+  barcode?: string;       // digits only, as printed (UPC/EAN)
 }
 
 /** A named standard meal that expands to an ingredient list. */

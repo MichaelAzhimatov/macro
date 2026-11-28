@@ -83,6 +83,13 @@ describe('1.2 food table', () => {
     expect(validateFoods([{ ...base, note: long(500) }], []).errors).toEqual([]);
   });
 
+  it('accepts an FDC id and a barcode, rejects nonsense ones', () => {
+    const base = FOODS[0]!;
+    expect(validateFoods([{ ...base, fdc_id: 2756285, barcode: '00818290019592' }], []).errors).toEqual([]);
+    for (const bad of [{ fdc_id: 0 }, { fdc_id: 1.5 }, { fdc_id: '7' as unknown as number }, { barcode: '12345' }, { barcode: '1234567890123456' }, { barcode: 'abc12345' }])
+      expect(validateFoods([{ ...base, ...bad }], []).errors[0], JSON.stringify(bad)).toMatch(/fdc_id|barcode/);
+  });
+
   it('validateFoods drops bad and duplicate entries instead of throwing', () => {
     const [chicken, oats, milk] = [FOODS[0]!, FOODS[3]!, FOODS[4]!];
     const r = validateFoods(
