@@ -1,0 +1,31 @@
+// 6.3 home-page — the Home cover: highlights, action items, and six section cards
+import type { ComponentChildren } from 'preact';
+import { Card, Flag, Heading, Label, Stat } from '../6.0-design/index';
+import { homeSummary, type HomeInput } from './summary';
+
+export interface HomeProps extends HomeInput {
+  logBox: ComponentChildren;     // slot: the 6.2 log box
+  onWorkout: () => void;
+}
+
+export function HomePage({ logBox, onWorkout, ...input }: HomeProps) {
+  const s = homeSummary(input);
+  const cards: [string, string, (() => void)?][] = [
+    ['1 Today', s.cards.today], ['2 Workout', s.cards.workout, onWorkout], ['3 Plan', s.cards.plan],
+    ['4 Review', s.cards.review], ['5 Health', s.cards.health], ['6 Progress', s.cards.progress],
+  ];
+  return (
+    <main>
+      <Heading>Home</Heading>
+      {logBox}
+      <Stat value={String(s.calLeft)} caption="cal left" over={s.calLeft < 0} />
+      <Stat value={String(s.proteinLeft)} caption="protein left" over={s.proteinLeft < 0} />
+      <Label>{s.weightLine} · goal: {s.goal}</Label>
+      {s.flags.map((f) => <Flag key={f}>{f}</Flag>)}
+      {s.actions.map((a) => <Label key={a}>{a}</Label>)}
+      {cards.map(([title, line, tap]) => (
+        <Card key={title} onTap={tap}><Heading>{title}</Heading><Label>{line}</Label></Card>
+      ))}
+    </main>
+  );
+}
