@@ -1,7 +1,7 @@
-// 6.6 today-screen — tests for the pure logic (the component is not rendered: no jsdom)
+// 6.10 day-detail — tests for meal line and the six rows
 import { describe, expect, it } from 'vitest';
 import type { Meal, Targets } from '../../0-core/0.1-data-model/index';
-import { mealMeta, todayRows } from './index';
+import { mealMeta, todayRows } from './rows';
 
 const T: Targets = { cal: 2000, protein: 100, carb: 200, fat: 70, sugarMax: 40, fiberMin: 30 };
 const meal = (o: Partial<Meal> = {}): Meal => ({ at: '08:00', name: 'oats', cal: 300, protein: 10, carb: 50, fat: 5, sugar: 1, fiber: 4, q: 100, ...o });

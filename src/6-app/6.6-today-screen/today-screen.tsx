@@ -3,25 +3,31 @@ import { useState } from 'preact/hooks';
 import type { Meal } from '../../0-core/0.1-data-model/index';
 import { validWeight, type Snapshot } from '../6.5-app-state/index';
 import { Button, Card, Flag, Heading, Label, Row, Stat, StatGrid, TextBox } from '../6.0-design/index';
-import { mealMeta, todayRows } from './today-logic';
+import { DayDetail, mealMeta, todayRows } from '../6.10-day-detail/index';
+import { historyRows } from './history';
 
 interface Props {
   snapshot: Snapshot;
   onBack: () => void;
   onDelete: (index: number, meal: Meal) => boolean;   // false when the meal changed elsewhere
   onWeigh: (lb: number) => void;
+  onMyFoods: () => void;
+  onTargets: () => void;
 }
 
-export function TodayScreen({ snapshot: s, onBack, onDelete, onWeigh }: Props) {
+export function TodayScreen({ snapshot: s, onBack, onDelete, onWeigh, onMyFoods, onTargets }: Props) {
   const [sure, setSure] = useState<number | null>(null);   // meal index waiting for its second tap
   const [bad, setBad] = useState(false);
   const [stale, setStale] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);   // history day shown in full
   const day = s.days.find((d) => d.date === s.today);
   const meals = day?.meals ?? [];
+  const history = historyRows(s.days, s.today);
   return (
     <main>
       <Button ghost onTap={onBack}>← Home</Button>
-      <Heading>Today</Heading>
+      <Heading>Log</Heading>
+      <div><Button ghost onTap={onMyFoods}>My foods</Button> <Button ghost onTap={onTargets}>Targets</Button></div>
       <StatGrid>
         {todayRows(meals, s.targets).map((r) => (
           <Stat key={r.name} value={String(r.left)} caption={`${r.name} left · of ${r.target}`} over={r.over} />
@@ -45,6 +51,14 @@ export function TodayScreen({ snapshot: s, onBack, onDelete, onWeigh }: Props) {
         onWeigh(lb);
       }} />
       {bad && <Flag>Enter a weight between 50 and 700 lb</Flag>}
+      <Heading>History</Heading>
+      {history.length === 0 && <div><Label>No earlier days yet</Label></div>}
+      {history.map((h) => (
+        <Card key={h.date} onTap={() => setOpen(open === h.date ? null : h.date)}>
+          <Row text={`${open === h.date ? '▾' : '▸'} ${h.date}`} meta={h.meta} />
+          {open === h.date && <DayDetail day={h.day} targets={s.targets} />}
+        </Card>
+      ))}
     </main>
   );
 }

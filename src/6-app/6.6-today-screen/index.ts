@@ -1,3 +1,3 @@
 // 6.6 today-screen — public door
 export { TodayScreen } from './today-screen';
-export { mealMeta, todayRows } from './today-logic';
+export { historyRows } from './history';
