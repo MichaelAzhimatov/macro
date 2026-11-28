@@ -103,3 +103,12 @@ export const Split = ({ protein, carb, fat }: { protein: number; carb: number; f
     <div class="split-key"><span class="p">Protein {protein}%</span><span class="c">Carbs {carb}%</span><span class="f">Fat {fat}%</span></div>
   </div>
 );
+
+/** A group of related pieces with even spacing inside and a gap around it. */
+export const Block = ({ children }: Kids) => <div class="block">{children}</div>;
+
+/** Meters laid out two per row. */
+export const Meters = ({ children }: Kids) => <div class="meters">{children}</div>;
+
+/** A heading with a small action on the right (e.g. "Home" + Settings). */
+export const HeadRow = ({ children }: Kids) => <div class="head-row">{children}</div>;
