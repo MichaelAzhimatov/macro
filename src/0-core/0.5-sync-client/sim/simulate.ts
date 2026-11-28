@@ -2,8 +2,8 @@
 import { localStore, memoryBackend } from '../../0.2-storage-sync';
 import type { Store } from '../../0.2-storage-sync';
 import { importJson } from '../../0.3-import-export';
-import { fakeServer, realServer, type SimServer } from './servers';
-import { connectorOps } from './connector';
+import { fakeServer, type SimServer } from './servers';
+import type { Rng } from './prng';
 import { listOk, network } from './net';
 import { rng } from './prng';
 import { operations, oracle, type Oracle } from './ops';
@@ -49,18 +49,26 @@ function judge(s: Store, o: Oracle): string[] {
   return bad;
 }
 
-/** `server`: my model of 0.4 ('fake'), the same without the header checks ('lax'), or the real 0.4 handler and the real 5.1 write path ('real'). */
-export type Mode = 'fake' | 'lax' | 'real';
+/** What a run talks to: a server, the phones, and optionally more operations (e.g. the real connector) that replace some of ours. */
+export interface SimEnv {
+  server: SimServer;
+  devices: string[];
+  extra?: (rand: Rng, o: Oracle, nextId: () => number) => { table: Record<string, () => Promise<void>>; names: string[] };
+  drop?: string[];
+  label: string;
+}
+/** My own model of 0.4 ('fake'), or the same without the header checks ('lax'). */
+export const fakeEnv = (strict = true): SimEnv => ({ server: fakeServer(strict), devices: ['A', 'B', 'C', 'D'], label: strict ? 'fake' : 'lax' });
 
-export async function simulate(seed: number, steps = 300, mode: Mode = 'fake'): Promise<string[]> {
-  const rand = rng(seed), server: SimServer = mode === 'real' ? realServer() : fakeServer(mode === 'fake'), o = oracle();
+export async function simulate(seed: number, steps: number, env: SimEnv): Promise<string[]> {
+  const rand = rng(seed), { server } = env, o = oracle();
   const net = network(server, rand);
   const base = Date.parse('2030-03-05T00:00:00Z');
-  for (const n of mode === 'real' ? ['A', 'B', 'C'] : ['A', 'B', 'C', 'D']) net.addDevice(n, base);
+  for (const n of env.devices) net.addDevice(n, base);
   let id = 0;
   const ops = operations(rand, o, server, () => ++id);
-  const conn = mode === 'real' ? connectorOps(rand, o, server, () => ++id) : null;
-  const names = conn ? [...ops.names.filter((n) => n !== 'coach'), ...conn.names] : ops.names;
+  const conn = env.extra?.(rand, o, () => ++id) ?? null;
+  const names = conn ? [...ops.names.filter((n) => !env.drop?.includes(n)), ...conn.names] : ops.names;
   const log: string[] = [];
   const step = async () => {
     const r = rand.next(), dev = rand.pick(net.devices)!;
@@ -82,5 +90,5 @@ export async function simulate(seed: number, steps = 300, mode: Mode = 'fake'): 
   const view = serverView(await server.rows()), want = canon(view), bad: string[] = [];
   for (const d of net.devices) if (canon(d.store) !== want) bad.push(`${d.name} differs from the server`);
   bad.push(...judge(view, o));
-  return bad.length ? [`seed ${seed} (${mode}):`, ...bad.slice(0, 6), `last steps: ${log.slice(-12).join(' | ')}`] : [];
+  return bad.length ? [`seed ${seed} (${env.label}):`, ...bad.slice(0, 6), `last steps: ${log.slice(-12).join(' | ')}`] : [];
 }
