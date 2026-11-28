@@ -34,7 +34,7 @@ describe('localStore days', () => {
     expect(s.loadDays()).toEqual([]);
     expect(s.problems()[0]).toContain('days');
     s.saveDay(emptyDay('2030-01-01'));
-    expect(b.getItem('macro.v1.days.corrupt')).toBe('{broken');
+    expect(b.getItem('macro.v1.days.corrupt.0')).toBe('{broken');
   });
   it('keeps good days when one record is bad, and reports it', () => {
     const b = memoryBackend();
@@ -101,7 +101,7 @@ describe('generic lists', () => {
     expect(s.loadList('health', validate)).toEqual([{ id: 'a' }]);
     expect(s.problems()).toEqual(['macro.v1.health: bad row']);
     s.saveList('health', [{ id: 'a' }]);
-    expect(b.getItem('macro.v1.health.corrupt')).toBe(JSON.stringify([{ id: 'a' }, 5]));
+    expect(b.getItem('macro.v1.health.corrupt.0')).toBe(JSON.stringify([{ id: 'a' }, 5]));
     expect(s.problems()).toEqual(['macro.v1.health: bad row']);
   });
   it('reports unparseable JSON', () => {
@@ -110,5 +110,35 @@ describe('generic lists', () => {
     const s = localStore(b);
     expect(s.loadList('actions', validate)).toEqual([]);
     expect(s.problems()).toHaveLength(1);
+  });
+});
+
+describe('preserving unreadable blobs on a fresh store (no load first)', () => {
+  const cases: [string, (s: ReturnType<typeof localStore>) => void][] = [
+    ['macro.v1.days', (s) => s.saveDay(emptyDay('2030-01-01'))],
+    ['macro.v1.foods', (s) => s.saveFoods({ foods: [], composites: [] })],
+    ['macro.v1.targets', (s) => s.saveTargets(targets)],
+    ['macro.v1.review', (s) => s.saveList('review', [])],
+  ];
+  it.each(cases)('%s keeps a copy of garbage, and each later corruption too', (key, save) => {
+    const b = memoryBackend();
+    b.setItem(key, '{broken');
+    save(localStore(b));
+    expect(b.getItem(`${key}.corrupt.0`)).toBe('{broken');
+    expect(b.getItem(key)).not.toBe('{broken');
+    b.setItem(key, '{broken again');
+    save(localStore(b));
+    expect(b.getItem(`${key}.corrupt.0`)).toBe('{broken');
+    expect(b.getItem(`${key}.corrupt.1`)).toBe('{broken again');
+  });
+  it('does not make copies of clean data', () => {
+    const b = memoryBackend();
+    const s = localStore(b);
+    s.saveDay(emptyDay('2030-01-01'));
+    s.saveDay(emptyDay('2030-01-02'));
+    s.saveTargets(targets);
+    s.saveTargets(targets);
+    expect(b.getItem('macro.v1.days.corrupt.0')).toBeNull();
+    expect(b.getItem('macro.v1.targets.corrupt.0')).toBeNull();
   });
 });
