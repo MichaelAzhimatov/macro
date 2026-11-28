@@ -6,8 +6,10 @@ Nothing here is automated, and no real ids or tokens ever go into git.
 1. **Log in:** `npx wrangler login`
 2. **Create two D1 databases** and note each `database_id` printed:
    `npx wrangler d1 create macro-data` and `npx wrangler d1 create macro-usda`
+3. **Create the OAuth store** (used by the Claude connector): `npx wrangler kv namespace create OAUTH_KV`, and note its `id`.
+   Also decide `PUBLIC_URL` (the Worker's own https origin) and `APP_TZ` (your IANA time zone).
 3. **Configure:** `cp wrangler.toml.template wrangler.toml`, then fill the `<PLACEHOLDERS>`
-   (worker name, the two database names and ids, `APP_ORIGIN` = the app's exact origin, no trailing slash).
+   (worker name, the two database names and ids, the KV id, `PUBLIC_URL`, `APP_TZ`, `APP_ORIGIN` = the app's exact origin, no trailing slash).
    `wrangler.toml` is git-ignored.
 4. **Create the user-data table:**
    `npx wrangler d1 execute macro-data --remote --file src/0-core/0.4-sync-server/schema.sql`
@@ -32,3 +34,11 @@ Nothing here is automated, and no real ids or tokens ever go into git.
   the same readers the app uses, stores it, and returns `updated_at`. Last write wins; merging is the client's job.
   Compare `updated_at` to detect that another device wrote in between.
 - `PUT` answers 422 with the reader's problems when nothing readable was sent; fixes the server had to make come back as `warnings`.
+
+## Connecting Claude (block 5.1)
+1. In claude.ai: Settings, Connectors, Add custom connector. Name it, and enter `https://<worker>/mcp` as the URL.
+   Leave the OAuth client fields empty (Claude registers itself).
+2. Click Connect. A page from your Worker asks for the owner token: paste the same `OWNER_TOKEN` and press Allow.
+3. Try "what have I eaten today?". Write tools (log_meal, log_weight, add_food, save_item) ask for confirmation in Claude unless you allow them.
+4. To revoke access: remove the connector in Claude, or delete the KV namespace entries (`OAUTH_KV`) and redeploy.
+Notes: the connector is stateless and has no UI; a meal logged here appears on the phone after its next sync pull.

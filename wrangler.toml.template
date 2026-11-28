@@ -3,9 +3,12 @@
 name = "<WORKER_NAME>"
 main = "src/worker.ts"
 compatibility_date = "2026-11-01"
+compatibility_flags = ["global_fetch_strictly_public"] # needed for Claude's client metadata documents
 
 [vars]
 APP_ORIGIN = "<https://YOUR-APP-ORIGIN>"
+PUBLIC_URL = "<https://YOUR-WORKER-ORIGIN>"   # this Worker's own https origin, no trailing slash
+APP_TZ = "<AREA/CITY>"                       # your IANA time zone, e.g. Europe/Berlin
 
 [[d1_databases]]
 binding = "DB"
@@ -16,3 +19,7 @@ database_id = "<USER_DATA_DB_ID>"
 binding = "USDA"
 database_name = "<USDA_DB_NAME>"
 database_id = "<USDA_DB_ID>"
+
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "<OAUTH_KV_ID>"

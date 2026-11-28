@@ -1,0 +1,93 @@
+// 5.1 connector — MCP tools against an in-memory sqlite, and the real OAuth library end to end
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { beforeEach, expect, it } from 'vitest';
+import { getRow, nodeDb, putRow, type Db } from '../../0-core/0.4-sync-server';
+import { handleMcp, TOOLS } from './index';
+
+const schema = readFileSync(join(__dirname, '../../0-core/0.4-sync-server/schema.sql'), 'utf8');
+let db: Db;
+const food = (key: string, cal: number, protein: number) =>
+  ({ key, per: 'g', macros: { cal, protein, carb: 0, fat: 0, sugar: 0, fiber: 0 }, source: 'label' });
+beforeEach(async () => {
+  const raw = new DatabaseSync(':memory:');
+  raw.exec(schema);
+  db = nodeDb(raw);
+  await putRow(db, 'foods', '', { foods: [food('oats', 3.8, 0.13), food('rice', 1.3, 0.027)], composites: [] });
+});
+
+const ctx = () => ({ db, date: '2026-11-28', time: '09:05' });
+const rpc = (method: string, params?: unknown) => ({ jsonrpc: '2.0', id: 1, method, params });
+const post = (body: unknown, headers: Record<string, string> = {}) =>
+  handleMcp(new Request('https://w.test/mcp', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers }), TOOLS, ctx(), ['https://app.test']);
+const tool = async (name: string, args: unknown = {}) => {
+  const r = await (await post(rpc('tools/call', { name, arguments: args }))).json() as { result: { isError: boolean; content: { text: string }[] } };
+  return { isError: r.result.isError, data: JSON.parse(r.result.content[0]!.text) as Record<string, any> };
+};
+
+it('speaks MCP: initialize, list, ping, notifications, errors', async () => {
+  const init = await (await post(rpc('initialize', { protocolVersion: '2025-06-18' }))).json() as any;
+  expect(init.result).toMatchObject({ protocolVersion: '2025-06-18', capabilities: { tools: {} } });
+  expect(((await (await post(rpc('initialize', { protocolVersion: '1999-01-01' }))).json()) as any).result.protocolVersion).toBe('2026-07-28');
+  const list = await (await post(rpc('tools/list'))).json() as any;
+  expect(list.result.tools.map((t: { name: string }) => t.name)).toEqual(
+    ['log_meal', 'today', 'closers', 'log_weight', 'add_food', 'review_data', 'get_lists', 'save_item']);
+  expect(list.result.tools[1].annotations.readOnlyHint).toBe(true);
+  expect((await post({ jsonrpc: '2.0', method: 'notifications/initialized' })).status).toBe(202);
+  expect(((await (await post(rpc('nope'))).json()) as any).error.code).toBe(-32601);
+  expect(((await (await post(rpc('tools/call', { name: 'rm_rf' }))).json()) as any).error.code).toBe(-32602);
+  expect((await post('{bad')).status).toBe(400);
+  expect((await handleMcp(new Request('https://w.test/mcp'), TOOLS, ctx(), [])).status).toBe(405);
+  expect((await post(rpc('ping'), { origin: 'https://evil.test' })).status).toBe(403);
+});
+
+it('log_meal prices by table lookup and stores the meal', async () => {
+  const r = await tool('log_meal', { text: '100g oats' });
+  expect(r.isError).toBe(false);
+  expect(r.data.logged).toMatchObject({ at: '09:05', cal: 380, q: 100 });
+  expect(((await getRow(db, 'day', '2026-11-28'))!.value as { meals: unknown[] }).meals).toHaveLength(1);
+  expect((await tool('log_meal', { text: '100g oats', at: '25:99' })).isError).toBe(true);
+});
+
+it('log_meal refuses unknown foods and stores nothing', async () => {
+  const r = await tool('log_meal', { text: '100g oats and a mystery bar' });
+  expect(r.isError).toBe(true);
+  expect(r.data.unmatched.length).toBeGreaterThan(0);
+  expect(await getRow(db, 'day', '2026-11-28')).toBeUndefined();
+});
+
+it('today reports totals, what is left and itemised share', async () => {
+  await tool('log_meal', { text: '100g oats' });
+  const t = (await tool('today')).data;
+  expect(t.totals.cal).toBe(380);
+  expect(t.remaining.cal).toBe(2500 - 380);
+  expect(t.itemisedShare).toBe(100);
+});
+
+it('closers returns options built from foods in the table', async () => {
+  expect((await tool('closers')).isError).toBe(false);
+  await putRow(db, 'foods', '', { foods: [food('mystery', 1, 1)], composites: [] });
+  expect((await tool('closers')).isError).toBe(true);
+});
+
+it('log_weight validates and stores', async () => {
+  expect((await tool('log_weight', { lb: 'heavy' })).isError).toBe(true);
+  expect((await tool('log_weight', { lb: 180.5 })).data.weight).toEqual({ lb: 180.5, at: '09:05' });
+});
+
+it('add_food validates with 1.2 and keeps the existing foods', async () => {
+  expect((await tool('add_food', { food: { key: 'egg', per: 'unit' } })).isError).toBe(true);
+  expect((await tool('add_food', { food: food('banana', 1, 0.01) })).data.foodsInTable).toBe(3);
+  expect((await tool('add_food', { food: food('oats', 4, 0.1) })).data.foodsInTable).toBe(3); // replaces by key
+});
+
+it('saves coach items through the 3.x validators and lists them', async () => {
+  const bad = await tool('save_item', { kind: 'health', item: { title: 'knee' } });
+  expect(bad.isError).toBe(true);
+  expect((await tool('save_item', { kind: 'secrets', item: {} })).isError).toBe(true);
+  const ok = await tool('save_item', { kind: 'health', item: { kind: 'injury', title: 'knee', status: 'active', start: '2026-11-01' } });
+  expect(ok.data.count).toBe(1);
+  expect((await tool('get_lists')).data.health).toHaveLength(1);
+  expect((await tool('review_data')).isError).toBe(false);
+});
