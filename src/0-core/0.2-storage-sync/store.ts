@@ -21,6 +21,8 @@ export interface Store {
   saveList<T>(name: string, items: T[], validate: (raw: unknown) => { items: T[]; errors: string[] }): void;
   /** Copy the blob stored under `name` (days, foods, targets or a list name) aside, so a save that drops entries loses nothing. */
   preserve(name: string): void;
+  /** The raw text of every copy kept aside (`<name>.corrupt.<n>`) for the given blob names, e.g. for a full export. */
+  kept(names: string[]): Record<string, string>;
   /** Everything unreadable found by loads so far, newest load per kind. */
   problems(): string[];
 }

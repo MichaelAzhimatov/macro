@@ -47,3 +47,17 @@ export function removeMeal(days: Day[], date: string, index: number, expected: M
   const day = { ...old, meals: old.meals.filter((_, i) => i !== index) };
   return { days: put(days, day), day };
 }
+
+/** Imported weigh-ins pass the same check as a typed one (50-700 lb); a day with one outside is kept without its weight and a warning says so. */
+export function cleanWeights(days: Day[]): { days: Day[]; warnings: string[] } {
+  const warnings: string[] = [];
+  const out = days.map((d) => {
+    if (d.weight.lb === null) return d;
+    const v = validWeight(d.weight.lb);
+    if (v !== null) return v === d.weight.lb ? d : { ...d, weight: { ...d.weight, lb: v } };
+    warnings.push(`${d.date}: weight ${d.weight.lb} not imported (outside 50–700 lb)`);
+    return { ...d, weight: { lb: null, at: null } };
+  });
+  return { days: out, warnings };
+}
+
