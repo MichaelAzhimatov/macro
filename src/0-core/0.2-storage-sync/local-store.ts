@@ -67,6 +67,19 @@ export function localStore(backend: Backend = globalThis.localStorage): Store {
       return null;
     },
     saveTargets(t) { guardWrite(KEY.targets); backend.setItem(KEY.targets, JSON.stringify(t)); },
+    loadList(name, validate) {
+      const key = `macro.v1.${name}`;
+      const raw = readJson(key);
+      if (raw === undefined) return [];
+      const r = validate(raw);
+      report(key, r.errors);
+      return r.items;
+    },
+    saveList(name, items) {
+      const key = `macro.v1.${name}`;
+      guardWrite(key);
+      backend.setItem(key, JSON.stringify(items));
+    },
     problems: () => [...problems.values()].flat(),
   };
 }

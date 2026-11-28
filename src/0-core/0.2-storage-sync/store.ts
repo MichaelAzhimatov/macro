@@ -15,6 +15,9 @@ export interface Store {
   saveFoods(data: { foods: Food[]; composites: Composite[] }): void;
   loadTargets(): Targets | null;
   saveTargets(t: Targets): void;
+  /** Generic list under `macro.v1.<name>`; the caller supplies the validator for untrusted data. */
+  loadList<T>(name: string, validate: (raw: unknown) => { items: T[]; errors: string[] }): T[];
+  saveList<T>(name: string, items: T[]): void;
   /** Everything unreadable found by loads so far, newest load per kind. */
   problems(): string[];
 }

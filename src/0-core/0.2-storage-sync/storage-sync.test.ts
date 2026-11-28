@@ -78,3 +78,37 @@ describe('localStore foods and targets', () => {
     expect(s.problems()).toHaveLength(1);
   });
 });
+
+describe('generic lists', () => {
+  const validate = (raw: unknown) => {
+    const rows = Array.isArray(raw) ? raw : [];
+    const items = rows.filter((r): r is { id: string } => typeof r?.id === 'string');
+    return { items, errors: rows.length === items.length ? [] : ['bad row'] };
+  };
+  it('round-trips under a versioned key; empty when unset', () => {
+    const b = memoryBackend();
+    const s = localStore(b);
+    expect(s.loadList('review', validate)).toEqual([]);
+    s.saveList('review', [{ id: 'a' }]);
+    expect(b.getItem('macro.v1.review')).not.toBeNull();
+    expect(localStore(b).loadList('review', validate)).toEqual([{ id: 'a' }]);
+    expect(s.loadList('health', validate)).toEqual([]);
+  });
+  it('reports bad rows and keeps a copy of the blob before overwriting', () => {
+    const b = memoryBackend();
+    b.setItem('macro.v1.health', JSON.stringify([{ id: 'a' }, 5]));
+    const s = localStore(b);
+    expect(s.loadList('health', validate)).toEqual([{ id: 'a' }]);
+    expect(s.problems()).toEqual(['macro.v1.health: bad row']);
+    s.saveList('health', [{ id: 'a' }]);
+    expect(b.getItem('macro.v1.health.corrupt')).toBe(JSON.stringify([{ id: 'a' }, 5]));
+    expect(s.problems()).toEqual(['macro.v1.health: bad row']);
+  });
+  it('reports unparseable JSON', () => {
+    const b = memoryBackend();
+    b.setItem('macro.v1.actions', '{oops');
+    const s = localStore(b);
+    expect(s.loadList('actions', validate)).toEqual([]);
+    expect(s.problems()).toHaveLength(1);
+  });
+});
