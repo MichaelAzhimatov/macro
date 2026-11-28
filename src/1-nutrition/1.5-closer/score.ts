@@ -4,7 +4,7 @@ import type { Macros, Targets } from '../../0-core/0.1-data-model';
 /** Lower is better. */
 export function score(e: Macros, t: Targets, parts: number): number {
   return 3 * Math.abs(e.cal - t.cal) / t.cal
-    + 3 * Math.max(0, t.protein - e.protein) / t.cal
+    + 3 * Math.max(0, t.protein - e.protein) / t.protein
     + Math.abs(e.carb - t.carb) / t.carb
     + 1.5 * Math.max(0, e.fat - t.fat) / t.fat
     + Math.max(0, e.sugar - t.sugarMax) / t.sugarMax
