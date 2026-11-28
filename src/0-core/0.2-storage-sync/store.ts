@@ -48,6 +48,8 @@ export interface Store {
   damaged(): ('days' | 'foods' | 'targets')[];
   /** The owner has seen the damage (the kept copies stay). Quiet until different damage turns up. */
   acknowledgeProblems(): void;
+  /** The raw text of every copy kept aside (`<name>.corrupt.<n>`) for the given blob names, e.g. for a full export. */
+  kept(names: string[]): Record<string, string>;
   /** Everything unreadable found by loads so far, newest load per kind. */
   problems(): string[];
 }

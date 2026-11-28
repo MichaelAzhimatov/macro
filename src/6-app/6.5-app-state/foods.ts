@@ -1,5 +1,5 @@
 // 6.5 app-state — foods: start-up table, and saving or deleting one food without losing the rest
-import type { Food } from '../../0-core/0.1-data-model/index';
+import type { Composite, Food } from '../../0-core/0.1-data-model/index';
 import type { Store } from '../../0-core/0.2-storage-sync/index';
 import { makeTable, validateFoods, type FoodTable } from '../../1-nutrition/1.2-food-table/index';
 
@@ -54,4 +54,37 @@ export function deleteFood(store: Store, key: string): FoodResult {
   forget(store, key);
   const v = stored(store, key);
   return commit(store, v, v.errors);
+}
+
+type Table = { foods: Food[]; composites: Composite[] };
+const problems = (t: Table) => validateFoods(t.foods, t.composites).errors;
+
+/** Try `next` in place of `now`: it is taken only if it adds no problem the stored table did not already have. */
+function accept(now: Table, next: Table): string | null {
+  const before = problems(now);
+  return problems(next).find((e) => !before.includes(e)) ?? null;
+}
+
+/** Merge imported foods and composites. Each file entry is checked first and replaces a stored one only if it passes;
+ *  a bad entry leaves the stored one alone and is listed. */
+export function importFoods(store: Store, foods: Food[], composites: Composite[]): { saved: number; dropped: string[]; table: FoodTable } {
+  const others = stored(store);
+  let now: Table = { foods: others.foods, composites: others.composites };
+  const dropped: string[] = [];
+  let saved = 0;
+  const take = (name: string, hadOld: boolean, next: Table) => {
+    const why = accept(now, next);
+    if (why) dropped.push(`${hadOld ? 'kept yours' : 'not saved'}: ${name} (file entry invalid: ${why})`);
+    else { now = next; saved++; }
+  };
+  for (const raw of foods) {
+    const f = normFood(raw), rest = now.foods.filter((x) => norm(x.key) !== f.key);
+    take(f.key || '(no name)', rest.length < now.foods.length, { ...now, foods: [...rest, f] });
+  }
+  for (const c of composites) {
+    const key = norm(c.key), rest = now.composites.filter((x) => norm(x.key) !== key);
+    take(key || '(no name)', rest.length < now.composites.length, { ...now, composites: [...rest, c] });
+  }
+  commit(store, { ...now, errors: [] }, others.errors);
+  return { saved, dropped, table: makeTable(now.foods, now.composites) };
 }

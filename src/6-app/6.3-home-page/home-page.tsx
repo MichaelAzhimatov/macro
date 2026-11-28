@@ -1,6 +1,6 @@
 // 6.3 home-page — the Home cover: highlights, action items, and six section cards
 import type { ComponentChildren } from 'preact';
-import { Card, Flag, Heading, Label, Stat, StatGrid } from '../6.0-design/index';
+import { Button, Card, Flag, Heading, Label, Stat, StatGrid } from '../6.0-design/index';
 import { homeSummary, type HomeInput } from './summary';
 
 export interface HomeProps extends HomeInput {
@@ -10,17 +10,19 @@ export interface HomeProps extends HomeInput {
   onReview?: () => void;
   onHealth?: () => void;
   onProgress?: () => void;
+  onSettings?: () => void;
+  onPlan?: () => void;
 }
 
-export function HomePage({ logBox, onWorkout, onToday, onReview, onHealth, onProgress, ...input }: HomeProps) {
+export function HomePage({ logBox, onWorkout, onToday, onReview, onHealth, onProgress, onSettings, onPlan, ...input }: HomeProps) {
   const s = homeSummary(input);
   const cards: [string, string, (() => void)?][] = [
-    ['1 Log', s.cards.today, onToday], ['2 Workout', s.cards.workout, onWorkout], ['3 Plan', s.cards.plan],
+    ['1 Log', s.cards.today, onToday], ['2 Workout', s.cards.workout, onWorkout], ['3 Plan', s.cards.plan, onPlan],
     ['4 Review', s.cards.review, onReview], ['5 Health', s.cards.health, onHealth], ['6 Progress', s.cards.progress, onProgress],
   ];
   return (
     <main>
-      <Heading>Home</Heading>
+      <div><Heading>Home</Heading>{onSettings && <Button ghost onTap={onSettings}>Settings</Button>}</div>
       {logBox}
       <StatGrid>
         <Stat value={String(s.calLeft)} caption="cal left" over={s.calLeft < 0} />
