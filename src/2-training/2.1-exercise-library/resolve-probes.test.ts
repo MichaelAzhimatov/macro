@@ -34,6 +34,21 @@ describe('2.1 a qualifier that names the movement', () => {
   });
 });
 
+describe('2.1 a Smith qualifier', () => {
+  it('suggests the Smith machine version instead of keeping the barbell exercise exact', () => {
+    for (const [logged, expected] of [['Bench Press (smith)', 'Smith Machine Bench Press'], ['Squat (smith)', 'Smith Machine Squat'], ['Calf Raise, smith machine', 'Smith Machine Calf Raise']] as const) {
+      expect(nameOf(logged)).toBe(expected);
+      expect(r(logged)!.confidence).toBe('suggested');
+      expect(resolveExercise(lib, logged)).toBeNull();
+    }
+  });
+
+  it('keeps the original, as a suggestion, when no Smith version exists', () => {
+    expect(r('Lat Pulldown (smith)')!.confidence).toBe('suggested');
+    expect(nameOf('Lat Pulldown (smith)')).toBe('Wide-Grip Lat Pulldown');
+  });
+});
+
 describe('2.1 equipment words match the exercise\'s own equipment', () => {
   it('machine and band pull-ups are the assisted ones, never plain Pullups', () => {
     for (const n of ['Machine Pull-Up', 'Band Pull-Up', 'Machine Pullup (selector)']) {
