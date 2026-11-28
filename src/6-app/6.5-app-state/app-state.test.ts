@@ -77,12 +77,13 @@ describe('6.5 createApp', () => {
     expect(a.snapshot().days).toHaveLength(1);
   });
 
-  it('a food table that cannot be built does not blank the app', () => {
+  it('keeps the good foods when some are bad, and reports each dropped one', () => {
     const backend = memoryBackend();
-    const f = { key: 'x', per: 'g', source: 'label', macros: { cal: 1, protein: 0, carb: 0, fat: 0, sugar: 0, fiber: 0 } };
-    backend.setItem('macro.v1.foods', JSON.stringify({ foods: [f, f], composites: [] }));
+    const food = (key: string) => ({ key, per: 'g', source: 'label', macros: { cal: 1, protein: 0, carb: 0, fat: 0, sugar: 0, fiber: 0 } });
+    backend.setItem('macro.v1.foods', JSON.stringify({ foods: [food('oats'), food('oats'), food('milk')], composites: [] }));
     const s = createApp(localStore(backend), at('2026-01-05T09:00:00')).snapshot();
-    expect(s.problems.some((p) => p.startsWith("Food table couldn't be read: "))).toBe(true);
+    expect([...s.table.foods.keys()].sort()).toEqual(['milk', 'oats']);
+    expect(s.problems.filter((p) => p.startsWith('Food table: '))).toHaveLength(1);
     expect(s.targets).toEqual(DEFAULT_TARGETS);
   });
 });
