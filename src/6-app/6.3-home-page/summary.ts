@@ -1,6 +1,6 @@
 // 6.3 home-page — turns the day log and coach items into the plain strings Home shows
 import { emptyDay, type Day, type Targets } from '../../0-core/0.1-data-model/index';
-import { dayTotals, itemisedShare, remaining } from '../../1-nutrition/1.3-day-totals/index';
+import { calorieSplit, dayTotals, itemisedShare, macroMeters, paceLine, remaining } from '../../1-nutrition/1.3-day-totals/index';
 import { guardrails, type Flag } from '../../1-nutrition/1.4-guardrails/index';
 import { weightTrend } from '../../3-progress/3.1-weight-trend/index';
 import { counts, type ReviewItem } from '../../3-progress/3.4-review-items/index';
@@ -30,7 +30,8 @@ function workoutLine(days: Day[], today: string): string {
 
 export function homeSummary(i: HomeInput) {
   const day = [...i.days].reverse().find((d) => d.date === i.today) ?? emptyDay(i.today);
-  const left = remaining(dayTotals(day), i.targets);
+  const eaten = dayTotals(day);
+  const left = remaining(eaten, i.targets);
   const w = weightTrend(i.days, 14, i.today);
   const weightLine = w.mean === null ? 'No weigh-ins yet' : `${w.mean} lb · 14-day mean · ${plural(w.count, 'reading')}`;
   const { open, settled } = counts(i.review);
@@ -38,7 +39,8 @@ export function homeSummary(i: HomeInput) {
   const meals = day.meals.filter((m) => m && typeof m === 'object').length;
   const todo = openActions(i.actions);
   return {
-    calLeft: left.cal, proteinLeft: left.protein, weightLine, goal: i.goal,
+    calLeft: left.cal, proteinLeft: left.protein,
+    meters: macroMeters(eaten, i.targets), split: calorieSplit(eaten), pace: paceLine(eaten, i.targets), weightLine, goal: i.goal,
     flags: guardrails(i.days, i.targets, i.today).map(flagText),
     nextAction: todo[0] ? `${todo[0].title}${todo[0].due ? ` · ${todo[0].due}` : ''}${todo.length > 1 ? ` (+${todo.length - 1} more)` : ''}` : null,
     cards: {
