@@ -21,13 +21,11 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
   let days = store.loadDays();
   const { logMeal, deleteMeal, logWeight } = dayActions(store, now, (d) => { days = d; });
   const foods = startFoods(store);
-  const live = { table: foods.table, ...startTargets(store) };   // the parts the app can change
-  const review = store.loadList('review', validateReviewItems);
-  const health = store.loadList('health', validateHealth);
-  const actions = store.loadList('actions', validateActions);
+  const lists = () => ({ review: store.loadList('review', validateReviewItems), health: store.loadList('health', validateHealth), actions: store.loadList('actions', validateActions) });
+  const live = { table: foods.table, ...startTargets(store), ...lists() };   // the parts the app can change
 
   const snapshot = (): Snapshot => ({
-    days, ...live, review, health, actions, today: localDate(now()), problems: [...foods.problems, ...store.problems()],
+    days, ...live, today: localDate(now()), problems: [...foods.problems, ...store.problems()],
   });
   const saveFood = (food: Food, oldKey?: string) => {
     const r = putFood(store, food, oldKey);
@@ -45,6 +43,9 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
     if (!r.error) Object.assign(live, { targets: t, targetsSaved: true, ...(r.profile ? { profile: r.profile } : {}) });
     return { error: r.error };
   };
-  const reload = () => { days = store.loadDays(); };   // call on focus / visibilitychange
-  return { snapshot, logMeal, deleteMeal, logWeight, saveFood, deleteFood, saveTargets, reload };
+  /** Re-read everything from the store: on focus / visibilitychange, and after a sync changed what is stored. */
+  const reload = () => { days = store.loadDays(); Object.assign(live, { table: startFoods(store).table, ...startTargets(store), ...lists() }); };
+  /** Run a sync (0.5's `client.sync()`), then show what it merged in. Returns the sync's own result, e.g. for "Not synced — offline". */
+  const syncNow = async <R>(run: () => Promise<R>): Promise<R> => { try { return await run(); } finally { reload(); } };
+  return { snapshot, logMeal, deleteMeal, logWeight, saveFood, deleteFood, saveTargets, reload, syncNow };
 }
