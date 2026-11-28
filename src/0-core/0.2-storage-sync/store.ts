@@ -19,6 +19,8 @@ export interface Store {
   loadList<T>(name: string, validate: (raw: unknown) => { items: T[]; errors: string[] }): T[];
   /** Same validator as loadList: it decides whether the stored blob is clean before it is overwritten. */
   saveList<T>(name: string, items: T[], validate: (raw: unknown) => { items: T[]; errors: string[] }): void;
+  /** Copy the blob stored under `name` (days, foods, targets or a list name) aside, so a save that drops entries loses nothing. */
+  preserve(name: string): void;
   /** Everything unreadable found by loads so far, newest load per kind. */
   problems(): string[];
 }

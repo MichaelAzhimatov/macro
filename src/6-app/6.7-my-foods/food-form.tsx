@@ -1,0 +1,44 @@
+// 6.7 my-foods — the add / edit form for one food
+import { useState } from 'preact/hooks';
+import type { Food, Provenance } from '../../0-core/0.1-data-model';
+import { Button, Choice, Field, Flag, Heading } from '../6.0-design';
+import { blankForm, fromFood, sourceOptions, toFood, type FormValues } from './form-logic';
+
+export interface FormProps {
+  old?: Food;                 // the food being edited; none for a new one
+  prefillKey?: string;        // e.g. "honey" from "Not in your foods: honey"
+  onSave: (food: Food, oldKey?: string) => string | null;   // an error message, or null when saved
+  onDelete: (key: string) => void;
+  onClose: () => void;
+}
+
+const FIELDS = ['cal', 'protein', 'carb', 'fat', 'sugar', 'fiber'] as const;
+const BASIS = { 'per 100 g': 'g', 'per item': 'unit' } as const;
+
+export function FoodForm({ old, prefillKey, onSave, onDelete, onClose }: FormProps) {
+  const [v, setV] = useState<FormValues>(old ? fromFood(old) : blankForm(prefillKey));
+  const [error, setError] = useState('');
+  const [sure, setSure] = useState(false);
+  const set = (k: keyof FormValues) => (x: string) => setV({ ...v, [k]: x } as FormValues);
+  const save = () => {
+    const r = toFood(v, old);
+    const problem = 'error' in r ? r.error : onSave(r.food, old?.key);
+    if (problem) setError(problem); else onClose();
+  };
+  const basis = v.per === 'g' ? 'per 100 g' : 'per item';
+  return (
+    <div>
+      <Heading>{old ? 'Edit food' : 'Add food'}</Heading>
+      {error && <Flag>{error}</Flag>}
+      <Field label="Name" value={v.key} onInput={set('key')} />
+      <Field label="Also called" value={v.aliases} onInput={set('aliases')} hint="comma-separated" />
+      <Choice options={Object.keys(BASIS)} value={basis} onPick={(o) => setV({ ...v, per: BASIS[o as keyof typeof BASIS] })} />
+      {FIELDS.map((f) => <Field key={f} label={`${f} (${basis})`} value={v[f]} onInput={set(f)} inputMode="decimal" />)}
+      {v.per === 'g' && <Field label="Grams when named alone" value={v.bare} onInput={set('bare')} hint="optional" inputMode="decimal" />}
+      <Choice options={sourceOptions(old)} value={v.source} onPick={(o) => setV({ ...v, source: o as Provenance })} />
+      <Button onTap={save}>Save</Button>
+      <Button ghost onTap={onClose}>Cancel</Button>
+      {old && <Button ghost onTap={() => (sure ? (onDelete(old.key), onClose()) : setSure(true))}>{sure ? 'Really delete?' : 'Delete'}</Button>}
+    </div>
+  );
+}
