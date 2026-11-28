@@ -46,3 +46,11 @@ button, input { font: inherit; color: inherit; }
 .pill.reference { background: var(--over-tint); color: var(--over); }
 .flag   { border-left: 3px solid var(--over); background: var(--over-tint); padding: var(--s-2) var(--s-3);
           border-radius: 0 var(--radius) var(--radius) 0; }
+
+.pages  { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+          height: calc(100dvh - var(--tap) - 2 * var(--s-2)); scrollbar-width: none; }
+.pages::-webkit-scrollbar { display: none; }
+.page   { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; overflow-y: auto; padding: var(--s-4); }
+.page > * + * { margin-top: var(--s-3); }
+.tabs   { display: flex; gap: var(--s-2); padding: var(--s-2) var(--s-4); }
+.tabs .btn { flex: 1; }
