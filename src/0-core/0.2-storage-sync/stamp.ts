@@ -1,6 +1,6 @@
 // 0.2 storage-sync — an edit made here: bump the rev of whatever changed against what is stored
 import type { Day, Revs } from '../0.1-data-model';
-import { GROUPS, DELETE_JUMP, canon, type FoodsRecord, type Revisioned } from './merge';
+import { GROUPS, DELETE_JUMP, canon, normKey, type FoodsRecord, type Revisioned } from './merge';
 import type { Targets } from '../0.1-data-model';
 
 const j = canon;
@@ -21,13 +21,13 @@ export function stampDay(next: Day, stored: Day): Day {
 
 export function stampFoods(next: FoodsRecord, stored: FoodsRecord): FoodsRecord {
   const stamp = <T extends { key: string; rev?: number }>(xs: T[], old: T[], tomb: (k: string) => number | undefined) => xs.map((x) => {
-    const was = old.find((o) => o.key === x.key), t = tomb(x.key);
+    const was = old.find((o) => normKey(o.key) === normKey(x.key)), t = tomb(x.key);
     if (was) return { ...x, rev: withoutRev(was) === withoutRev(x) ? was.rev ?? 0 : (was.rev ?? 0) + 1 };
     // a copy that already has a rev is an old copy being saved again: it stays deleted. A fresh food added again outranks the delete.
     return t === undefined || x.rev !== undefined ? { ...x, rev: x.rev ?? 0 } : { ...x, rev: t + 1 };
   });
   const dead = stored.deleted ?? {};
-  return { ...next, foods: stamp(next.foods, stored.foods, (k) => dead[`f:${k}`]), composites: stamp(next.composites, stored.composites, () => undefined) };
+  return { ...next, foods: stamp(next.foods, stored.foods, (k) => dead[`f:${normKey(k)}`]), composites: stamp(next.composites, stored.composites, () => undefined) };
 }
 
 export function stampTargets(next: Targets, stored: Revisioned<Targets> | null): Revisioned<Targets> {

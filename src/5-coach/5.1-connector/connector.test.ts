@@ -117,6 +117,12 @@ it('gives up after three lost races and says so', async () => {
   expect(res.content[0]!.text).toContain('try again');
 });
 
+it('add_food on a food that matches after trim, case and spaces replaces it and keeps the stored spelling', async () => {
+  expect((await tool('add_food', { food: food('  OATS ', 9, 0.5) })).isError).toBe(false);
+  const foods = ((await getRow(db, 'foods', ''))!.value as { foods: { key: string; macros: { cal: number } }[] }).foods;
+  expect(foods.filter((f) => f.key.toLowerCase().trim() === 'oats')).toEqual([expect.objectContaining({ key: 'oats', macros: expect.objectContaining({ cal: 9 }) })]);
+});
+
 it('stores only the known, validated fields of a food', async () => {
   const messy = { ...food('banana', 1, 0.01), evil: 'x'.repeat(5000), macros: { cal: 1, protein: 0.01, carb: 0, fat: 0, sugar: 0, fiber: 0, junk: 99 }, note: 'ripe' };
   expect((await tool('add_food', { food: messy })).isError).toBe(false);

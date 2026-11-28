@@ -45,17 +45,23 @@ export function mergeDay(a: Day, b: Day): Day {
   return out;
 }
 
+/** Two keys are the same food when they match after trim, lower case and collapsed spaces (the food table's rule). */
+export const normKey = (k: string): string => k.trim().toLowerCase().replace(/\s+/g, ' ');
+
 const byKey = <T extends { key: string; rev?: number }>(a: T[], b: T[], dead: (k: string) => number): T[] => {
   const m = new Map<string, T>();
-  for (const x of [...a, ...b]) { const old = m.get(x.key); m.set(x.key, old ? pick(old, x) : x); }
-  return [...m.values()].filter((x) => (x.rev ?? 0) > dead(x.key)).sort((p, q) => p.key.localeCompare(q.key));
+  for (const x of [...a, ...b]) { const k = normKey(x.key), old = m.get(k); m.set(k, old ? pick(old, x) : x); }
+  return [...m.values()].filter((x) => (x.rev ?? 0) > dead(x.key)).sort((p, q) => normKey(p.key).localeCompare(normKey(q.key)));
 };
 
 /** Foods and standard meals by key; a deleted food stays gone until it is added again with a higher rev. */
 export function mergeFoods(a: FoodsRecord, b: FoodsRecord): FoodsRecord {
   const deleted: Record<string, number> = {};
-  for (const [k, v] of [...Object.entries(a.deleted ?? {}), ...Object.entries(b.deleted ?? {})]) deleted[k] = Math.max(deleted[k] ?? -1, v);
-  const tomb = (k: string) => deleted[`f:${k}`] ?? -1;
+  for (const [k, v] of [...Object.entries(a.deleted ?? {}), ...Object.entries(b.deleted ?? {})]) {
+    const key = `f:${normKey(k.slice(2))}`;
+    deleted[key] = Math.max(deleted[key] ?? -1, v);
+  }
+  const tomb = (k: string) => deleted[`f:${normKey(k)}`] ?? -1;
   return {
     foods: byKey(a.foods, b.foods, tomb), composites: byKey(a.composites, b.composites, () => -1),
     deleted: Object.fromEntries(Object.entries(deleted).sort(([x], [y]) => x.localeCompare(y))),

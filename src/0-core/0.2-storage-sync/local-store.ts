@@ -6,7 +6,7 @@ import { foodsReader, targetsReader, listReader } from './readers';
 import { journal } from './journal';
 import { KEY, copyAside, makeIo } from './io';
 import { dayStore } from './day-store';
-import { DELETE_JUMP, mergeDay, mergeFoods, mergeTargets, type Revisioned } from './merge';
+import { DELETE_JUMP, mergeDay, mergeFoods, mergeTargets, normKey, type Revisioned } from './merge';
 import { stampDay, stampFoods, stampTargets } from './stamp';
 
 const NO_FOODS: FoodsRecord = { foods: [], composites: [], deleted: {} };
@@ -45,9 +45,9 @@ export function localStore(backend: Backend = globalThis.localStorage): Store {
     absorbDay: (day) => mergeInDay(day, false),
     saveFoods: (data) => { writeFoods(mergeFoods(loadFoods(), stampFoods({ deleted: {}, ...data }, loadFoods()))); j.mark('foods'); },
     deleteFood: (key) => {
-      const old = loadFoods(), food = old.foods.find((f) => f.key === key);
+      const old = loadFoods(), food = old.foods.find((f) => normKey(f.key) === normKey(key));
       if (!food) return;
-      writeFoods(mergeFoods(old, { foods: [], composites: [], deleted: { [`f:${key}`]: (food.rev ?? 0) + DELETE_JUMP } }));
+      writeFoods(mergeFoods(old, { foods: [], composites: [], deleted: { [`f:${normKey(key)}`]: (food.rev ?? 0) + DELETE_JUMP } }));
       j.mark('foods');
     },
     absorbFoods: (data) => writeFoods(mergeFoods(loadFoods(), { deleted: {}, ...data })),

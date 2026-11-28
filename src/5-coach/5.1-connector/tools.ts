@@ -1,5 +1,6 @@
 // 5.1 connector — the tools Claude can call: thin wrappers over 1.x and 3.x, with the same validators the app uses
 import { emptyDay, newId, type Composite, type Day, type Food } from '../../0-core/0.1-data-model';
+import { normKey } from '../../0-core/0.2-storage-sync';
 import { getRow } from '../../0-core/0.4-sync-server';
 import { price } from '../../1-nutrition/1.1-parser';
 import { validateFoods } from '../../1-nutrition/1.2-food-table';
@@ -120,9 +121,10 @@ export const TOOLS: Tool[] = [
     inputSchema: { type: 'object', properties: { food: { type: 'object', description: '{key, per, macros:{cal,protein,carb,fat,sugar,fiber}, source, bare?, aliases?, note?}' } }, required: ['food'] },
     async run(a, c) {
       const food = pickFood(a.food);
-      const key = String(food.key ?? '').trim().toLowerCase();
+      const same = (k: string) => normKey(k) === normKey(String(food.key ?? ''));
       const table = await modify(c.db, 'foods', '', () => ({ foods: [] as Food[], composites: [] as Composite[], deleted: {} as Record<string, number> }), (t) => {
-        const next = [...t.foods.filter((f) => f.key.toLowerCase() !== key), food];
+        const stored = t.foods.find((f) => same(f.key));   // the same food in another spelling: keep the spelling already stored
+        const next = [...t.foods.filter((f) => !same(f.key)), stored ? { ...food, key: stored.key } : food];
         const checked = validateFoods(next, t.composites);
         if (checked.errors.length || checked.foods.length !== next.length) throw new ToolError('food not added', { problems: checked.errors });
         t.foods = next;
