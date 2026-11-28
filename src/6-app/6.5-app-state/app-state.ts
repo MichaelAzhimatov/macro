@@ -14,20 +14,28 @@ export interface Snapshot {
 
 export function createApp(store: Store, now: () => Date = () => new Date()) {
   let days = store.loadDays();
+  const own: string[] = [];   // problems found here, not by the store
   const { foods, composites } = store.loadFoods();
-  const table = makeTable(foods, composites);
+  let table: FoodTable;
+  try {
+    table = makeTable(foods, composites);
+  } catch (e) {   // TODO: switch to 1.2 validateFoods (keeps the good foods) once it lands
+    own.push(`Food table couldn't be read: ${(e as Error).message}`);
+    table = makeTable([], []);
+  }
   const targets = store.loadTargets() ?? DEFAULT_TARGETS;
   const review = store.loadList('review', validateReviewItems);
   const health = store.loadList('health', validateHealth);
   const actions = store.loadList('actions', validateActions);
 
   const snapshot = (): Snapshot => ({
-    days, table, targets, review, health, actions, today: localDate(now()), problems: store.problems(),
+    days, table, targets, review, health, actions, today: localDate(now()), problems: [...own, ...store.problems()],
   });
   const logMeal = (meal: Meal) => {
-    const r = addMeal(days, localDate(now()), meal);
+    const r = addMeal(store.loadDays(), localDate(now()), meal);   // re-read: another tab may have saved
     store.saveDay(r.day);
     days = r.days;
   };
-  return { snapshot, logMeal };
+  const reload = () => { days = store.loadDays(); };   // call on focus / visibilitychange
+  return { snapshot, logMeal, reload };
 }

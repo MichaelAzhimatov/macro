@@ -1,6 +1,6 @@
 // 6.1 app entry — loads saved data and mounts the two-page shell
 import { render } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { localStore } from './0-core/0.2-storage-sync/index';
 import './6-app/6.0-design/tokens.css';
 import { Flag, Heading } from './6-app/6.0-design/index';
@@ -14,6 +14,12 @@ let goTo: (page: number) => void = () => {};
 
 function Home() {
   const [s, setS] = useState(app.snapshot());
+  useEffect(() => {   // new day or another tab's changes: re-read when the app comes back to the front
+    const refresh = () => { if (!document.hidden) { app.reload(); setS(app.snapshot()); } };
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => { document.removeEventListener('visibilitychange', refresh); window.removeEventListener('focus', refresh); };
+  }, []);
   return (
     <>
       {s.problems.length > 0 && <Flag>Some saved data couldn't be read — a copy was kept.</Flag>}

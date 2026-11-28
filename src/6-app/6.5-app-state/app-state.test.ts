@@ -56,4 +56,33 @@ describe('6.5 createApp', () => {
     app.logMeal(meal());
     expect(backend.getItem('macro.v1.days.corrupt.0')).toBe('{not json');
   });
+
+  it('two instances on one store both keep their meals (re-reads before saving)', () => {
+    const backend = memoryBackend();
+    const a = createApp(localStore(backend), at('2026-01-05T09:00:00'));
+    const b = createApp(localStore(backend), at('2026-01-05T09:00:00'));
+    a.logMeal(meal({ name: 'from a' }));
+    b.logMeal(meal({ name: 'from b' }));
+    const disk = createApp(localStore(backend), at('2026-01-05T10:00:00')).snapshot().days[0]!;
+    expect(disk.meals.map((m) => m.name)).toEqual(['from a', 'from b']);
+    expect(b.snapshot().days[0]!.meals).toHaveLength(2);
+  });
+
+  it('reload() picks up changes made elsewhere and the new date', () => {
+    const backend = memoryBackend();
+    const a = createApp(localStore(backend), at('2026-01-05T09:00:00'));
+    createApp(localStore(backend), at('2026-01-05T09:00:00')).logMeal(meal());
+    expect(a.snapshot().days).toHaveLength(0);
+    a.reload();
+    expect(a.snapshot().days).toHaveLength(1);
+  });
+
+  it('a food table that cannot be built does not blank the app', () => {
+    const backend = memoryBackend();
+    const f = { key: 'x', per: 'g', source: 'label', macros: { cal: 1, protein: 0, carb: 0, fat: 0, sugar: 0, fiber: 0 } };
+    backend.setItem('macro.v1.foods', JSON.stringify({ foods: [f, f], composites: [] }));
+    const s = createApp(localStore(backend), at('2026-01-05T09:00:00')).snapshot();
+    expect(s.problems.some((p) => p.startsWith("Food table couldn't be read: "))).toBe(true);
+    expect(s.targets).toEqual(DEFAULT_TARGETS);
+  });
 });
