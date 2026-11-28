@@ -24,11 +24,11 @@ export function createServer(strict = true) {
     if (method === 'GET') return row ? { status: 200, json: { updated_at: row.updated_at, value: row.body } } : { status: 404, json: { error: 'not found' } };
     if (method !== 'PUT') return { status: 405, json: {} };
     const ifMatch = headers.get('if-match'), ifNone = headers.get('if-none-match');
-    const current = row ? { updated_at: row.updated_at, value: row.body } : { error: 'not found' };
+    const stale = { error: 'changed since you read it', current: row ? { updated_at: row.updated_at, value: row.body } : null };   // the shape 0.4 sends
     if (strict) {
       if (!ifMatch && ifNone !== '*') return { status: 428, json: { error: 'precondition required' } };
-      if (ifNone === '*' && row) return { status: 412, json: current };
-      if (ifMatch && row?.updated_at !== ifMatch) return { status: 412, json: current };
+      if (ifNone === '*' && row) return { status: 412, json: stale };
+      if (ifMatch && row?.updated_at !== ifMatch) return { status: 412, json: stale };
     }
     const updated_at = stamp();
     rows.set(key, { body: JSON.parse(String(bodyText)), updated_at });

@@ -2,7 +2,8 @@
 import { emptyDay, ZERO } from '../../0.1-data-model';
 import type { Day, Food, Meal } from '../../0.1-data-model';
 import type { Rng } from './prng';
-import type { Device, Server } from './net';
+import type { Device } from './net';
+import type { SimServer } from './servers';
 import { listOk } from './net';
 
 export const DATES = ['2030-03-01', '2030-03-02', '2030-03-03'];
@@ -27,7 +28,7 @@ const removeFood = (dev: Device, key: string) => {
   dev.store.saveFoods({ foods: f.foods.filter((x) => x.key !== key), composites: f.composites });
 };
 
-export function operations(rand: Rng, o: Oracle, server: Server, nextId: () => number) {
+export function operations(rand: Rng, o: Oracle, server: SimServer, nextId: () => number) {
   const at = (dev: Device) => { const d = new Date(Date.parse('2030-03-01T12:00:00Z') + dev.skewMs); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
   const meal = (dev: Device, name: string, cal: number): Meal => ({ id: `m${nextId()}`, rev: 0, at: at(dev), name, ...ZERO, cal, q: 100 });
   const add = (dev: Device, m: Meal, date: string) => {
@@ -35,7 +36,7 @@ export function operations(rand: Rng, o: Oracle, server: Server, nextId: () => n
     dev.store.saveDay({ ...day, meals: [...day.meals, m] });
     o.meals.set(m.id!, new Set([m.cal]));
   };
-  const table: Record<string, (dev: Device) => void> = {
+  const table: Record<string, (dev: Device) => void | Promise<void>> = {
     log: (dev) => { const n = nextId(); add(dev, meal(dev, `meal ${n}`, 100 + n), rand.pick(DATES)!); },
     identical: (dev) => {
       const src = rand.pick(liveMeals(dev)); if (!src) return;
@@ -89,10 +90,10 @@ export function operations(rand: Rng, o: Oracle, server: Server, nextId: () => n
       dev.store.saveFoods({ foods: old.foods.map((x) => (x.key === pick.key ? food(x.key, cal, x) : x)), composites: old.composites });
       o.foods.get(pick.key)?.add(cal);
     },
-    coach: () => {   // the coach writes a list on the server itself
+    coach: async () => {   // the coach writes a list on the server itself
       const id = `r${nextId()}`;
       o.lists.add(id);
-      server.put('list:review', [...o.lists].map((x) => ({ id: x })));
+      await server.putList('review', [...o.lists].map((x) => ({ id: x })));
     },
   };
   return { table, names: Object.keys(table), listOk };

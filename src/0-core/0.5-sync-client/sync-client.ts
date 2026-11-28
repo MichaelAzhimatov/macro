@@ -19,7 +19,8 @@ const PULL_DAYS = 60;
 const RETRIES = 3;
 
 interface Ctx { o: SyncOptions; store: Store; fetch: typeof fetch; bad: boolean; conflict: boolean; pushed: number; pulled: number }
-type Reply = { ok: boolean; status: number; json: { updated_at?: string; value?: unknown } | null };
+type Copy = { updated_at?: string; value?: unknown };
+type Reply = { ok: boolean; status: number; json: (Copy & { current?: Copy | null }) | null };
 /** What one record needs: where it lives, how to take a server copy in, how to read the local copy. */
 interface Rec { key: string; path: string; absorb: (v: unknown) => void; local: () => unknown; same: (v: unknown) => boolean }
 
@@ -59,7 +60,8 @@ async function pushOne(c: Ctx, r: Rec) {
     const res = await call(c, 'PUT', r.path, body, tag ? { 'if-match': tag } : { 'if-none-match': '*' });
     if (res.ok) { c.store.setSeen(r.key, res.json?.updated_at ?? ''); c.store.clean(r.key, stamp); c.pushed++; return; }
     if (res.status !== 412) { c.bad = true; return; }
-    if (res.json?.value !== undefined) take(c, r, res.json.value, res.json.updated_at); else c.store.setSeen(r.key, '');
+    const now = res.json?.current;   // 0.4 answers 412 with {error, current: {value, updated_at}} (null when the row does not exist)
+    if (now?.value !== undefined) take(c, r, now.value, now.updated_at); else c.store.setSeen(r.key, '');
   }
   c.conflict = true;
 }

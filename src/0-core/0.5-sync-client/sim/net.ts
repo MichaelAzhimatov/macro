@@ -3,7 +3,8 @@ import { syncClient } from '../index';
 import { localStore, memoryBackend } from '../../0.2-storage-sync';
 import type { Store } from '../../0.2-storage-sync';
 import type { Rng } from './prng';
-import { TOKEN, BASE, createServer } from './fake-server';
+import { TOKEN, BASE } from './fake-server';
+import type { SimServer } from './servers';
 
 export const listOk = (raw: unknown) => ({ items: Array.isArray(raw) ? raw : [], errors: [] as string[] });
 export interface Pending { dev: Device; url: string; init: RequestInit; resolve: (r: Response) => void; reject: (e: unknown) => void }
@@ -11,13 +12,12 @@ export interface Device {
   name: string; store: Store; client: ReturnType<typeof syncClient>; online: boolean; skewMs: number;
   running: Promise<unknown> | null; staleFoods: unknown;
 }
-export type Server = ReturnType<typeof createServer>;
 
-export function network(server: Server, rand: Rng) {
+export function network(server: SimServer, rand: Rng) {
   const queue: Pending[] = [];
   const devices: Device[] = [];
-  const respond = (p: Pending): Response => {
-    const r = server.handle(p.init.method ?? 'GET', p.url, new Headers(p.init.headers), p.init.body as string | undefined);
+  const respond = async (p: Pending): Promise<Response> => {
+    const r = await server.handle(p.init.method ?? 'GET', p.url, new Headers(p.init.headers), p.init.body as string | undefined);
     return new Response(JSON.stringify(r.json), { status: r.status });
   };
   function addDevice(name: string, baseMs: number): Device {
@@ -30,24 +30,24 @@ export function network(server: Server, rand: Rng) {
     return dev;
   }
   /** Deliver one queued request: the server runs it, then the reply reaches the device (or not, if it went offline). */
-  function deliver(p: Pending) {
+  async function deliver(p: Pending) {
     queue.splice(queue.indexOf(p), 1);
     if (!p.dev.online) return p.reject(new TypeError('offline'));
-    p.resolve(respond(p));
+    p.resolve(await respond(p));
   }
   /** A device drops off the network: its queued requests are lost, but half of them reached the server first. */
-  function goOffline(dev: Device) {
+  async function goOffline(dev: Device) {
     dev.online = false;
     for (const p of queue.filter((q) => q.dev === dev)) {
       queue.splice(queue.indexOf(p), 1);
-      if (rand.chance(0.5)) respond(p);
+      if (rand.chance(0.5)) await respond(p);
       p.reject(new TypeError('offline'));
     }
   }
   const tick = () => new Promise<void>((r) => setImmediate(r));
   /** Deliver everything in arrival order until `done()`; used for the quiet final rounds. */
   async function settle(done: () => boolean) {
-    for (let i = 0; i < 2000 && !done(); i++) { const p = queue[0]; if (p) deliver(p); await tick(); }
+    for (let i = 0; i < 2000 && !done(); i++) { const p = queue[0]; if (p) await deliver(p); await tick(); }
   }
   return { queue, devices, addDevice, deliver, goOffline, tick, settle };
 }

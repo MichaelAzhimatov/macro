@@ -36,12 +36,13 @@ export const foodsReader = json<FoodsRecord>({ foods: [], composites: [], delete
     ...comps.filter((c) => !isComposite(c)).map(() => 'skipped bad composite'),
   ];
   const dead = isObj(o.deleted) ? Object.fromEntries(Object.entries(o.deleted).filter(([, v]) => typeof v === 'number' && Number.isFinite(v))) : {};
-  return { value: { foods: foods.filter(isFood), composites: comps.filter(isComposite), deleted: dead as Record<string, number> }, errors };
+  const rev = (x: Obj) => ({ ...x, rev: Number.isInteger(x.rev) && (x.rev as number) >= 0 ? x.rev : 0 });   // everything read back has a rev
+  return { value: { foods: foods.filter(isFood).map(rev), composites: comps.filter(isComposite).map(rev), deleted: dead as Record<string, number> } as FoodsRecord, errors };
 });
 
 export const targetsReader = json<Targets | null>(null, (raw) =>
   isObj(raw) && TARGETS.every((k) => good(raw[k]))
-    ? { value: Object.fromEntries(TARGETS.map((k) => [k, raw[k]])) as unknown as Targets, errors: [] }
+    ? { value: Object.fromEntries([...TARGETS.map((k) => [k, raw[k]]), ...(Number.isInteger(raw.rev) && (raw.rev as number) >= 0 ? [['rev', raw.rev]] : [])]) as unknown as Targets, errors: [] }
     : { value: null, errors: ['targets are not six non-negative numbers'] });
 
 export const listReader = <T>(validate: (raw: unknown) => { items: T[]; errors: string[] }): Reader<T[]> =>

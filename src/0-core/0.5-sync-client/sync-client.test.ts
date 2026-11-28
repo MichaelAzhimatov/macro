@@ -61,7 +61,7 @@ describe('push', () => {
     const srv = server();
     const { store, client } = phone(srv);
     store.saveDay(day('2030-01-10'));
-    const always = (async (url: string, init: RequestInit) => (init.method === 'PUT' ? new Response(JSON.stringify({ updated_at: 'x', value: day('2030-01-10') }), { status: 412 }) : srv.fetch(url, init))) as unknown as typeof fetch;
+    const always = (async (url: string, init: RequestInit) => (init.method === 'PUT' ? new Response(JSON.stringify({ error: 'changed', current: { updated_at: 'x', value: day('2030-01-10') } }), { status: 412 }) : srv.fetch(url, init))) as unknown as typeof fetch;
     const r = await syncClient({ baseUrl: BASE, token: TOKEN, store, fetch: always }).push();
     expect(r).toMatchObject({ status: 'conflict', message: 'Not synced — changed elsewhere, try again' });
     expect(Object.keys(store.dirty())).toEqual(['day:2030-01-10']);

@@ -2,7 +2,8 @@
 import { localStore, memoryBackend } from '../../0.2-storage-sync';
 import type { Store } from '../../0.2-storage-sync';
 import { importJson } from '../../0.3-import-export';
-import { createServer } from './fake-server';
+import { fakeServer, realServer, type SimServer } from './servers';
+import { connectorOps } from './connector';
 import { listOk, network } from './net';
 import { rng } from './prng';
 import { operations, oracle, type Oracle } from './ops';
@@ -48,20 +49,28 @@ function judge(s: Store, o: Oracle): string[] {
   return bad;
 }
 
-export async function simulate(seed: number, steps = 300, strict = true): Promise<string[]> {
-  const rand = rng(seed), server = createServer(strict), o = oracle();
+/** `server`: my model of 0.4 ('fake'), the same without the header checks ('lax'), or the real 0.4 handler and the real 5.1 write path ('real'). */
+export type Mode = 'fake' | 'lax' | 'real';
+
+export async function simulate(seed: number, steps = 300, mode: Mode = 'fake'): Promise<string[]> {
+  const rand = rng(seed), server: SimServer = mode === 'real' ? realServer() : fakeServer(mode === 'fake'), o = oracle();
   const net = network(server, rand);
   const base = Date.parse('2030-03-05T00:00:00Z');
-  for (const n of ['A', 'B', 'C', 'D']) net.addDevice(n, base);
+  for (const n of mode === 'real' ? ['A', 'B', 'C'] : ['A', 'B', 'C', 'D']) net.addDevice(n, base);
   let id = 0;
   const ops = operations(rand, o, server, () => ++id);
+  const conn = mode === 'real' ? connectorOps(rand, o, server, () => ++id) : null;
+  const names = conn ? [...ops.names.filter((n) => n !== 'coach'), ...conn.names] : ops.names;
   const log: string[] = [];
   const step = async () => {
     const r = rand.next(), dev = rand.pick(net.devices)!;
-    if (net.queue.length && r < 0.45) { const p = rand.pick(net.queue)!; log.push(`deliver ${p.dev.name} ${p.init.method ?? 'GET'} ${p.url.slice(-14)}`); net.deliver(p); }
+    if (net.queue.length && r < 0.45) { const p = rand.pick(net.queue)!; log.push(`deliver ${p.dev.name} ${p.init.method ?? 'GET'} ${p.url.slice(-14)}`); await net.deliver(p); }
     else if (r < 0.52) { log.push(`${dev.name} sync`); if (!dev.running && dev.online) dev.running = dev.client.sync().finally(() => { dev.running = null; }); }
-    else if (r < 0.57) { log.push(`${dev.name} ${dev.online ? 'offline' : 'online'}`); if (dev.online) net.goOffline(dev); else dev.online = true; }
-    else { const name = rand.pick(ops.names)!; log.push(`${dev.name} ${name}`); ops.table[name]!(dev); }
+    else if (r < 0.57) { log.push(`${dev.name} ${dev.online ? 'offline' : 'online'}`); if (dev.online) await net.goOffline(dev); else dev.online = true; }
+    else {
+      const name = rand.pick(names)!; log.push(`${dev.name} ${name}`);
+      if (conn?.table[name]) await conn.table[name]!(); else await ops.table[name]!(dev);
+    }
     await net.tick();
   };
   for (let i = 0; i < steps; i++) await step();
@@ -70,8 +79,8 @@ export async function simulate(seed: number, steps = 300, strict = true): Promis
   for (let round = 0; round < 6; round++) {
     for (const d of net.devices) { const p = d.client.sync(); let done = false; p.finally(() => { done = true; }); await net.settle(() => done); }
   }
-  const view = serverView(server.rows), want = canon(view), bad: string[] = [];
+  const view = serverView(await server.rows()), want = canon(view), bad: string[] = [];
   for (const d of net.devices) if (canon(d.store) !== want) bad.push(`${d.name} differs from the server`);
   bad.push(...judge(view, o));
-  return bad.length ? [`seed ${seed}:`, ...bad.slice(0, 6), `last steps: ${log.slice(-12).join(' | ')}`] : [];
+  return bad.length ? [`seed ${seed} (${mode}):`, ...bad.slice(0, 6), `last steps: ${log.slice(-12).join(' | ')}`] : [];
 }
