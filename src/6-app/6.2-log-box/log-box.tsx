@@ -6,7 +6,8 @@ import { Button, Card, Flag, Label, SourcePill, TextBox } from '../6.0-design';
 import { prepareMeal } from './prepare-meal';
 import type { Prepared } from './prepare-meal';
 
-interface Props { table: FoodTable; onLog: (meal: Meal) => void; now?: () => Date; onAddFood?: (key: string) => void }
+/** `onLog` returns false when the meal could not be saved (the phone is full): the text and preview stay so nothing typed is lost, and `error` is shown. */
+interface Props { table: FoodTable; onLog: (meal: Meal) => void | boolean; error?: string | null; now?: () => Date; onAddFood?: (key: string) => void }
 
 function Preview({ p, onLog }: { p: Prepared; onLog: () => void }) {
   const { meal, sources, unknown } = p;
@@ -27,7 +28,7 @@ function Preview({ p, onLog }: { p: Prepared; onLog: () => void }) {
   );
 }
 
-export function LogBox({ table, onLog, now = () => new Date(), onAddFood }: Props) {
+export function LogBox({ table, onLog, error, now = () => new Date(), onAddFood }: Props) {
   const [text, setText] = useState('');
   const result = text ? prepareMeal(text, table, now()) : null;
   return (
@@ -44,8 +45,9 @@ export function LogBox({ table, onLog, now = () => new Date(), onAddFood }: Prop
         </>
       )}
       {result && 'meal' in result && (
-        <Preview p={result} onLog={() => { onLog(result.meal); setText(''); }} />
+        <Preview p={result} onLog={() => { if (onLog(result.meal) !== false) setText(''); }} />
       )}
+      {error && <Flag>{error}</Flag>}
     </div>
   );
 }

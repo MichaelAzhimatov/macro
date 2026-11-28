@@ -22,13 +22,14 @@ import { cleanWeights, localDate } from './state';
 export interface Snapshot {
   days: Day[]; table: FoodTable; targets: Targets; today: string;
   review: ReviewItem[]; health: HealthEntry[]; actions: ActionItem[]; problems: string[];
-  targetsSaved: boolean; profile: Intake | null;   // no saved targets = first run: show onboarding
+  targetsSaved: boolean; profile: Intake | null; storageError: string | null;   // no saved targets = first run: show onboarding
   lib: Library; aliases: AliasRow[]; routines: Routine[]; session: Session | null;   // the workout side
 }
 
 export function createApp(store: Store, now: () => Date = () => new Date()) {
   let days = store.loadDays();
-  const { logMeal, deleteMeal, logWeight } = dayActions(store, now, (d) => { days = d; });
+  let storageError: string | null = null;   // set when a save failed because the phone is full
+  const { logMeal, deleteMeal, logWeight } = dayActions(store, now, (d) => { days = d; }, (p) => { storageError = p; });
   const names = startExercises(store);
   const w = workoutActions(store, now, (d) => { days = d; }, names.lib);
   const foods = startFoods(store);
@@ -36,7 +37,7 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
   const live = { table: foods.table, ...startTargets(store), ...lists() };   // the parts the app can change
 
   const snapshot = (): Snapshot => ({
-    days, ...live, lib: names.lib(), aliases: names.aliases(), routines: w.routines(), session: w.session(), today: localDate(now()), problems: [...foods.problems, ...store.problems(), ...names.problems()],
+    days, ...live, storageError, lib: names.lib(), aliases: names.aliases(), routines: w.routines(), session: w.session(), today: localDate(now()), problems: [...foods.problems, ...store.problems(), ...names.problems()],
   });
   const saveFood = (food: Food, oldKey?: string) => {
     const r = putFood(store, food, oldKey);
