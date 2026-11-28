@@ -23,14 +23,16 @@ export function isDoor(target: string[], fromTest: boolean): boolean {
   if (target[2] === 'fixtures' && fromTest) return true;
   const parent = num(target[1]);
   const child = num(target[2]);   // a sub-block is numbered under its parent: 4.1-usda / 4.1.2-client
-  return !!parent && !!child && child.startsWith(`${parent}.`) && target[3] === 'index';
+  return !!parent && !!child && child.startsWith(`${parent}.`) && (target[3] === 'index' || target[3] === undefined);   // `…/4.1.2-client` resolves to its index
 }
 
 describe('guards', () => {
   it('lets a sub-block be a door only under its own parent', () => {
     expect(isDoor(['4-food-data', '4.1-usda', '4.1.2-client', 'index'], false)).toBe(true);
     expect(isDoor(['4-food-data', '4.1-usda', '4.2.1-other', 'index'], false)).toBe(false);   // not numbered under 4.1
-    expect(isDoor(['4-food-data', '4.1-usda', '4.1.2-client', 'client'], false)).toBe(false);  // must be its index
+    expect(isDoor(['4-food-data', '4.1-usda', '4.1.2-client'], false)).toBe(true);             // the folder import resolves to its index
+    expect(isDoor(['4-food-data', '4.1-usda', '4.2.1-other'], false)).toBe(false);
+    expect(isDoor(['4-food-data', '4.1-usda', '4.1.2-client', 'client'], false)).toBe(false);  // but not a file inside it
     expect(isDoor(['4-food-data', '4.1-usda', 'search'], false)).toBe(false);
     expect(isDoor(['4-food-data', '4.1-usda', 'fixtures', 'x'], false)).toBe(false);
     expect(isDoor(['4-food-data', '4.1-usda', 'fixtures', 'x'], true)).toBe(true);
