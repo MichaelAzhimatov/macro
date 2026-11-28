@@ -14,7 +14,7 @@ export function ProgressScreen({ days, actions, today, targets, lib, routines, o
   const [lift, setLift] = useState<string | null>(null);   // lift shown with its sessions and records
   const [chart, setChart] = useState<string | null>(null);   // an exercise id, or 'all': the chart screens open in place and Back returns here
   const v = progressView(days, actions, today, lib, routines);
-  if (chart && lib) return chart === 'all' ? <OverallProgress days={days} lib={lib} onBack={() => setChart(null)} /> : <ExerciseProgress days={days} lib={lib} exerciseId={chart} onBack={() => setChart(null)} />;
+  if (chart && lib) return chart === 'all' ? <OverallProgress days={days} lib={lib} today={today} onBack={() => setChart(null)} /> : <ExerciseProgress days={days} lib={lib} exerciseId={chart} showSkipped onBack={() => setChart(null)} />;
   return (
     <main>
       <Button ghost onTap={onBack}>← Back</Button>
@@ -40,7 +40,7 @@ export function ProgressScreen({ days, actions, today, targets, lib, routines, o
           {lift === l.id && (
             <>
               <Label>{l.reason}</Label>
-              <Button ghost onTap={() => setChart(l.id)}>Progress</Button>
+              <span onClick={(e) => e.stopPropagation()}><Button ghost onTap={() => setChart(l.id)}>Progress</Button></span>   {/* a tap here must not reach the card and close it */}
               {l.sessions.map((s) => <Row key={s.date} text={s.text} meta={s.date} />)}
               {l.records.map((x) => <Label key={x}>{x}</Label>)}
             </>

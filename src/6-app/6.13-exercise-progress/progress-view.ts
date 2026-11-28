@@ -6,14 +6,20 @@ export const METRICS: { id: Metric; label: string }[] = [
   { id: 'load', label: 'Load' }, { id: 'reps', label: 'Reps' }, { id: 'e1rm', label: 'e1RM' }, { id: 'volume', label: 'Volume' },
 ];
 
-/** Only metrics that have a number somewhere (e1RM has none for pull-ups or planks). */
-export const availableMetrics = (points: SessionPoint[]) => METRICS.filter((m) => points.some((p) => valueOf(p, m.id) !== null));
+/** Only metrics with a non-zero number somewhere: no e1RM for pull-ups or planks, no Load while a pull-up has no added weight. */
+export const availableMetrics = (points: SessionPoint[]) => METRICS.filter((m) => points.some((p) => (valueOf(p, m.id) ?? 0) !== 0));
+
+/** The wanted metric if it has data, else the first one that has. */
+export const pickMetric = (points: SessionPoint[], wanted: Metric): Metric => {
+  const ok = availableMetrics(points);
+  return ok.some((m) => m.id === wanted) ? wanted : ok[0]?.id ?? 'load';
+};
 
 const CAPTION: Record<Metric, (kind: SessionPoint['kind']) => string> = {
   load: (k) => (k === 'assisted' ? 'Assistance in the best set: less is stronger.' : 'Heaviest set each session.'),
   reps: (k) => (k === 'bodyweight' ? 'Total reps per session (bodyweight lift).' : 'Reps in the heaviest set.'),
   e1rm: () => 'Best estimated one-rep max (Epley), from sets of 1 to 12 reps.',
-  volume: () => 'Load × reps, summed over the session.',
+  volume: (k) => (k === 'timed' ? 'Seconds held, summed over the session.' : 'Load × reps, summed over the session (body weight for bodyweight lifts).'),
 };
 
 /** What one metric looks like on screen: chart points (none below two sessions), the trend words, a caption. */
@@ -22,7 +28,7 @@ export function exerciseView(points: SessionPoint[], metric: Metric, name: strin
   const shown = points.filter((p) => valueOf(p, metric) !== null);
   const label = METRICS.find((m) => m.id === metric)!.label;
   const chart = shown.length > 1
-    ? { points: shown.map((p): ChartPoint => ({ x: dayLabel(p.date), y: valueOf(p, metric)! })), unit: unitOf(shown[0]!.kind, metric), label: `${name}, ${label} by date` }
+    ? { points: shown.map((p): ChartPoint => ({ x: dayLabel(p.date), y: valueOf(p, metric)! })), unit: unitOf(shown[0]!.kind, metric, shown[0]!.basis), label: `${name}, ${label} by date` }
     : null;
   return { empty: null, chart, trend: trend(points, metric), caption: CAPTION[metric](points[0]!.kind), shown };
 }
@@ -42,15 +48,19 @@ export const skippedNote = (n: number) =>
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
-/** Weekly volume and sessions per week as chart points (last 26 weeks), and the numbers of a tapped week. */
-export function overallView(rows: SetRow[]) {
-  const volume = weeklyTotals(rows, 'volume').slice(-26);
-  const sets = new Map(weeklyTotals(rows, 'sets').map((w) => [w.week, w.total]));
+export const uncountedNote = (n: number) => (n > 0 ? `${n} ${n === 1 ? 'session' : 'sessions'} without a body weight not counted` : null);
+
+/** The last 26 calendar weeks up to `today` (empty weeks as zero): volume and sessions as chart points, and a tapped week's numbers. */
+export function overallView(rows: SetRow[], today: string) {
+  const weeks = weeklyTotals(rows, 'volume', { to: today, weeks: 26 });
+  const sets = new Map(weeklyTotals(rows, 'sets', { to: today, weeks: 26 }).map((w) => [w.week, w.total]));
   return {
-    volume: volume.map((w): ChartPoint => ({ x: dayLabel(w.week), y: w.total })),
-    sessions: volume.map((w): ChartPoint => ({ x: dayLabel(w.week), y: w.sessions })),
+    empty: !weeks.some((w) => w.sessions > 0),
+    uncounted: weeks.reduce((a, w) => a + w.uncounted, 0),
+    volume: weeks.map((w): ChartPoint => ({ x: dayLabel(w.week), y: w.total })),
+    sessions: weeks.map((w): ChartPoint => ({ x: dayLabel(w.week), y: w.sessions })),
     detail: (i: number) => {
-      const w = volume[i]!;
+      const w = weeks[i]!;
       return [`Week of ${dayLabel(w.week)}`, `Volume ${Math.round(w.total).toLocaleString('en-US')} lb`, plural(w.sessions, 'session'), plural(sets.get(w.week) ?? 0, 'set')];
     },
   };
