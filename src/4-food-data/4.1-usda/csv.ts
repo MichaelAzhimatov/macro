@@ -21,7 +21,7 @@ function split(line: string): string[] {
 }
 
 /** The columns we read, across all the files. */
-export type Row = Record<'fdc_id' | 'description' | 'brand_name' | 'brand_owner' | 'gtin_upc' | 'serving_size' | 'serving_size_unit' | 'modified_date' | 'available_date' | 'nutrient_id' | 'amount', string>;
+export type Row = Record<'fdc_id' | 'description' | 'brand_name' | 'brand_owner' | 'gtin_upc' | 'serving_size' | 'serving_size_unit' | 'modified_date' | 'available_date' | 'nutrient_id' | 'amount' | 'branded_food_category' | 'household_serving_fulltext' | 'food_category_id' | 'id', string>;
 
 export async function* readCsv(path: string): AsyncGenerator<Row> {
   const rl = createInterface({ input: createReadStream(path), crlfDelay: Infinity });

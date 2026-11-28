@@ -9,4 +9,4 @@ const c = await buildUsda({
   sr: `${raw}/FoodData_Central_sr_legacy_food_csv_2018-04`,
   foundation: `${raw}/foundation_json/FoodData_Central_foundation_food_json_2026-10-29.json`,
 }, out);
-console.log(`usda.sqlite: ${c.branded} branded, ${c.generic} generic, ${((Date.now() - t) / 1000).toFixed(0)}s`);
+console.log(`usda.sqlite: ${c.branded} branded, ${c.generic} generic, ${c.clamped} clamped, ${((Date.now() - t) / 1000).toFixed(0)}s`);
