@@ -126,6 +126,13 @@ it('stores only the known, validated fields of a food', async () => {
     expect((await tool('add_food', { food: bad })).isError, JSON.stringify(bad).slice(0, 60)).toBe(true);
 });
 
+it('keeps a valid fdc_id and barcode on an added food', async () => {
+  expect((await tool('add_food', { food: { ...food('skyr', 0.6, 0.1), fdc_id: 2756084, barcode: '00818290019592' } })).isError).toBe(false);
+  const stored = ((await getRow(db, 'foods', ''))!.value as { foods: Record<string, unknown>[] }).foods.find((f) => f.key === 'skyr')!;
+  expect(stored).toMatchObject({ fdc_id: 2756084, barcode: '00818290019592' });
+  expect((await tool('add_food', { food: { ...food('bad', 1, 1), barcode: 'xx' } })).isError).toBe(true);
+});
+
 it('stops a list from growing past 1 MB, keeping what was saved', async () => {
   let refused = false;
   for (let i = 0; i < 14 && !refused; i++) {

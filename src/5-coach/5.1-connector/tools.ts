@@ -48,6 +48,8 @@ function pickFood(raw: unknown): Food {
     ...(f.bare === undefined ? {} : { bare: f.bare as number }),
     ...(f.aliases === undefined ? {} : { aliases: f.aliases as string[] }),
     ...(f.note === undefined ? {} : { note: f.note as string }),
+    ...(f.fdc_id === undefined ? {} : { fdc_id: f.fdc_id as number }),
+    ...(f.barcode === undefined ? {} : { barcode: f.barcode as string }),
   };
 }
 const LISTS = { review: validateReviewItems, health: validateHealth, action: validateActions } as const;
