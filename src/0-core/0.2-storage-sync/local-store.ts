@@ -50,6 +50,11 @@ export function localStore(backend: Backend = globalThis.localStorage): Store {
     loadList: (name, validate) => load(`macro.v1.${name}`, listReader(validate), []),
     saveList: (name, items, validate) => save(`macro.v1.${name}`, listReader(validate), JSON.stringify(items)),
     preserve: (name) => copyAside(backend, `macro.v1.${name}`),
+    kept: (names) => {
+      const out: Record<string, string> = {};
+      for (const name of names) for (let n = 0, v = backend.getItem(`macro.v1.${name}.corrupt.0`); v !== null; v = backend.getItem(`macro.v1.${name}.corrupt.${++n}`)) out[`${name}.corrupt.${n}`] = v;
+      return out;
+    },
     problems: () => [...problems.values()].flat(),
   };
 }
