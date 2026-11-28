@@ -35,6 +35,7 @@ export type WorkoutApi = ReturnType<typeof workoutActions>;
 export function workoutActions(store: Store, now: () => Date, setDays: (d: Day[]) => void) {
   const lib = makeLibrary();
   let routines = store.loadList('routines', validateRoutines);
+  const { saveRoutine, deleteRoutine, reread } = routineActions(store, (r) => { routines = r; });
   let session: Session | null = store.loadList('session', validateSession)[0] ?? null;
   const keep = (s: Session | null) => { session = s; store.saveList('session', s ? [s] : [], validateSession); };
 
@@ -50,21 +51,25 @@ export function workoutActions(store: Store, now: () => Date, setDays: (d: Day[]
   const addToSession = (exerciseId: string, at?: number) => change((s) => addExercise(s, makeEntry(lib, exerciseId, DEFAULT_TARGET), at));
   const discard = () => keep(null);
 
-  /** Log the workout to the day it started on; `save` also writes the changed (or, with no routine, new) routine. */
+  /**
+   * Log the workout to the day it started on; `save` also writes the changed (or, with no routine, new) routine.
+   * The routines are re-read first, and a routine deleted meanwhile is not brought back: only the day is saved.
+   */
   const finish = (save: boolean, name?: string) => {
     if (!session) return;
-    const routine: Routine | undefined = routines.find((r) => r.id === session!.routineId);
+    const stored = reread().list;
+    routines = stored;
+    const routine: Routine | undefined = stored.find((r) => r.id === session!.routineId);
+    const deleted = session.routineId !== undefined && !routine;
     const r = finishSession(session, routine, now());
     const w = addWorkout(store.loadDays(), localDate(new Date(session.startedAt)), r.day);   // the day it started
     store.saveDay(w.day);
     setDays(w.days);
-    if (save && (r.changed || !routine)) {
+    if (save && !deleted && (r.changed || !routine)) {
       const next = applyToRoutine(routine, session, name);
-      routines = [...routines.filter((x) => x.id !== next.id), next];
-      store.saveList('routines', routines, validateRoutines);
+      saveRoutine(routine ? next : { name: next.name, exercises: next.exercises });   // a new one gets its id from the stored list
     }
     keep(null);
   };
-  const { saveRoutine, deleteRoutine } = routineActions(store, (r) => { routines = r; });
   return { lib, routines: () => routines, session: () => session, start, change, addToSession, finish, discard, saveRoutine, deleteRoutine };
 }
