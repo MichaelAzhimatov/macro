@@ -1,0 +1,46 @@
+// 6.0 design — the shared parts every screen is built from
+import type { ComponentChildren } from 'preact';
+
+type Kids = { children?: ComponentChildren };
+
+export const Card = ({ children, onTap }: Kids & { onTap?: () => void }) => (
+  <section class="card" onClick={onTap} role={onTap ? 'button' : undefined}>{children}</section>
+);
+
+export const Button = ({ children, onTap, ghost }: Kids & { onTap: () => void; ghost?: boolean }) => (
+  <button class={ghost ? 'btn ghost' : 'btn'} onClick={onTap}>{children}</button>
+);
+
+export const Heading = ({ children }: Kids) => <h2 class="h">{children}</h2>;
+
+export const Label = ({ children }: Kids) => <span class="label">{children}</span>;
+
+/** A big number with a caption, e.g. "1,240 · cal left". `over` colours it as over target. */
+export const Stat = ({ value, caption, over }: { value: string; caption: string; over?: boolean }) => (
+  <div class={over ? 'stat over' : 'stat'}>
+    <b>{value}</b>
+    <Label>{caption}</Label>
+  </div>
+);
+
+/** Where a number came from. Reference values are styled as the least trusted. */
+export const SourcePill = ({ source }: { source: 'label' | 'measured' | 'usda' | 'reference' }) => (
+  <span class={source === 'reference' ? 'pill reference' : 'pill'}>{source}</span>
+);
+
+/** A guardrail warning. Shown only when something is off. */
+export const Flag = ({ children }: Kids) => <div class="flag" role="status">{children}</div>;
+
+/** One-line input. Return false from onSubmit to keep the text (e.g. so the user can fix it). */
+export const TextBox = ({ placeholder, onSubmit }: { placeholder: string; onSubmit: (text: string) => boolean | void }) => (
+  <form
+    onSubmit={(e) => {
+      e.preventDefault();
+      const input = e.currentTarget.elements.namedItem('t') as HTMLInputElement;
+      const text = input.value.trim();
+      if (text && onSubmit(text) !== false) input.value = '';
+    }}
+  >
+    <input class="input" name="t" placeholder={placeholder} autocomplete="off" enterkeyhint="done" />
+  </form>
+);

@@ -3,9 +3,10 @@ private/
 
 # downloaded raw data (rebuilt by scripts)
 data/raw/
+data/*.sqlite
 
 # dependencies and build output
-node_modules/
+node_modules
 dist/
 .wrangler/
 
