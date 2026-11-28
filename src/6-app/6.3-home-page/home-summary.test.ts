@@ -79,4 +79,16 @@ describe('6.3 homeSummary', () => {
     const d = { ...day(10), meals: [null, ...day(10).meals, undefined] as never };
     expect(homeSummary(input({ days: [d] })).cards.today).toBe('1 meal · 100% itemised');
   });
+
+  it('gives the macro picture: meters, calorie split and pace line from today\'s meals and the saved targets', () => {
+    const none = homeSummary(input());
+    expect(none.split).toBeNull();
+    expect(none.pace).toBeNull();
+    expect(none.meters.map((m) => m.state)).toEqual(['good', 'good', 'good', 'good', 'good', 'good']);
+    const s = homeSummary(input({ days: [day(10, {}, { cal: 700, protein: 5, carb: 40, fat: 24, sugar: 5, fiber: 10 })] }));
+    expect(s.meters[0]).toMatchObject({ label: 'Calories', text: '700 / 2,000' });
+    expect(s.split).toEqual({ protein: 5, carb: 40, fat: 55 });
+    expect(s.pace).toBe('Protein running behind — 5 % of target at 35 % of calories');
+    expect(homeSummary(input({ days: [day(10, {}, { cal: 700, fat: 49, protein: 35, sugar: 5, fiber: 10 })] })).pace).toBe('Fat running hot — 70 % of target at 35 % of calories');
+  });
 });
