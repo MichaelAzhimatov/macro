@@ -1,5 +1,5 @@
 // 4.1 usda — ranked search over the slim database, and row → Food conversion
-import type { DatabaseSync } from 'node:sqlite';
+import type { Db } from './db';
 import type { Food } from '../../0-core/0.1-data-model';
 
 export interface UsdaRow {
@@ -26,16 +26,17 @@ function tier(name: string, q: string[]): number {
 }
 
 /** Order: generic or brand-named first, then exact-name match, FTS relevance, shorter name. */
-export function searchUsda(db: DatabaseSync, query: string, limit = 10): UsdaRow[] {
+export async function searchUsda(db: Db, query: string, limit = 10): Promise<UsdaRow[]> {
   const q = terms(query);
   if (!q.length) return [];
   const match = q.map((w) => `"${w}"*`).join(' ');
-  const pool = (where: string) => db.prepare(
+  const pool = (where: string) => db.all<UsdaRow & { rank: number }>(
     `select f.*, bm25(usda_foods_fts) as rank from usda_foods_fts join usda_foods f on f.rowid = usda_foods_fts.rowid
      where usda_foods_fts match ? ${where} order by rank limit 150`,
-  ).all(match) as unknown as (UsdaRow & { rank: number })[];
+    [match],
+  );
   // generics get their own pool so short branded names cannot crowd them out
-  const rows = new Map([...pool(''), ...pool("and f.kind = 'generic'")].map((r) => [r.fdc_id, r]));
+  const rows = new Map([...(await pool('')), ...(await pool("and f.kind = 'generic'"))].map((r) => [r.fdc_id, r]));
   const named = new Set(q);
   const brandNamed = (r: UsdaRow) => { const b = terms(r.brand ?? ''); return b.length > 0 && b.every((t) => named.has(t)); };
   const first = (r: UsdaRow) => r.kind === 'generic' || brandNamed(r) ? 0 : 1;
