@@ -9,6 +9,9 @@ export interface FoodTable {
   unitKeys: string[];        // per-unit foods, longest first
 }
 
+/** Size limits: a food is a short label, never a place to store bulk. */
+const MAX_NAME = 80, MAX_ALIASES = 20, MAX_NOTE = 500;
+
 const longestFirst = (a: string, b: string) => b.length - a.length || a.localeCompare(b);
 const norm = (s: string) => s.trim().toLowerCase();
 const isName = (s: unknown): s is string => typeof s === 'string' && s.trim() !== '';
@@ -16,7 +19,8 @@ const isName = (s: unknown): s is string => typeof s === 'string' && s.trim() !=
 /** Why this food cannot go in the table (given the names already taken), or null. */
 function foodError(f: Food, seen: Set<string>): string | null {
   if (!isName(f.key)) return 'food table: a food has no key';
-  const who = `food table: "${f.key}"`;
+  const who = `food table: "${f.key.slice(0, 40)}"`;
+  if (f.key.length > MAX_NAME) return `${who} key is longer than ${MAX_NAME} characters`;
   if (f.per !== 'g' && f.per !== 'unit') return `${who} has invalid per (${f.per})`;
   if (!f.macros || typeof f.macros !== 'object') return `${who} has no macros`;
   for (const [name, v] of Object.entries(f.macros)) {
@@ -27,6 +31,10 @@ function foodError(f: Food, seen: Set<string>): string | null {
   if (f.aliases !== undefined && !(Array.isArray(f.aliases) && f.aliases.every(isName))) {
     return `${who} aliases must be an array of non-empty strings`;
   }
+  if (f.aliases && f.aliases.length > MAX_ALIASES) return `${who} has more than ${MAX_ALIASES} aliases`;
+  if (f.aliases?.some((a) => a.length > MAX_NAME)) return `${who} alias is longer than ${MAX_NAME} characters`;
+  if (f.note !== undefined && typeof f.note !== 'string') return `${who} note must be text`;
+  if (f.note !== undefined && f.note.length > MAX_NOTE) return `${who} note is longer than ${MAX_NOTE} characters`;
   const own = new Set<string>();
   for (const n of [f.key, ...(f.aliases ?? [])].map(norm)) {
     if (seen.has(n) || own.has(n)) return `food table: duplicate key "${n}"`;

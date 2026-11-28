@@ -71,6 +71,18 @@ describe('1.2 food table', () => {
     expect(() => makeTable([{ ...f0, aliases: [' Mush', 'mush '] }], [])).toThrow(/duplicate key "mush"/);
   });
 
+  it('caps key, alias and note length so one food cannot be huge', () => {
+    const base = FOODS[0]!;
+    const long = (n: number) => 'x'.repeat(n);
+    expect(validateFoods([{ ...base, key: long(81) }], []).errors[0]).toMatch(/key is longer than 80/);
+    expect(validateFoods([{ ...base, key: long(80) }], []).errors).toEqual([]);
+    expect(validateFoods([{ ...base, aliases: [long(81)] }], []).errors[0]).toMatch(/alias is longer than 80/);
+    expect(validateFoods([{ ...base, aliases: Array.from({ length: 21 }, (_, i) => `a${i}`) }], []).errors[0]).toMatch(/more than 20 aliases/);
+    expect(validateFoods([{ ...base, note: long(501) }], []).errors[0]).toMatch(/note is longer than 500/);
+    expect(validateFoods([{ ...base, note: 7 as unknown as string }], []).errors[0]).toMatch(/note must be text/);
+    expect(validateFoods([{ ...base, note: long(500) }], []).errors).toEqual([]);
+  });
+
   it('validateFoods drops bad and duplicate entries instead of throwing', () => {
     const [chicken, oats, milk] = [FOODS[0]!, FOODS[3]!, FOODS[4]!];
     const r = validateFoods(
