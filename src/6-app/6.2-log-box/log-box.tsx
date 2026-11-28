@@ -6,7 +6,7 @@ import { Button, Card, Flag, Label, SourcePill, TextBox } from '../6.0-design';
 import { prepareMeal } from './prepare-meal';
 import type { Prepared } from './prepare-meal';
 
-interface Props { table: FoodTable; onLog: (meal: Meal) => void; now?: () => Date }
+interface Props { table: FoodTable; onLog: (meal: Meal) => void; now?: () => Date; onAddFood?: (key: string) => void }
 
 function Preview({ p, onLog }: { p: Prepared; onLog: () => void }) {
   const { meal, sources, unknown } = p;
@@ -27,7 +27,7 @@ function Preview({ p, onLog }: { p: Prepared; onLog: () => void }) {
   );
 }
 
-export function LogBox({ table, onLog, now = () => new Date() }: Props) {
+export function LogBox({ table, onLog, now = () => new Date(), onAddFood }: Props) {
   const [text, setText] = useState('');
   const result = text ? prepareMeal(text, table, now()) : null;
   return (
@@ -38,7 +38,10 @@ export function LogBox({ table, onLog, now = () => new Date() }: Props) {
         onSubmit={(t) => { setText(t); return 'meal' in prepareMeal(t, table, now()); }}
       />
       {result && 'unmatched' in result && (
-        <Flag>Not in your foods: {result.unmatched.join(', ') || text}</Flag>
+        <>
+          <Flag>Not in your foods: {result.unmatched.join(', ') || text}</Flag>
+          {onAddFood && result.unmatched.map((k) => <Button key={k} ghost onTap={() => onAddFood(k)}>Add “{k}” to My foods</Button>)}
+        </>
       )}
       {result && 'meal' in result && (
         <Preview p={result} onLog={() => { onLog(result.meal); setText(''); }} />

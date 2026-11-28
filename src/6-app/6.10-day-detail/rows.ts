@@ -1,4 +1,4 @@
-// 6.6 today-screen — pure text and numbers for the Today screen
+// 6.10 day-detail — meal line and the six numbers against targets, shared by every screen that shows a day
 import { emptyDay, type Meal, type Targets } from '../../0-core/0.1-data-model/index';
 import { dayTotals, remaining } from '../../1-nutrition/1.3-day-totals/index';
 

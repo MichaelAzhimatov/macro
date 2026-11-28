@@ -18,7 +18,7 @@ export function progressView(days: Day[], actions: ActionItem[], today: string) 
       previous: { value: num(t.previousMean), caption: `previous 14 days · ${readings(t.previousCount)}` } as Big,
       change: { value: t.change === null ? '—' : String(t.change), caption: 'lb vs previous' } as Big,
     },
-    readings: [...t.readings].reverse().map((r) => ({ text: `${r.lb} lb`, meta: r.date })),
+    readings: [...t.readings].reverse().map((r) => ({ text: `${r.lb} lb`, meta: r.date, date: r.date })),
     noReadings: t.count ? null : 'No weigh-ins in the last 14 days',
     actions: open.map((a) => ({ id: a.id, text: `${a.title} · ${a.due ? `due ${a.due}` : 'no date'}`, overdue: late.has(a.id) })),
     emptyActions: open.length ? null : 'No open action items',

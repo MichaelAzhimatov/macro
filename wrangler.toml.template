@@ -1,0 +1,44 @@
+# Copy to wrangler.toml and fill the <PLACEHOLDERS>. wrangler.toml is git-ignored. No secrets here:
+# the token is set with `wrangler secret put OWNER_TOKEN` (see docs/DEPLOY.md).
+name = "<WORKER_NAME>"
+main = "src/worker.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["global_fetch_strictly_public"] # needed for Claude's client metadata documents
+
+[vars]
+APP_ORIGIN = "<https://YOUR-APP-ORIGIN>"
+PUBLIC_URL = "<https://YOUR-WORKER-ORIGIN>"   # this Worker's own https origin, no trailing slash
+APP_TZ = "<AREA/CITY>"                       # your IANA time zone, e.g. Europe/Berlin
+
+[[d1_databases]]
+binding = "DB"
+database_name = "<USER_DATA_DB_NAME>"
+database_id = "<USER_DATA_DB_ID>"
+
+[[d1_databases]]
+binding = "USDA"
+database_name = "<USDA_DB_NAME>"
+database_id = "<USDA_DB_ID>"
+
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "<OAUTH_KV_ID>"
+
+# Workers Rate Limiting: the Worker refuses to serve (except public USDA lookups) when either binding is missing.
+# The binding only supports 10 or 60 second periods; failed logins also lock an address for 15 minutes in OAUTH_KV.
+# If `wrangler deploy --dry-run` rejects [[unsafe.bindings]], use the newer form instead:
+#   [[ratelimits]]
+#   name = "RL_CONSENT"
+#   namespace_id = "1001"
+#   simple = { limit = 5, period = 60 }
+[[unsafe.bindings]]
+name = "RL_CONSENT"          # /authorize: 5 requests per minute per client address
+type = "ratelimit"
+namespace_id = "1001"
+simple = { limit = 5, period = 60 }
+
+[[unsafe.bindings]]
+name = "RL_AUTH"             # EVERY /api/data request, per client address: ceiling 120 per minute (normal sync stays far below)
+type = "ratelimit"
+namespace_id = "1002"
+simple = { limit = 120, period = 60 }

@@ -66,7 +66,7 @@ export const Field = ({ label, value, onInput, hint, inputMode }: {
 
 /** A row of options, one selected. */
 export const Choice = ({ options, value, onPick }: { options: string[]; value: string; onPick: (v: string) => void }) => (
-  <div class="tabs" role="group">
+  <div class="choices" role="group">
     {options.map((o) => (
       <button key={o} class={o === value ? 'btn' : 'btn ghost'} aria-pressed={o === value} onClick={() => onPick(o)}>{o}</button>
     ))}

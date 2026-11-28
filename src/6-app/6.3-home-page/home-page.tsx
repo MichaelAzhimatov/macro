@@ -15,7 +15,7 @@ export interface HomeProps extends HomeInput {
 export function HomePage({ logBox, onWorkout, onToday, onReview, onHealth, onProgress, ...input }: HomeProps) {
   const s = homeSummary(input);
   const cards: [string, string, (() => void)?][] = [
-    ['1 Today', s.cards.today, onToday], ['2 Workout', s.cards.workout, onWorkout], ['3 Plan', s.cards.plan],
+    ['1 Log', s.cards.today, onToday], ['2 Workout', s.cards.workout, onWorkout], ['3 Plan', s.cards.plan],
     ['4 Review', s.cards.review, onReview], ['5 Health', s.cards.health, onHealth], ['6 Progress', s.cards.progress, onProgress],
   ];
   return (

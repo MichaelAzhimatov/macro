@@ -7,6 +7,7 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 0.1 | data-model | Core | — | done | controller |
 | 0.2 | storage-sync | Core | 0.1, 0.3 | done | C |
 | 0.3 | import-export | Core | 0.1 | done | C |
+| 0.4 | sync-server | Core | 0.2, 0.3 | done | D |
 | 1.1 | parser | Nutrition | 1.2 | done | A |
 | 1.2 | food-table | Nutrition | 0.1 | done | A |
 | 1.3 | day-totals | Nutrition | 0.1 | done | B |
@@ -29,7 +30,7 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 4.2 | open-food-facts | Food data | 1.2 | planned | |
 | 4.3 | barcode | Food data | 4.1, 4.2 | planned | |
 | 4.4 | receipts | Food data | 1.7 | planned | |
-| 5.1 | connector | Coach | 0.2 | planned | |
+| 5.1 | connector | Coach | 0.2, 0.4, 1.x, 3.x | done | D |
 | 5.2 | intake | Coach | 0.1 | done | C |
 | 5.3 | session-builder | Coach | 2.1, 2.2 | planned | |
 | 6.0 | design | App | — | done | controller |

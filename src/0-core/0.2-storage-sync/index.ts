@@ -3,3 +3,4 @@ export type { Store, Backend, FoodsRecord } from './store';
 export { canon } from './merge';
 export { memoryBackend } from './store';
 export { localStore } from './local-store';
+export { daysReader, foodsReader, targetsReader, listReader } from './readers';

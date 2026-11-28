@@ -54,7 +54,7 @@ describe('progressView', () => {
     expect(v.weight.mean).toEqual({ value: '167.5', caption: '14-day mean · 2 readings' });
     expect(v.weight.previous).toEqual({ value: '170', caption: 'previous 14 days · 1 reading' });
     expect(v.weight.change).toEqual({ value: '-2.5', caption: 'lb vs previous' });
-    expect(v.readings).toEqual([{ text: '167 lb', meta: '2030-01-25' }, { text: '168 lb', meta: '2030-01-20' }]);
+    expect(v.readings).toEqual([{ text: '167 lb', meta: '2030-01-25', date: '2030-01-25' }, { text: '168 lb', meta: '2030-01-20', date: '2030-01-20' }]);
     expect(v.noReadings).toBeNull();
   });
   it('empty weight state uses dashes, not zeros', () => {

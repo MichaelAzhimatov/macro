@@ -1,0 +1,53 @@
+# Deploying the sync Worker (written, not yet run)
+
+The owner runs these once, from the repo root, with their own Cloudflare account.
+Nothing here is automated, and no real ids or tokens ever go into git.
+
+1. **Log in:** `npx wrangler login`
+2. **Create two D1 databases** and note each `database_id` printed:
+   `npx wrangler d1 create macro-data` and `npx wrangler d1 create macro-usda`
+3. **Create the OAuth store** (used by the Claude connector): `npx wrangler kv namespace create OAUTH_KV`, and note its `id`.
+   Also decide `PUBLIC_URL` (the Worker's own https origin) and `APP_TZ` (your IANA time zone).
+3. **Configure:** `cp wrangler.toml.template wrangler.toml`, then fill the `<PLACEHOLDERS>`
+   (worker name, the two database names and ids, the KV id, `PUBLIC_URL`, `APP_TZ`, `APP_ORIGIN` = the app's exact origin, no trailing slash).
+   `wrangler.toml` is git-ignored.
+4. **Create the user-data table:**
+   `npx wrangler d1 execute macro-data --remote --file src/0-core/0.4-sync-server/schema.sql`
+5. **Build and load USDA** (the files are plain CREATE + INSERT, so load into a fresh database):
+   ```
+   npx vite-node src/4-food-data/4.1-usda/build-cli.ts          # data/usda.sqlite, ~2 min
+   npx vite-node src/4-food-data/4.1-usda/4.1.1-api/export-cli.ts   # data/d1/001.sql … (each < 50 MB)
+   for f in data/d1/*.sql; do npx wrangler d1 execute macro-usda --remote --file "$f"; done
+   ```
+   **Monthly refresh:** create a new D1 database (or drop `usda_foods_fts` and `usda_foods` first),
+   load the new files, point `USDA` in `wrangler.toml` at it, redeploy. The loader never uses `IF NOT EXISTS`.
+6. **Set the secret.** Generate it with `openssl rand -base64 32`, keep it in a password manager (the app needs it too), and paste it when wrangler asks:
+   `npx wrangler secret put OWNER_TOKEN`
+7. **Validate, then deploy:** `npx wrangler deploy --dry-run` first. It checks the config, including the rate limit bindings.
+   If it rejects `[[unsafe.bindings]]`, switch those two blocks to the `[[ratelimits]]` form shown in the template's comments.
+   Then `npx wrangler deploy`.
+8. **Check:** `curl https://<worker>/api/usda/search?q=whole%20milk` returns rows;
+   `curl -H "Authorization: Bearer <token>" https://<worker>/api/data/days` returns `{"updated_at":null,"value":[]}`;
+   without the header it returns 401.
+
+## How the data routes behave
+- All of `/api/data/*` needs `Authorization: Bearer <OWNER_TOKEN>`; `/api/usda/*` is public reference data.
+- The client sends the **whole** record (a full Day, the whole foods blob, a whole list). The server validates it with
+  the same readers the app uses, stores it, and returns `updated_at`.
+- The server decides conflicts: update with `If-Match: <updated_at you last read>`, create with `If-None-Match: *`,
+  send neither and you get 428. A stale or already-existing row gives 412 with the current `{ updated_at, value }`;
+  merge and retry. There is no DELETE: a deletion is a tombstone inside the Day.
+- `PUT` answers 422 with the reader's problems when nothing readable was sent; fixes the server had to make come back as `warnings`.
+
+## Connecting Claude (block 5.1)
+1. In claude.ai: Settings, Connectors, Add custom connector. Name it, and enter `https://<worker>/mcp` as the URL.
+   Leave the OAuth client fields empty (Claude registers itself).
+2. Click Connect. A page from your Worker asks for the owner token: paste the same `OWNER_TOKEN` and press Allow.
+3. Try "what have I eaten today?". Write tools (log_meal, log_weight, add_food, save_item) ask for confirmation in Claude unless you allow them.
+4. To revoke access: remove the connector in Claude, or delete the KV namespace entries (`OAUTH_KV`) and redeploy.
+Notes: the connector is stateless and has no UI; a meal logged here appears on the phone after its next sync pull.
+- Rate limits use Cloudflare's Workers Rate Limiting bindings (`RL_CONSENT`: 5 per minute per address on `/authorize`; `RL_AUTH`: 120 `/api/data` requests per minute per address, counted before the token is compared; 20 failed logins also lock an address for 15 minutes in `OAUTH_KV`),
+  declared in `wrangler.toml.template`. If either is missing the Worker answers 500 "misconfigured" to everything except public USDA lookups. Requests without `CF-Connecting-IP` are refused.
+- The consent page checks the one-time page handle and its browser cookie before it looks at the token, and every failure looks identical, so a token cannot be tested without a fresh page each time.
+- On top of that the consent page locks an address (by `CF-Connecting-IP`) after 5 wrong tokens: further attempts get 429 for 15 minutes after the last miss, even with the right token. Counters live in `OAUTH_KV` with a TTL.
+- The phone sync client (lane C) is being rebuilt to send `If-Match` / `If-None-Match`. Until it ships, the old blind PUT gets 428, which is expected.
