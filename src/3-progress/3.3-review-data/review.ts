@@ -9,7 +9,7 @@ export interface Period {
   daysLogged: number;                       // complete days: at least one meal
   avg: Macros | null;                       // over complete days only
   shares: { protein: number; carb: number; fat: number } | null;   // % of macro calories
-  itemised: number | null;                  // mean itemised share 0-100
+  itemised: number | null;                  // calorie-weighted itemised share 0-100
   sessions: number;
 }
 export interface ReviewData {
@@ -31,6 +31,12 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 const KEYS: (keyof Macros)[] = ['cal', 'protein', 'carb', 'fat', 'sugar', 'fiber'];
 const hasMeal = (d: Day) => Array.isArray(d.meals) && d.meals.some((m) => !!m && typeof m === 'object');
 
+/** Calorie-weighted mean of the days' itemised shares (consistent with 1.3 inside a day); 0 when there are no calories. */
+function itemisedAcross(days: Day[], totals: Macros[]): number {
+  const cal = totals.reduce((s, t) => s + t.cal, 0);
+  return cal > 0 ? Math.round(days.reduce((s, d, i) => s + itemisedShare(d) * totals[i]!.cal, 0) / cal) : 0;
+}
+
 function period(byDate: Day[], from: string, to: string): Period {
   const inside = byDate.filter((d) => d.date >= from && d.date <= to);
   const done = inside.filter(hasMeal);
@@ -44,7 +50,7 @@ function period(byDate: Day[], from: string, to: string): Period {
   return {
     ...base, avg,
     shares: sum > 0 ? { protein: pct(kcal.protein), carb: pct(kcal.carb), fat: pct(kcal.fat) } : null,
-    itemised: Math.round(done.reduce((s, d) => s + itemisedShare(d), 0) / done.length),
+    itemised: itemisedAcross(done, totals),
   };
 }
 

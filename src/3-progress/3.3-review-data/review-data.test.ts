@@ -37,7 +37,11 @@ describe('reviewData', () => {
     expect(r.current.daysLogged).toBe(2);
     expect(r.current.avg).toMatchObject({ cal: 2500, protein: 125, carb: 250, fat: 85 });
     expect(r.current.shares).toEqual({ protein: 22, carb: 44, fat: 34 });
-    expect(r.current.itemised).toBe(75); // mean of the daily shares (50 and 100)
+    expect(r.current.itemised).toBe(80); // (2000*50 + 3000*100) / 5000, calorie-weighted
+  });
+  it('itemised is calorie-weighted across days: a small day counts for little', () => {
+    const r = reviewData([day('2030-01-20', { cal: 300, q: 0 }), day('2030-01-21', { cal: 3000, q: 100 })], targets, TODAY);
+    expect(r.current.itemised).toBe(91); // 3000*100 / 3300
   });
   it('keeps the previous period separate and counts sessions', () => {
     const s = { name: 'Push', start: null, end: null, minutes: null };
