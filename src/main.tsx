@@ -12,8 +12,10 @@ import { HealthScreen, ProgressScreen, ReviewScreen } from './6-app/6.8-section-
 import { MyFoods } from './6-app/6.7-my-foods/index';
 import { Onboarding } from './6-app/6.9-onboarding/index';
 import { createApp, DEFAULT_TARGETS } from './6-app/6.5-app-state/index';
+import { makeLibrary } from './2-training/2.1-exercise-library/index';
 
 const app = createApp(localStore());
+const exercises = makeLibrary();   // bundled exercises; custom ones and aliases are not stored yet
 let goTo: (page: number) => void = () => {};
 
 function Home() {
@@ -53,7 +55,7 @@ function Home() {
       )}
       {view === 'review' && <ReviewScreen items={s.review} onBack={back} />}
       {view === 'health' && <HealthScreen entries={s.health} today={s.today} onBack={back} />}
-      {view === 'progress' && <ProgressScreen days={s.days} actions={s.actions} today={s.today} targets={s.targets} onBack={back} />}
+      {view === 'progress' && <ProgressScreen days={s.days} actions={s.actions} today={s.today} targets={s.targets} lib={exercises} onBack={back} />}
       {view === 'cover' && (
         <HomePage {...s} goal="" onWorkout={() => goTo(1)} onToday={() => setView('today')} onReview={() => setView('review')}
           onHealth={() => setView('health')} onProgress={() => setView('progress')}
