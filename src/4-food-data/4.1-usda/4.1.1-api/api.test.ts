@@ -47,9 +47,13 @@ it('finds a barcode exactly or across UPC-A / EAN-13 / GTIN-14 forms', async () 
   expect((await get('/barcode/12ab')).status).toBe(400);
 });
 
-it('has no other routes and only GET', async () => {
+it('has no other routes and only GET; errors are never cached', async () => {
   expect((await get('/admin')).status).toBe(404);
-  expect((await get('/search?q=milk', { method: 'POST' })).status).toBe(405);
+  const post = await get('/search?q=milk', { method: 'POST' });
+  expect(post.status).toBe(405);
+  expect(post.headers.get('cache-control')).toBe('no-store');
+  expect((await get('/food/999999')).headers.get('cache-control')).toBe('no-store');
+  expect((await get('/search?q=milk', { headers: { origin: 'https://evil.test' } })).headers.get('vary')).toBe('origin');
 });
 
 it('allows only the configured origin, never *', async () => {
@@ -62,13 +66,23 @@ it('allows only the configured origin, never *', async () => {
   expect(pre.headers.get('access-control-allow-methods')).toBe('GET');
 });
 
-it('exports D1 batches that rebuild an identical, searchable database', async () => {
+it('exports D1 batches under the byte limits that rebuild an identical database', async () => {
   const out = join(dir, 'd1');
-  const files = exportD1(raw, out, 2000, 3);
+  // pad five rows with multi-byte text so the rows together far exceed one statement and one file
+  raw.exec(`update usda_foods set category = '${'é'.repeat(20_000)}' where fdc_id in (select fdc_id from usda_foods order by fdc_id limit 5)`);
+  const files = exportD1(raw, out, 150_000);
   expect(files.length).toBeGreaterThan(1);
   expect(readdirSync(out).sort()).toEqual(files.map((f) => f.split('/').pop()!).sort());
   const copy = new DatabaseSync(':memory:');
-  for (const f of files) copy.exec(readFileSync(f, 'utf8'));
+  let maxStmt = 0;
+  for (const f of files) {
+    const sql = readFileSync(f, 'utf8');
+    for (const stmt of sql.split(/;\n(?=INSERT|CREATE)/)) maxStmt = Math.max(maxStmt, Buffer.byteLength(stmt) + 2);
+    copy.exec(sql);
+  }
+  expect(maxStmt).toBeLessThanOrEqual(90_000);
+  const all = 'select * from usda_foods order by fdc_id';
+  expect(copy.prepare(all).all()).toEqual(raw.prepare(all).all());
   for (const q of ['chobani greek', 'whole milk', 'creme fraiche'])
     expect(await searchUsda(nodeDb(copy), q)).toEqual(await searchUsda(db, q));
 });

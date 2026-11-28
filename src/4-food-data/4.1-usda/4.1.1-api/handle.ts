@@ -3,8 +3,9 @@ import { searchUsda, type Db, type UsdaRow } from '../index';
 
 export interface ApiConfig { origin?: string }
 
+/** JSON response; errors are never cached. */
 const reply = (body: unknown, status: number, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers, ...(status >= 400 ? { 'cache-control': 'no-store' } : {}) } });
 const bad = (error: string, headers: Record<string, string>) => reply({ error }, 400, headers);
 
 /** The exact code, then UPC-A / EAN-13 / GTIN-14 spellings of it (zeros stripped or padded). */
@@ -16,7 +17,7 @@ export function barcodeForms(code: string): string[] {
 export async function handle(request: Request, db: Db, config: ApiConfig = {}): Promise<Response> {
   const origin = request.headers.get('origin');
   const cors: Record<string, string> = config.origin && origin === config.origin
-    ? { 'access-control-allow-origin': origin, vary: 'origin' } : {};
+    ? { 'access-control-allow-origin': origin, vary: 'origin' } : { vary: 'origin' };
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'access-control-allow-methods': 'GET' } });
   if (request.method !== 'GET') return reply({ error: 'method not allowed' }, 405, { ...cors, allow: 'GET, OPTIONS' });
   const headers = { ...cors, 'cache-control': 'public, max-age=86400' };
