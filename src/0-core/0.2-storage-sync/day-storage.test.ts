@@ -38,6 +38,18 @@ describe('one key per date', () => {
   });
 });
 
+describe('replacing damage', () => {
+  it('forgets the server tag of a damaged day, so the next push must merge before it can overwrite', () => {
+    const b = memoryBackend();
+    const s = localStore(b);
+    s.saveDay(day('2030-01-01', ['a']));
+    s.setSeen('day:2030-01-01', 'T1');
+    b.setItem('macro.v1.day.2030-01-01', '{cut');
+    s.saveDay(day('2030-01-01', ['b']));
+    expect(s.seen('day:2030-01-01')).toBeFalsy();
+  });
+});
+
 describe('migrating the old single blob', () => {
   const legacy = (days: unknown) => { const b = memoryBackend(); b.setItem('macro.v1.days', JSON.stringify(days)); return b; };
   it('moves the days to their own keys and keeps the old blob', () => {

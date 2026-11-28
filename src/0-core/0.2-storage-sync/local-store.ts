@@ -12,7 +12,9 @@ import { stampDay, stampFoods, stampTargets } from './stamp';
 const NO_FOODS: FoodsRecord = { foods: [], composites: [], deleted: {} };
 
 export function localStore(backend: Backend = globalThis.localStorage): Store {
-  const io = makeIo(backend);
+  // a damaged blob is replaced: what we remember of the server's copy no longer describes what we hold, so the next push must merge first
+  const forget = (key: string) => j.setSeen(key.replace(/^macro\.v1\.day\./, 'day:').replace(/^macro\.v1\./, ''), '');
+  const io = makeIo(backend, forget);
   const j = journal(backend, io.problems);
   const days = dayStore(backend, io);
   const { loadDays, loadDay, writeDay } = days;

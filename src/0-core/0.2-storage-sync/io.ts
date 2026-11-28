@@ -18,18 +18,20 @@ export const kindOf = (key: string): Kind | null =>
   /^macro\.v1\.days(\.|$)|^macro\.v1\.day\./.test(key) ? 'days' : /^macro\.v1\.foods(\.|$)/.test(key) ? 'foods' : /^macro\.v1\.targets(\.|$)/.test(key) ? 'targets' : null;
 const isCopy = (k: string) => /\.corrupt\.\d+$/.test(k);
 
-/** Copy what is stored at `key` to `<key>.corrupt.<n>`, unless an identical copy is already there. */
-export function copyAside(backend: Backend, key: string) {
+/** Copy what is stored at `key` to `<key>.corrupt.<n>`, unless an identical copy is already there. Returns the copy's key. */
+export function copyAside(backend: Backend, key: string): string | null {
   const old = backend.getItem(key);
-  if (old === null) return;
+  if (old === null) return null;
   let n = 0;
   for (let c = backend.getItem(`${key}.corrupt.${n}`); c !== null; c = backend.getItem(`${key}.corrupt.${++n}`)) {
-    if (c === old) return;
+    if (c === old) return `${key}.corrupt.${n}`;
   }
   backend.setItem(`${key}.corrupt.${n}`, old);
+  return `${key}.corrupt.${n}`;
 }
 
-export function makeIo(backend: Backend) {
+/** `onAside(key)` runs whenever a damaged blob is about to be replaced, so the store can forget what it knew of the server's copy. */
+export function makeIo(backend: Backend, onAside: (key: string) => void = () => {}) {
   const problems = new Map<string, string[]>();
   const readJson = <T>(key: string, empty: T): T => { try { return JSON.parse(backend.getItem(key) ?? 'null') ?? empty; } catch { return empty; } };
   const ack = () => readJson<{ seen: Record<string, string>; copies: string[] }>(ACK, { seen: {}, copies: [] });
@@ -42,7 +44,13 @@ export function makeIo(backend: Backend) {
     problems.set(key, errors.map((e) => `${key}: ${e}`));
     if (errors.length && ack().seen[key] !== hash(raw)) flag(kindOf(key));
   };
-  const aside = (key: string) => { copyAside(backend, key); flag(kindOf(key)); };
+  /** Keep a copy of a blob about to be overwritten. Damage the owner already acknowledged stays acknowledged; anything else is flagged. */
+  const aside = (key: string) => {
+    onAside(key);
+    const raw = backend.getItem(key), copy = copyAside(backend, key), a = ack();
+    if (raw !== null && copy && a.seen[key] === hash(raw)) backend.setItem(ACK, JSON.stringify({ ...a, copies: [...new Set([...a.copies, copy])] }));
+    else flag(kindOf(key));
+  };
   return {
     problems, aside,
     load<T>(key: string, read: Reader<T>, empty: T): T {
