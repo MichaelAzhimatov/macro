@@ -28,6 +28,7 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 5.2 | intake | Coach | 0.1 | planned | |
 | 5.3 | session-builder | Coach | 2.1, 2.2 | planned | |
 | 6.0 | design | App | — | planned | |
-| 6.1 | navigation | App | 6.0 | planned | |
+| 6.1 | two-page-swipe | App | 6.0 | planned | |
 | 6.2 | log-box | App | 6.0, 1.1 | planned | |
-| 6.3 | screens | App | 6.0, features | planned | |
+| 6.3 | home-page | App | 6.0, 6.2, features 1, 3 | planned | |
+| 6.4 | workout-page | App | 6.0, 2.3, 2.4 | planned | |
