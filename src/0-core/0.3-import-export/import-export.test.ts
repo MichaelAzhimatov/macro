@@ -90,6 +90,11 @@ describe('legacy resilience', () => {
     const r = importLegacyLog(wrap(`{date:"2030-03-01", notes:"]; const X = ['"}, {date:"2030-03-02"}`));
     expect(r.days).toHaveLength(2);
   });
+  it('an extra closing bracket costs only its own record', () => {
+    const r = importLegacyLog(wrap('{date:"2030-03-01"}, {date:"2030-03-02", notes:"x"}}, {date:"2030-03-03"}, {date:"2030-03-04", training:[1])}, {date:"2030-03-05"}'));
+    expect(r.days.map((d) => d.date)).toEqual(['2030-03-01', '2030-03-03', '2030-03-05']);
+    expect(r.errors).toHaveLength(2);
+  });
   it('unterminated array is one error', () => {
     expect(importLegacyLog('const SEED = [ {date:"2030-03-01"}').errors).toHaveLength(1);
   });

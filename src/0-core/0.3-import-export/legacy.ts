@@ -30,7 +30,7 @@ export function splitSeed(html: string): string[] | null {
       if (c === ']') return out;
     } else {
       if (OPEN.includes(c)) depth++;
-      else if (CLOSE.includes(c)) depth--;
+      else if (CLOSE.includes(c)) depth = Math.max(0, depth - 1); // a stray closer stays in the text and fails that record's parse
       cur += c;
     }
   }
