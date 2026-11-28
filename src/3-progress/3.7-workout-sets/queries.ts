@@ -6,7 +6,7 @@ const series = (points: SessionPoint[], metric: Metric) =>
   points.flatMap((p) => { const y = valueOf(p, metric); return y === null ? [] : [{ date: p.date, y, kind: p.kind }]; });
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const dayLabel = (iso: string) => `${+iso.slice(8)} ${MONTH[+iso.slice(5, 7) - 1]}`;
+export const dayLabel = (iso: string) => `${+iso.slice(8)} ${MONTH[+iso.slice(5, 7) - 1]}`;
 
 /** First to last value; null with fewer than two sessions. */
 export function change(points: SessionPoint[], metric: Metric) {
@@ -40,7 +40,8 @@ export function weeklyTotals(rows: SetRow[], metric: 'volume' | 'reps' | 'sets' 
   return [...weeks].sort(([a], [b]) => a.localeCompare(b)).map(([week, w]) => ({ week, total: r1(w.total), sessions: w.days.size }));
 }
 
-const UNIT = (kind: SessionPoint['kind'], metric: Metric) => (metric === 'reps' ? (kind === 'timed' ? 's' : 'reps') : 'lb');
+/** lb, reps, or s for a timed hold. */
+export const unitOf = (kind: SessionPoint['kind'], metric: Metric) => (metric === 'reps' ? (kind === 'timed' ? 's' : 'reps') : 'lb');
 const sign = (n: number) => (n > 0 ? '+' : '');
 
 /**
@@ -50,7 +51,7 @@ const sign = (n: number) => (n > 0 ? '+' : '');
 export function trend(points: SessionPoint[], metric: Metric): { direction: 'up' | 'down' | 'flat'; text: string } {
   const s = series(points, metric);
   if (!s.length) return { direction: 'flat', text: '' };
-  const unit = UNIT(s[0]!.kind, metric);
+  const unit = unitOf(s[0]!.kind, metric);
   if (s.length === 1) return { direction: 'flat', text: `1 session so far: ${s[0]!.y} ${unit}` };
   const c = change(points, metric)!;
   const since = `since ${dayLabel(c.from)}, ${c.sessions} sessions`;

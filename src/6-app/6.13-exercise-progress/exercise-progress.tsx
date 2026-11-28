@@ -1,0 +1,40 @@
+// 6.13 exercise-progress — one exercise's history: pick a metric, see the chart and the trend in words, tap a point for its sets
+import { useMemo, useState } from 'preact/hooks';
+import type { Day } from '../../0-core/0.1-data-model';
+import type { Library } from '../../2-training/2.1-exercise-library';
+import { sessionPoints, setRows, type Metric } from '../../3-progress/3.7-workout-sets';
+import { Button, Card, Chart, Choice, Heading, Label } from '../6.0-design';
+import { availableMetrics, exerciseView, pointLines, skippedNote } from './progress-view';
+
+interface Props { days: Day[]; lib: Library; exerciseId: string; variant?: string | null; onBack: () => void }
+
+export function ExerciseProgress({ days, lib, exerciseId, variant = null, onBack }: Props) {
+  const { rows, skipped } = useMemo(() => setRows(days, lib), [days, lib]);
+  const points = useMemo(() => sessionPoints(rows, exerciseId, variant), [rows, exerciseId, variant]);
+  const name = `${lib.byId.get(exerciseId)?.name ?? exerciseId}${variant ? ` (${variant})` : ''}`;
+  const [metric, setMetric] = useState<Metric>('load');
+  const [picked, setPicked] = useState<number | null>(null);   // index among the points shown; the latest session by default
+  const metrics = availableMetrics(points);
+  const v = exerciseView(points, metrics.some((m) => m.id === metric) ? metric : 'load', name);
+  const at = picked !== null && picked < v.shown.length ? picked : v.shown.length - 1;
+  const point = v.shown[at];
+  return (
+    <main>
+      <Button ghost onTap={onBack}>Back</Button>
+      <Heading>{name}</Heading>
+      {v.empty && <Label>{v.empty}</Label>}
+      {metrics.length > 1 && <Choice options={metrics.map((m) => m.label)} value={metrics.find((m) => m.id === metric)?.label ?? 'Load'}
+        onPick={(l) => { setMetric(metrics.find((m) => m.label === l)!.id); setPicked(null); }} />}
+      {v.chart && <Chart points={v.chart.points} unit={v.chart.unit} label={v.chart.label} selected={at} onPick={setPicked} />}
+      {v.trend.text && <div><b>{v.trend.text}</b></div>}
+      {v.caption && <div><Label>{v.caption}</Label></div>}
+      {point && (
+        <Card>
+          <b>{point.date}</b>
+          {pointLines(point).map((l, i) => <div key={i} class="num">{l}</div>)}
+        </Card>
+      )}
+      {skippedNote(skipped) && <div><Label>{skippedNote(skipped)}</Label></div>}
+    </main>
+  );
+}
