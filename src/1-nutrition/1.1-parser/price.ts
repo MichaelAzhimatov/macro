@@ -6,15 +6,31 @@ import type { FoodTable } from '../1.2-food-table';
 export interface Used { key: string; text: string }
 
 export interface Priced {
-  macros: Macros;
+  macros: Macros;       // rounded for display
+  exact: Macros;        // unrounded, for arithmetic (e.g. summing options in 1.5)
   label: string;        // input with composites expanded to their ingredient lists
   used: Used[];         // what was matched, e.g. { key: "oats", text: "200g oats" }
   unmatched: string[];  // leftover text that carried a quantity, or a per-gram food with no amount
 }
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const alt = (keys: string[]) => `(${keys.map(esc).join('|')})`;
+const words = (keys: string[]) => keys.map(esc).join('|');
 const MODS = '(?:(?:of|cooked|whole|boiled|fried|frozen|fresh)\\s+)*';
+const STOP = 'and|with|plus|for|of|a|an|the|had|ate|some';
+const FILLER = '(?:(?!(?:and|with|plus)\\b)[a-z]+\\s+){0,2}?';
+const NUM = '(\\d+\\s*/\\s*\\d+|\\d+(?:\\.\\d+)?|½)';
+const WEIGHT = '\\d+(?:\\.\\d+)?\\s*(?:g|ml)';
+
+/** "1/2", "½", "2.5" as a number. */
+const qty = (s: string) => {
+  if (s === '½') return 0.5;
+  const [a = '', b] = s.split('/');
+  return b === undefined ? parseFloat(a) : parseFloat(a) / parseFloat(b);
+};
+
+/** A food key, optional plural, then a captured unknown word glued on ("egg yolks"). Last group is that tail. */
+const keyRe = (keys: string[], table: FoodTable) =>
+  `\\b(${words(keys)})(?:e?s)?\\b(\\s+(?!(?:${STOP}|${words([...table.foods.keys()])})(?:e?s)?\\b)[a-z]+)?`;
 
 /** Composites expand first: in the text to price and in the label to store. */
 function expand(text: string, table: FoodTable) {
@@ -23,15 +39,15 @@ function expand(text: string, table: FoodTable) {
   for (const k of table.compositeKeys) {
     const re = new RegExp(`\\b${esc(k)}\\b`, 'gi');
     const expands = table.composites.get(k)!;
-    t = t.replace(re, ` ${expands.toLowerCase()} `);
-    label = label.replace(re, expands);
+    t = t.replace(re, () => ` ${expands.toLowerCase()} `);
+    label = label.replace(re, () => expands);
   }
   return { t, label };
 }
 
-/** Text still carrying a quantity once everything known has been consumed. */
+/** Text still carrying a number once everything known has been consumed. */
 const leftovers = (t: string) =>
-  (t.replace(/\b(?:and|with|plus)\b|[+,;&]/g, '|').match(/\d+(?:\.\d+)?\s*[a-z][a-z ]*/g) ?? [])
+  (t.replace(/\b(?:and|with|plus)\b|[+,;&]/g, '|').match(/(?:\d+(?:[./]\d+)*|½)\s*(?:[a-z][a-z ]*)?/g) ?? [])
     .map(c => c.trim()).filter(Boolean);
 
 const rounded = (m: Macros): Macros => ({
@@ -42,50 +58,54 @@ const rounded = (m: Macros): Macros => ({
 type Consume = (re: RegExp, onHit: (whole: string, ...g: string[]) => void) => void;
 type Add = (key: string, qty: number, shown: string) => void;
 
-/** Per-unit foods: counts, "half", bare names. Weights on units are reported, never priced. */
+/** Per-unit foods: counts, fractions, "half", bare names. Weights on units are reported, never priced. */
 function unitPass(table: FoodTable, consume: Consume, add: Add, unmatched: string[]) {
   if (!table.unitKeys.length) return;
-  const key = `\\b${alt(table.unitKeys)}(?:e?s)?\\b`;
+  const key = keyRe(table.unitKeys, table);
   // "80g pita" is a weight we cannot price: report it, never read it as 80 pitas
-  consume(new RegExp(`\\d+(?:\\.\\d+)?\\s*(?:g|ml)\\s*${MODS}${key}`, 'g'), (whole) => unmatched.push(whole));
-  consume(new RegExp(`(\\d+(?:\\.\\d+)?)(?!\\s*(?:g|ml)\\b)\\s*(?:[a-z]+\\s+){0,2}?${key}`, 'g'),
-    (_, q, k) => add(k, parseFloat(q), `${q}x ${k}`));
-  consume(new RegExp(`\\bhalf\\s+(?:a\\s+)?${key}`, 'g'), (_, k) => add(k, 0.5, `half ${k}`));
-  consume(new RegExp(key, 'g'), (_, k) => add(k, 1, `1x ${k}`));
+  consume(new RegExp(`${WEIGHT}\\s*${MODS}${key}`, 'g'), (whole) => unmatched.push(whole.trim()));
+  consume(new RegExp(`${NUM}(?!\\s*(?:g|ml)\\b)\\s*${FILLER}${key}`, 'g'),
+    (_, q, k) => add(k, qty(q!), `${q} ${k}`));
+  consume(new RegExp(`\\bhalf\\s+(?:an?\\s+)?${key}`, 'g'), (_, k) => add(k, 0.5, `half ${k}`));
+  consume(new RegExp(key, 'g'), (_, k) => add(k, 1, `1 ${k}`));
+}
+
+/** Per-gram foods: an explicit g/ml amount, else the food's bare grams, else reported. */
+function gramPass(table: FoodTable, consume: Consume, add: Add, unmatched: string[]) {
+  if (!table.gramKeys.length) return;
+  consume(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(g|ml)\\s*${MODS}${keyRe(table.gramKeys, table)}`, 'g'),
+    (_, q, u, key) => add(key!, parseFloat(q!), `${q}${u} ${key}`));
+  for (const k of table.gramKeys) {
+    consume(new RegExp(`(\\d+(?:\\.\\d+)?\\s*)?${keyRe([k], table)}`, 'g'), (whole, num) => {
+      const bare = table.foods.get(k)!.bare;
+      if (bare && !num) add(k, bare, `${bare}g ${k}`);
+      else unmatched.push(whole.trim());
+    });
+  }
 }
 
 export function price(text: string, table: FoodTable): Priced {
   let { t, label } = expand(text, table);
-
   const sum = { ...ZERO };
   const used: Used[] = [];
   const unmatched: string[] = [];
-  const add = (key: string, qty: number, shown: string) => {
+  const add: Add = (key, q, shown) => {
+    if (!(q > 0 && Number.isFinite(q))) return void unmatched.push(shown);
     const m = table.foods.get(key)!.macros;
-    for (const n of Object.keys(sum) as (keyof Macros)[]) sum[n] += m[n] * qty;
+    for (const n of Object.keys(sum) as (keyof Macros)[]) sum[n] += m[n] * q;
     used.push({ key, text: shown });
   };
   /** Replace every match with spaces so shorter keys cannot match the same text. */
-  const consume = (re: RegExp, onHit: (whole: string, ...g: string[]) => void) => {
-    t = t.replace(re, (m, ...g: string[]) => (onHit(m, ...g), ' '.repeat(m.length)));
-  };
-
-  if (table.gramKeys.length) {
-    consume(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(g|ml)\\s*${MODS}\\b${alt(table.gramKeys)}\\b`, 'g'),
-      (_, q, u, key) => add(key, parseFloat(q), `${q}${u} ${key}`));
-  }
-  for (const k of table.gramKeys) {
-    consume(new RegExp(`(\\d+(?:\\.\\d+)?\\s*)?\\b${esc(k)}\\b`, 'g'), (whole, qty) => {
-      const bare = table.foods.get(k)!.bare;
-      if (bare && !qty) add(k, bare, `${bare}g ${k}`);
-      else unmatched.push(whole.trim());
+  const consume: Consume = (re, onHit) => {
+    t = t.replace(re, (m, ...g: unknown[]) => {
+      const groups = g.slice(0, -2) as (string | undefined)[];
+      if (groups.pop()) unmatched.push(m.trim());   // glued-on unknown word: report the phrase
+      else onHit(m, ...(groups as string[]));
+      return ' '.repeat(m.length);
     });
-  }
-
+  };
+  gramPass(table, consume, add, unmatched);
   unitPass(table, consume, add, unmatched);
-
   unmatched.push(...leftovers(t));
-
-  const macros = rounded(sum);
-  return { macros, label, used, unmatched };
+  return { macros: rounded(sum), exact: sum, label, used, unmatched };
 }
