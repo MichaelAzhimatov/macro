@@ -22,7 +22,8 @@ export function cleanUrl(raw: string): { url: string } | { error: string } {
 export function planSave(saved: SyncConfig | null, urlInput: string, keyInput: string): { config: SyncConfig } | { error: string } {
   const u = cleanUrl(urlInput);
   if ('error' in u) return u;
-  const sameServer = saved !== null && new URL(saved.url).origin === new URL(u.url).origin;
+  const origin = (url: string) => { try { return new URL(url).origin; } catch { return null; } };   // a stored URL that no longer parses is a different server
+  const sameServer = saved !== null && origin(saved.url) !== null && origin(saved.url) === origin(u.url);
   const key = keyInput.trim() || (sameServer ? saved!.key : '');
   if (!key) return { error: saved && !sameServer ? 'Enter the key for the new server.' : 'Enter the sync key.' };
   return { config: { url: u.url, key } };

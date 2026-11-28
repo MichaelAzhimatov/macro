@@ -113,6 +113,11 @@ describe('6.14 planSave', () => {
     expect(planSave(saved, 'https://a.test/api', '')).toEqual({ config: { url: 'https://a.test/api', key: saved.key } });   // same origin: only another origin needs the key again
     expect(planSave(saved, 'https://a.test', ' new-key ')).toEqual({ config: { url: 'https://a.test', key: 'new-key' } });
   });
+  it('treats a stored URL that no longer parses as a different server', () => {
+    const broken = { url: 'not a url', key: 'k-old' };
+    expect(planSave(broken, 'https://a.test', '')).toEqual({ error: 'Enter the key for the new server.' });
+    expect(planSave(broken, 'https://a.test', 'k2')).toEqual({ config: { url: 'https://a.test', key: 'k2' } });
+  });
   it('asks for the key again when the origin changes, and when there is none', () => {
     expect(planSave(saved, 'https://b.test', '')).toEqual({ error: 'Enter the key for the new server.' });
     expect(planSave(saved, 'https://b.test', 'k2')).toEqual({ config: { url: 'https://b.test', key: 'k2' } });
