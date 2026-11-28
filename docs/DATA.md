@@ -118,6 +118,7 @@ second copy.
 | exercise_id | → library id | barbell-squat | groups history by exercise (aliases resolved) |
 | exercise | text | Barbell Squat | name as shown |
 | variant | text / null | tempo | kept apart from the plain lift |
+| kind | weight · bodyweight · assisted · timed | weight | how load and reps are read (assisted: less is stronger; timed: reps are seconds) |
 | session | text / null | Training A | which routine it was done in |
 | set_no | integer | 1 | order within that exercise that day |
 | load | number | 185 | lb; assistance for assisted lifts (less is stronger) |
