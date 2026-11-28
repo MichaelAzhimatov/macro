@@ -55,6 +55,28 @@ describe('6.5 saveFood / deleteFood', () => {
     expect(app.saveFood(food('milk')).dropped).toEqual([]);
   });
 
+  it('keeps a copy of the stored blob before a save that drops entries, and not otherwise', () => {
+    const { backend, app } = fresh();
+    app.saveFood(food('milk'));
+    expect(backend.getItem('macro.v1.foods.corrupt.0')).toBeNull();
+    const blob = JSON.stringify({ foods: [food('oats'), food('oats')], composites: [] });
+    backend.setItem('macro.v1.foods', blob);
+    expect(app.saveFood(food('honey')).dropped).toHaveLength(1);
+    expect(backend.getItem('macro.v1.foods.corrupt.0')).toBe(blob);
+    expect(app.deleteFood('honey').dropped).toEqual([]);
+    expect(backend.getItem('macro.v1.foods.corrupt.1')).toBeNull();
+  });
+
+  it('stores keys and aliases normalised, and clashes on any spelling', () => {
+    const { backend, app } = fresh();
+    expect(app.saveFood(food('  Honey  Jar ', { aliases: [' HNY '] })).error).toBeNull();
+    expect(localStore(backend).loadFoods().foods[0]).toMatchObject({ key: 'honey jar', aliases: ['hny'] });
+    expect(app.saveFood(food('HONEY JAR')).error).toMatch(/duplicate key "honey jar"/);
+    expect(app.saveFood(food('syrup', { aliases: ['Hny'] })).error).toMatch(/duplicate key "hny"/);
+    expect(app.saveFood(food('Maple Jar'), ' HONEY  jar ').error).toBeNull();
+    expect(app.snapshot().table.foods.has('honey jar')).toBe(false);
+  });
+
   it('deletes a food', () => {
     const { backend, app } = fresh();
     app.saveFood(food('honey'));
@@ -72,7 +94,7 @@ describe('6.5 saveTargets', () => {
     const backend = memoryBackend();
     const app = createApp(localStore(backend));
     expect(app.snapshot()).toMatchObject({ targetsSaved: false, profile: null });
-    app.saveTargets(targets, intake);
+    expect(app.saveTargets(targets, intake)).toEqual({ error: null });
     expect(app.snapshot()).toMatchObject({ targets, targetsSaved: true, profile: intake });
     expect(createApp(localStore(backend)).snapshot()).toMatchObject({ targets, targetsSaved: true, profile: intake });
   });
@@ -86,8 +108,28 @@ describe('6.5 saveTargets', () => {
   it('refuses an invalid profile and writes nothing', () => {
     const backend = memoryBackend();
     const app = createApp(localStore(backend));
-    expect(() => app.saveTargets(targets, { ...intake, ageYears: 5 })).toThrow(/age/);
+    expect(app.saveTargets(targets, { ...intake, ageYears: 5 }).error).toMatch(/age/);
     expect(app.snapshot().targetsSaved).toBe(false);
     expect(backend.getItem('macro.v1.targets')).toBeNull();
+  });
+
+  it('refuses targets that are not six finite numbers of 0 or more, writing nothing', () => {
+    const backend = memoryBackend();
+    const app = createApp(localStore(backend));
+    for (const bad of [{ ...targets, cal: NaN }, { ...targets, fat: -1 }, { cal: 2000 }, { ...targets, carb: Infinity }, null]) {
+      expect(app.saveTargets(bad as never).error).toMatch(/targets/);
+    }
+    expect(backend.getItem('macro.v1.targets')).toBeNull();
+    expect(app.snapshot().targetsSaved).toBe(false);
+  });
+
+  it('re-runs the starting-targets check and refuses a profile 5.2 would refuse', () => {
+    const backend = memoryBackend();
+    const app = createApp(localStore(backend));
+    const risky = { weightKg: 45.36, heightCm: 147.3, ageYears: 80, sex: 'female', activity: 'sedentary', goal: 'lose', rate: 0.2 } as const;
+    expect(app.saveTargets(targets, risky).error).toMatch(/speak with a doctor/);
+    expect(backend.getItem('macro.v1.targets')).toBeNull();
+    expect(backend.getItem('macro.v1.profile')).toBeNull();
+    expect(app.snapshot()).toMatchObject({ targetsSaved: false, profile: null });
   });
 });
