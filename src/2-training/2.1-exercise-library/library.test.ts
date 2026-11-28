@@ -123,7 +123,7 @@ describe('2.1 qualified names', () => {
     ['Cable Face Pull (rope)', 'Face Pull', 'rope'],
     ['Triceps Pushdown (rope)', 'Triceps Pushdown - Rope Attachment', ''],
     ['Overhead Triceps Extension (cable)', 'Triceps Overhead Extension with Rope', ''],
-    ['Cable Curl (EZ bar)', 'Standing Biceps Cable Curl', 'EZ bar'],
+    ['Cable Curl (EZ bar)', 'EZ-Bar Curl', ''],   // an EZ-bar version exists, so it is suggested
     ['Landmine Lunge (plate-loaded)', 'Landmine Lunge', 'plate-loaded'],
     ['Stationary Bike (level 5)', 'Stationary Bike', 'level 5'],
     ['Treadmill, incline 5', 'Treadmill', 'incline 5'],
