@@ -9,7 +9,7 @@ export const ADDITIONS: ExerciseInfo[] = [
   add('Assisted Pull-Up Machine', ['lats'], ['biceps', 'middle back'], 'machine', 'assisted', ['assisted pull up']),
   add('Assisted Dip Machine', ['triceps', 'chest'], ['shoulders'], 'machine', 'assisted', ['assisted dip']),
   add('Calf Raise Machine', ['calves'], [], 'machine', 'weight', ['machine calf raise']),
-  add('Landmine Lunge', ['quadriceps', 'glutes'], ['hamstrings', 'shoulders'], 'barbell', 'weight'),
+  add('Landmine Lunge', ['quadriceps', 'glutes'], ['hamstrings', 'shoulders'], 'barbell', 'weight', ['reverse landmine lunge']),
   add('Stationary Bike', ['quadriceps'], ['calves', 'hamstrings', 'glutes'], 'machine', 'timed', ['bike', 'exercise bike', 'spin bike']),
   add('Treadmill', ['quadriceps'], ['calves', 'hamstrings', 'glutes'], 'machine', 'timed'),
   add('Rowing Machine', ['lats', 'quadriceps'], ['middle back', 'biceps', 'hamstrings'], 'machine', 'timed', ['rower', 'erg', 'indoor row']),
