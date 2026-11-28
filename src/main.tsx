@@ -88,7 +88,7 @@ function Home() {
           onHealth={() => setView('health')} onProgress={() => setView('progress')} onSettings={() => setView('settings')} syncPill={sync.pill()}
           onPlan={() => setView('plan')}
           plan={s.routines.length ? { title: s.routines.map((r) => r.name).join(' · ') } : undefined}
-          logBox={<LogBox table={s.table} error={s.storageError} onLog={(m) => { const saved = app.logMeal(m); refreshAll(); return saved; }}
+          logBox={<LogBox table={s.table} error={s.storageError} onLog={(m) => { const saved = app.logMeal(m); refreshAll(); if (saved !== false) sync.schedule(); return saved; }}
             onAddFood={(k) => { setPrefill(k); setView('foods'); }} />} />
       )}
     </>
