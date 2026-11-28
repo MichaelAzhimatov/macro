@@ -1,0 +1,89 @@
+// One-off data build (not shipped): slims the free-exercise-db list into src/2-training/2.1-exercise-library/exercises.json.
+//
+// Source:   https://github.com/yuhonas/free-exercise-db  (dist/exercises.json), downloaded 2026-11-28
+// Licence:  The Unlicense. LICENSE.md there begins: "This is free and unencumbered software released into the
+//           public domain. Anyone is free to copy, modify, publish, use, compile, sell, or distribute this software..."
+// Usage:    node scripts/build-exercises.mjs [path/to/exercises.json]   (no path: fetches the raw GitHub URL)
+import { readFileSync, writeFileSync } from 'node:fs';
+
+const URL_RAW = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json';
+const OUT = new URL('../src/2-training/2.1-exercise-library/exercises.json', import.meta.url);
+// Same name as another entry once case, punctuation and plurals are ignored: keep one.
+const DROP = new Set(['Squats - With Bands']);
+const KEEP = ['strength', 'powerlifting', 'olympic weightlifting'];
+const EQUIPMENT = { 'body only': 'bodyweight', 'e-z curl bar': 'ez bar', kettlebells: 'kettlebell', null: 'none' };
+
+// Short names people type -> the dataset's exact name. A missing target stops the build.
+const ALIASES = {
+  'Band Assisted Pull-Up': ['band pull up', 'band pullup'],
+  'Trap Bar Deadlift': ['hex bar deadlift'],
+  'Machine Bench Press': ['chest press machine', 'chest press', 'machine chest press'],
+  'Machine Preacher Curls': ['preacher curl machine'],
+  'Lying T-Bar Row': ['chest supported row', 'chest supported t bar row'],
+  'Thigh Adductor': ['hip adduction machine', 'adductor machine', 'adduction machine', 'hip adduction'],
+  'Thigh Abductor': ['hip abduction machine', 'abductor machine', 'abduction machine', 'hip abduction'],
+  'Ab Crunch Machine': ['crunch machine', 'ab machine'],
+  'Cable Seated Lateral Raise': ['cable lateral raise'],
+  'Standing Biceps Cable Curl': ['cable curl'],
+  'Triceps Overhead Extension with Rope': ['overhead triceps extension', 'overhead tricep extension', 'cable overhead triceps extension'],
+  'Seated Cable Rows': ['cable row', 'seated row'],
+  'Barbell Bench Press - Medium Grip': ['bench press', 'bench', 'flat bench', 'barbell bench press'],
+  'Barbell Incline Bench Press - Medium Grip': ['incline bench', 'incline bench press'],
+  'Incline Dumbbell Press': ['incline db press', 'incline dumbbell bench', 'incline dumbbell bench press'],
+  'Dumbbell Bench Press': ['db bench', 'db bench press'],
+  'Close-Grip Barbell Bench Press': ['close grip bench'],
+  'Barbell Squat': ['squat', 'back squat'],
+  'Front Barbell Squat': ['front squat'],
+  'Barbell Deadlift': ['deadlift', 'conventional deadlift'],
+  'Sumo Deadlift': ['sumo'],
+  'Romanian Deadlift': ['rdl'],
+  'Stiff-Legged Barbell Deadlift': ['stiff leg deadlift'],
+  'Barbell Shoulder Press': ['overhead press', 'ohp', 'military press', 'shoulder press'],
+  'Dumbbell Shoulder Press': ['db shoulder press', 'dumbbell overhead press'],
+  'Dumbbell Rear Lunge': ['reverse lunge', 'dumbbell reverse lunge'],
+  'Arnold Dumbbell Press': ['arnold press'],
+  Pullups: ['pull up', 'pull-up'],
+  Pushups: ['push up', 'push-up'],
+  'Dips - Chest Version': ['dip', 'dips', 'chest dip'],
+  'Dips - Triceps Version': ['tricep dip', 'triceps dip'],
+  'Bent Over Barbell Row': ['barbell row', 'row', 'bent over row'],
+  'One-Arm Dumbbell Row': ['db row', 'one arm row'],
+  'Wide-Grip Lat Pulldown': ['lat pulldown', 'pulldown', 'lat pulldown wide', 'wide lat pulldown'],
+  'Close-Grip Front Lat Pulldown': ['close grip pulldown', 'close grip lat pulldown', 'close lat pulldown'],
+  'Face Pull': ['cable face pull'],
+  'Barbell Curl': ['curl', 'bb curl'],
+  'Dumbbell Bicep Curl': ['db curl', 'bicep curl'],
+  'EZ-Bar Curl': ['ez curl'],
+  'Triceps Pushdown': ['tricep pushdown', 'pushdown', 'cable pushdown'],
+  'EZ-Bar Skullcrusher': ['skull crusher', 'skullcrusher'],
+  'Side Lateral Raise': ['lateral raise', 'side raise'],
+  'Dumbbell Flyes': ['db fly', 'dumbbell fly'],
+  Butterfly: ['pec deck', 'pec fly', 'pec fly machine', 'machine fly', 'pec deck fly'],
+  'Lying Leg Curls': ['leg curl', 'hamstring curl'],
+  'Standing Calf Raises': ['calf raise'],
+  'Dumbbell Lunges': ['lunge', 'db lunge'],
+  'Barbell Hip Thrust': ['hip thrust'],
+  'Barbell Glute Bridge': ['glute bridge'],
+  'Barbell Shrug': ['shrug'],
+  'Dumbbell Shrug': ['db shrug'],
+  'Hanging Leg Raise': ['leg raise'],
+  'Hyperextensions (Back Extensions)': ['back extension', 'hyperextension'],
+  'One-Arm Kettlebell Swings': ['kettlebell swing', 'kb swing'],
+  'Ab Roller': ['ab wheel'],
+  'Upright Barbell Row': ['upright row'],
+};
+
+const raw = JSON.parse(process.argv[2] ? readFileSync(process.argv[2], 'utf8') : await (await fetch(URL_RAW)).text());
+const kind = (x) =>
+  x.force === 'static' ? 'timed' : /assisted/i.test(x.name) ? 'assisted' : x.equipment === 'body only' ? 'bodyweight' : 'weight';
+const rows = raw.filter((x) => KEEP.includes(x.category) && !DROP.has(x.name)).map((x) => ({
+  id: x.id, name: x.name, aliases: ALIASES[x.name] ?? [],
+  primary: x.primaryMuscles, secondary: x.secondaryMuscles,
+  equipment: EQUIPMENT[x.equipment] ?? x.equipment, kind: kind(x),
+}));
+const have = new Set(rows.map((r) => r.name));
+const missing = Object.keys(ALIASES).filter((n) => !have.has(n));
+if (missing.length) throw new Error(`alias targets not in the dataset: ${missing.join(' | ')}`);
+rows.sort((a, b) => a.name.localeCompare(b.name));
+writeFileSync(OUT, JSON.stringify(rows.map(({ aliases, ...r }) => (aliases.length ? { ...r, aliases } : r))) + '\n');
+console.log(`${rows.length} exercises written`);

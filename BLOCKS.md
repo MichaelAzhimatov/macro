@@ -15,13 +15,13 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 1.5 | closer | Nutrition | 1.1, 1.2 | done | A |
 | 1.6 | anchoring | Nutrition | 1.1 | planned | |
 | 1.7 | prices | Nutrition | 0.3 | done | C |
-| 2.1 | exercise-library | Training | 0.1 | planned | |
-| 2.2 | routines | Training | 2.1 | planned | |
+| 2.1 | exercise-library | Training | 0.1 | done | A |
+| 2.2 | routines | Training | 2.1 | done | A |
 | 2.3 | live-session | Training | 2.2 | planned | |
 | 2.4 | rest-timer | Training | — | planned | |
 | 2.5 | progression | Training | 2.3 | planned | |
 | 3.1 | weight-trend | Progress | 0.1 | done | B |
-| 3.2 | lift-progress | Progress | 2.3 | planned | |
+| 3.2 | lift-progress | Progress | 0.1, 2.1 | planned | |
 | 3.3 | review-data | Progress | 1.3, 3.1, 3.2 | done | C |
 | 3.4 | review-items | Progress | 0.1, 0.3 | done | C |
 | 3.5 | health | Progress | 0.1, 0.3 | done | C |

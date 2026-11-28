@@ -1,0 +1,72 @@
+// 2.1 exercise-library — tests: a qualifier that changes the exercise is never an exact match; speed
+import { describe, expect, it } from 'vitest';
+import { makeLibrary, resolveExercise, resolveWithVariant } from './index';
+
+const lib = makeLibrary();
+const r = (n: string) => resolveWithVariant(lib, n);
+const nameOf = (n: string) => { const x = r(n); return x && lib.byId.get(x.id)!.name; };
+
+describe('2.1 a qualifier that names the movement', () => {
+  it.each([
+    ['Bench Press (close grip)', /close.grip.*bench/i],
+    ['Curl (incline)', /incline.*curl/i],
+    ['Lunge (walking)', /walking lunge/i],
+    ['Row (wide grip)', /row/i],
+    ['Deadlift (sumo)', /sumo/i],
+    ['Squat (front)', /front.*squat/i],
+  ])('%s is a suggestion for an exercise that has that movement', (logged, expected) => {
+    const x = r(logged)!;
+    expect(x.confidence).toBe('suggested');
+    expect(lib.byId.get(x.id)!.name).toMatch(expected);
+    expect(resolveExercise(lib, logged)).toBeNull();
+  });
+
+  it.each(['Squat (single leg)', 'Deadlift (single leg)', 'Lateral Raise, single-arm', 'Cable Curl (one arm)'])(
+    '%s is only a suggestion, since the exercise it matches is not one-sided', (logged) => {
+      expect(r(logged)!.confidence).toBe('suggested');
+      expect(resolveExercise(lib, logged)).toBeNull();
+    });
+
+  it('setup notes that do not change the exercise stay exact', () => {
+    for (const n of ['Leg Press (selector)', 'Bench Press (flat)', 'Squat (bar only)', 'Treadmill, incline 5', 'Stationary Bike (level 5)']) {
+      expect(r(n)!.confidence).toBe('exact');
+    }
+  });
+});
+
+describe('2.1 equipment words match the exercise\'s own equipment', () => {
+  it('machine and band pull-ups are the assisted ones, never plain Pullups', () => {
+    for (const n of ['Machine Pull-Up', 'Band Pull-Up', 'Machine Pullup (selector)']) {
+      expect(nameOf(n)).not.toBe('Pullups');
+      expect(nameOf(n)).toMatch(/assisted/i);
+    }
+    expect(nameOf('Machine Dip')).toBe('Assisted Dip Machine');
+  });
+
+  it('a bodyweight exercise does not take an equipment word dropped from the name', () => {
+    expect(resolveExercise(lib, 'Dumbbell Pushups')).toBeNull();
+    expect(resolveExercise(lib, 'Barbell Pullups')).toBeNull();
+    expect(resolveExercise(lib, 'Barbell Romanian Deadlift')).not.toBeNull();   // a barbell exercise: still exact
+  });
+
+  it('a trap bar or hex bar is not a barbell', () => {
+    expect(nameOf('Trap Bar Deadlift')).toBe('Trap Bar Deadlift');
+    expect(nameOf('Hex Bar Deadlift')).toBe('Trap Bar Deadlift');
+    expect(resolveExercise(lib, 'Trap Bar Romanian Deadlift')).toBeNull();
+    expect(nameOf('Trap Bar Deadlift (heavy)')).toBe('Trap Bar Deadlift');
+  });
+});
+
+describe('2.1 speed', () => {
+  it('resolves 300 new names in under 300 ms', () => {
+    const fresh = makeLibrary();
+    const lifts = ['curl', 'press', 'row', 'raise', 'squat', 'lunge', 'extension', 'fly', 'pulldown', 'crunch'];
+    const kinds = ['wide', 'tempo', 'paused', 'heavy', 'light', 'slow', 'fast', 'mixed', 'pyramid', 'drop'];
+    const names = Array.from({ length: 300 }, (_, i) => `${kinds[i % 10]} ${lifts[Math.floor(i / 10) % 10]} variation ${i}`);
+    const t0 = performance.now();
+    for (const n of names) resolveWithVariant(fresh, n);
+    const ms = performance.now() - t0;
+    console.log(`300 names: ${ms.toFixed(0)} ms`);
+    expect(ms).toBeLessThan(300);
+  });
+});
