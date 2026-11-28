@@ -1,6 +1,7 @@
 // 2.4 rest-timer — the clock on screen: redraws every second from the real time, buzzes once at zero
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button, Stat } from '../../6-app/6.0-design/index';
+import { beep } from './beep';
 import { adjust, shouldBuzz, timerState, type Timer, type TimerState } from './timer';
 
 /** Whatever should happen at zero besides the buzz (e.g. a notification). This block asks for no permissions. */
@@ -11,18 +12,19 @@ interface Props {
   startedAt?: number;                  // when the set was done; default: now. A parent keeps it to survive remounting.
   onDone: () => void;                  // skip pressed
   notifier?: Notifier;
+  sound?: boolean;                     // beep at zero too (default on); phones without vibration need it
   now?: () => number;                  // for tests
 }
 
 const buzz = () => { try { navigator.vibrate?.([200, 100, 200]); } catch { /* vibration is optional */ } };
 
-export function RestTimer({ seconds, startedAt, onDone, notifier, now = Date.now }: Props) {
+export function RestTimer({ seconds, startedAt, onDone, notifier, sound = true, now = Date.now }: Props) {
   const [timer, setTimer] = useState<Timer>(() => ({ startedAt: startedAt ?? now(), restSec: seconds }));
   const [, redraw] = useState(0);
   const last = useRef<TimerState | null>(null);
   const state = timerState(timer, now());
   useEffect(() => {   // after the draw: buzz on the one look that first sees zero crossed
-    if (shouldBuzz(last.current, state)) { buzz(); notifier?.onZero(); }
+    if (shouldBuzz(last.current, state)) { buzz(); if (sound) beep(); notifier?.onZero(); }
     last.current = state;
   });
   useEffect(() => {
