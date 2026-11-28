@@ -1,8 +1,10 @@
 // 0.2 storage-sync — Store over a key-value backend; every read is validated, every overwrite is safe
 import { exportJson } from '../0.3-import-export';
+import type { Day } from '../0.1-data-model';
 import type { Backend, Store } from './store';
 import { daysReader, foodsReader, targetsReader, listReader } from './readers';
 import type { Reader } from './readers';
+import { journal } from './journal';
 
 const KEY = { days: 'macro.v1.days', foods: 'macro.v1.foods', targets: 'macro.v1.targets' };
 
@@ -17,8 +19,9 @@ function guardedSave(backend: Backend, key: string, read: Reader<unknown>, text:
   backend.setItem(key, text);
 }
 
-export function localStore(backend: Backend = globalThis.localStorage): Store {
+export function localStore(backend: Backend = globalThis.localStorage, now = () => new Date().toISOString()): Store {
   const problems = new Map<string, string[]>();
+  const j = journal(backend, now, problems);
 
   const load = <T>(key: string, read: Reader<T>, empty: T): T => {
     const raw = backend.getItem(key);
@@ -32,16 +35,19 @@ export function localStore(backend: Backend = globalThis.localStorage): Store {
   const writeDays = (days: Parameters<typeof exportJson>[0]) =>
     save(KEY.days, daysReader, exportJson([...days].sort((a, b) => a.date.localeCompare(b.date))));
 
+  const writeDay = (day: Day) => { writeDays([...loadDays().filter((d) => d.date !== day.date), day]); j.mark(`day:${day.date}`); };
+
   return {
     loadDays,
-    saveDay: (day) => writeDays([...loadDays().filter((d) => d.date !== day.date), day]),
-    deleteDay: (date) => writeDays(loadDays().filter((d) => d.date !== date)),
+    saveDay: writeDay,
+    deleteDay: (date) => { writeDays(loadDays().filter((d) => d.date !== date)); j.mark(`day:${date}`); },
     loadFoods: () => load(KEY.foods, foodsReader, { foods: [], composites: [] }),
-    saveFoods: (data) => save(KEY.foods, foodsReader, JSON.stringify(data)),
+    saveFoods: (data) => { save(KEY.foods, foodsReader, JSON.stringify(data)); j.mark('foods'); },
     loadTargets: () => load(KEY.targets, targetsReader, null),
-    saveTargets: (t) => save(KEY.targets, targetsReader, JSON.stringify(t)),
+    saveTargets: (t) => { save(KEY.targets, targetsReader, JSON.stringify(t)); j.mark('targets'); },
     loadList: (name, validate) => load(`macro.v1.${name}`, listReader(validate), []),
-    saveList: (name, items, validate) => save(`macro.v1.${name}`, listReader(validate), JSON.stringify(items)),
+    saveList: (name, items, validate) => { save(`macro.v1.${name}`, listReader(validate), JSON.stringify(items)); j.mark(`list:${name}`); },
+    dirty: j.dirty, clean: j.clean, quietly: j.quietly,
     problems: () => [...problems.values()].flat(),
   };
 }

@@ -19,6 +19,12 @@ export interface Store {
   loadList<T>(name: string, validate: (raw: unknown) => { items: T[]; errors: string[] }): T[];
   /** Same validator as loadList: it decides whether the stored blob is clean before it is overwritten. */
   saveList<T>(name: string, items: T[], validate: (raw: unknown) => { items: T[]; errors: string[] }): void;
+  /** What changed on this device since it was last synced: key -> ISO time of the change. */
+  dirty(): Record<string, string>;
+  /** Forget a dirty key, but only if its time is still `stamp` (an edit made meanwhile stays dirty). */
+  clean(key: string, stamp: string): void;
+  /** Run writes that came from sync, without marking them dirty. */
+  quietly<T>(fn: () => T): T;
   /** Everything unreadable found by loads so far, newest load per kind. */
   problems(): string[];
 }
