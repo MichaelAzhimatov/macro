@@ -12,16 +12,24 @@ export interface Flag {
   days: number;    // days actually averaged (fewer than window when history is short)
 }
 
-/** Days for a rule: 1-day uses today; longer windows use the last N complete days (today excluded). */
-function pick(days: Day[], window: number): Day[] {
-  return window === 1 ? days.slice(-1) : days.slice(0, -1).slice(-window);
+const DAY = 86_400_000;
+const dayNo = (iso: string) => Math.floor(Date.parse(iso + 'T00:00:00Z') / DAY);
+
+/** Complete = before today and at least one meal; an empty day is missing data, not 0 kcal. */
+const complete = (d: Day, today: string) => d.date < today && Array.isArray(d.meals) && d.meals.length > 0;
+
+/** Days a rule averages: 1-day = the most recent complete day; N-day = complete days within the last N calendar days before today. */
+function pick(days: Day[], window: number, today: string): Day[] {
+  const done = days.filter((d) => complete(d, today)).sort((a, b) => (a.date < b.date ? -1 : 1));
+  if (window === 1) return done.slice(-1);
+  return done.filter((d) => dayNo(d.date) >= dayNo(today) - window);
 }
 
-/** `days` run oldest→newest; the last is today. Returns every breach, [] if none. */
-export function guardrails(days: Day[], targets: Targets): Flag[] {
+/** Flags for the complete days before `today`. Today's partial day never raises a flag. Returns every breach, [] if none. */
+export function guardrails(days: Day[], targets: Targets, today: string): Flag[] {
   const flags: Flag[] = [];
   for (const r of RULES) {
-    const used = pick(days, r.window);
+    const used = pick(days, r.window, today);
     if (!used.length) continue;
     const value = used.reduce((s, d) => s + dayTotals(d)[r.nutrient], 0) / used.length;
     const limit = r.share * targets[r.target];
