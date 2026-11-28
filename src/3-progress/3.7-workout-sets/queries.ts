@@ -1,6 +1,6 @@
 // 3.7 workout-sets — plain questions over points and rows: change, average, weekly totals, and the trend in words
 import { valueOf, type Metric, type SessionPoint } from './points';
-import type { SetRow } from './rows';
+import type { SetRow } from './types';
 
 const series = (points: SessionPoint[], metric: Metric) =>
   points.flatMap((p) => { const y = valueOf(p, metric); return y === null ? [] : [{ date: p.date, y, kind: p.kind }]; });

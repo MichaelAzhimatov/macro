@@ -1,12 +1,8 @@
-// 3.7 workout-sets — the log flattened to one row per set (the workout_sets table of docs/DATA.md)
+// 3.7 workout-sets — the ONLY adapter from days to rows; storage v2 replaces this file with a read of the workout_sets table
 import type { Day } from '../../0-core/0.1-data-model';
-import { resolveWithVariant, type Kind, type Library } from '../../2-training/2.1-exercise-library';
+import { resolveWithVariant, type Library } from '../../2-training/2.1-exercise-library';
 import { estimate, volumeOf } from '../3.2-lift-progress';
-
-export interface SetRow {
-  date: string; exercise_id: string; exercise: string; variant: string | null; kind: Kind; session: string | null;
-  set_no: number; load: number; reps: number; volume: number; e1rm: number | null;
-}
+import type { SetRow } from './types';
 
 /**
  * Every set in the log, oldest day first. Only names that resolve exactly to a library exercise become rows (like 3.2);

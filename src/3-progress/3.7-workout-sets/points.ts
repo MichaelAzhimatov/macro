@@ -2,7 +2,7 @@
 import type { SetEntry } from '../../0-core/0.1-data-model';
 import type { Kind } from '../../2-training/2.1-exercise-library';
 import { topSet } from '../3.2-lift-progress';
-import type { SetRow } from './rows';
+import type { SetRow } from './types';
 
 export type Metric = 'load' | 'reps' | 'e1rm' | 'volume';
 export interface SessionPoint {
