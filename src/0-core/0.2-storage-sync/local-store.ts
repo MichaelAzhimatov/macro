@@ -36,24 +36,26 @@ export function localStore(backend: Backend = globalThis.localStorage): Store {
 
   return {
     loadDays, loadFoods, loadTargets,
-    saveDay: (day) => { mergeInDay(day, true); j.mark(`day:${day.date}`); },
+    // every save marks the journal FIRST: if storage is nearly full the write that follows may fail, and a mark with no value behind it is
+    // harmless (the next push cleans it), whereas a saved value nobody marked would never be synced
+    saveDay: (day) => { j.mark(`day:${day.date}`); mergeInDay(day, true); },
     deleteDay: (date) => {
       const old = loadDay(date);
       if (!old) return;
       const ids = [...old.meals, ...old.training].map((x) => x.id!);
-      mergeInDay({ ...normalizeDay({ date }), deleted: [...old.deleted, ...ids] }, true);
       j.mark(`day:${date}`);
+      mergeInDay({ ...normalizeDay({ date }), deleted: [...old.deleted, ...ids] }, true);
     },
     absorbDay: (day) => mergeInDay(day, false),
-    saveFoods: (data) => { writeFoods(mergeFoods(loadFoods(), stampFoods({ deleted: {}, ...data }, loadFoods()))); j.mark('foods'); },
+    saveFoods: (data) => { j.mark('foods'); writeFoods(mergeFoods(loadFoods(), stampFoods({ deleted: {}, ...data }, loadFoods()))); },
     deleteFood: (key) => {
       const old = loadFoods(), food = old.foods.find((f) => normKey(f.key) === normKey(key));
       if (!food) return;
-      writeFoods(mergeFoods(old, { foods: [], composites: [], deleted: { [`f:${normKey(key)}`]: (food.rev ?? 0) + DELETE_JUMP } }));
       j.mark('foods');
+      writeFoods(mergeFoods(old, { foods: [], composites: [], deleted: { [`f:${normKey(key)}`]: (food.rev ?? 0) + DELETE_JUMP } }));
     },
     absorbFoods: (data) => writeFoods(mergeFoods(loadFoods(), { deleted: {}, ...data })),
-    saveTargets: (t) => { writeTargets(stampTargets(t, loadTargets())); j.mark('targets'); },
+    saveTargets: (t) => { j.mark('targets'); writeTargets(stampTargets(t, loadTargets())); },
     absorbTargets: (t) => writeTargets(mergeTargets(loadTargets(), t)),
     loadList: (name, validate) => io.load(`macro.v1.${name}`, listReader(validate), []),
     saveList: (name, items, validate) => io.save(`macro.v1.${name}`, listReader(validate), JSON.stringify(items)),

@@ -94,3 +94,34 @@ describe('an acknowledgement is tied to the whole damaged text', () => {
     expect(s.damaged()).toEqual(['targets']);
   });
 });
+
+describe('a save on a nearly full phone is never saved but unsynced', () => {
+  it('the journal mark comes first: either both the day and its mark exist, or neither', () => {
+    for (let room = 0; room <= 700; room += 4) {
+      const raw = memoryBackend();
+      const limit = { chars: Infinity };
+      const b = quota(raw, limit);
+      const s = localStore(b);
+      s.saveDay(day('2030-01-01', ['a']));
+      s.clean('day:2030-01-01', s.dirty()['day:2030-01-01']!);
+      limit.chars = b.used() + room;
+      let threw = false;
+      try { s.saveDay(day('2030-01-02', ['b'])); } catch { threw = true; }
+      const saved = s.loadDays().some((d) => d.date === '2030-01-02');
+      const marked = 'day:2030-01-02' in s.dirty();
+      if (saved) expect(marked, `room ${room}: saved but never marked`).toBe(true);
+      if (!threw) expect(saved && marked).toBe(true);
+    }
+  });
+  it('a mark with no day behind it is cleaned by the next push, not sent', async () => {
+    const { syncClient } = await import('../0.5-sync-client');
+    const raw = memoryBackend();
+    const store = localStore(raw);
+    store.mark('day:2030-01-02');                                   // marked, but the write that should follow it failed
+    const calls: string[] = [];
+    const fetch = (async (url: string, init: RequestInit = {}) => { calls.push(`${init.method ?? 'GET'} ${url}`); return new Response('{}', { status: 404 }); }) as unknown as typeof globalThis.fetch;
+    await syncClient({ baseUrl: 'https://x.test', token: 't', store, fetch, now: () => new Date('2030-01-03T00:00:00Z') }).push();
+    expect(store.dirty()).toEqual({});
+    expect(calls.filter((c) => c.startsWith('PUT'))).toEqual([]);
+  });
+});
