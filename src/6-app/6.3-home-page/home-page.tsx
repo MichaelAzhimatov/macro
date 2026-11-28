@@ -1,6 +1,6 @@
 // 6.3 home-page — the Home cover: highlights, action items, and six section cards
 import type { ComponentChildren } from 'preact';
-import { Button, Card, Flag, Heading, Label, Meter, Split, Stat, StatGrid } from '../6.0-design/index';
+import { Block, Button, Card, Flag, HeadRow, Heading, Label, Meter, Meters, Split, Stat, StatGrid } from '../6.0-design/index';
 import { homeSummary, type HomeInput } from './summary';
 
 export interface HomeProps extends HomeInput {
@@ -22,15 +22,17 @@ export function HomePage({ logBox, onWorkout, onToday, onReview, onHealth, onPro
   ];
   return (
     <main>
-      <div><Heading>Home</Heading>{onSettings && <Button ghost onTap={onSettings}>Settings</Button>}</div>
+      <HeadRow><Heading>Home</Heading>{onSettings && <Button ghost onTap={onSettings}>Settings</Button>}</HeadRow>
       {logBox}
-      <StatGrid>
-        <Stat value={String(s.calLeft)} caption="cal left" over={s.calLeft < 0} />
-        <Stat value={String(s.proteinLeft)} caption="protein left" over={s.proteinLeft < 0} />
-      </StatGrid>
-      {s.split && <Split {...s.split} />}
-      {s.meters.map((m) => <Meter key={m.label} {...m} />)}
-      {s.pace && <Flag>{s.pace}</Flag>}
+      <Block>
+        <StatGrid>
+          <Stat value={String(s.calLeft)} caption="cal left" over={s.calLeft < 0} />
+          <Stat value={String(s.proteinLeft)} caption="protein left" over={s.proteinLeft < 0} />
+        </StatGrid>
+        {s.split && <Split {...s.split} />}
+        <Meters>{s.meters.map((m) => <Meter key={m.label} {...m} />)}</Meters>
+        {s.pace && <Flag>{s.pace}</Flag>}
+      </Block>
       <Label>{s.weightLine}{s.goal ? ` · goal: ${s.goal}` : ""}</Label>
       {s.flags.map((f) => <Flag key={f}>{f}</Flag>)}
       {s.nextAction && <Label>Next: {s.nextAction}</Label>}
