@@ -7,11 +7,14 @@ import { TOOLS } from './tools';
 
 export interface ConnectorEnv {
   DB: D1Like; OAUTH_PROVIDER: OAuthHelpers;
+  OAUTH_KV: { get(k: string): Promise<string | null>; put(k: string, v: string, o: { expirationTtl: number }): Promise<void>; delete(k: string): Promise<void> };
   PUBLIC_URL: string; // https origin of this Worker, no trailing slash: the OAuth issuer and token audience
   OWNER_TOKEN?: string; APP_ORIGIN?: string; APP_TZ?: string;
 }
 interface ExecutionContext { waitUntil(p: Promise<unknown>): void; passThroughOnException(): void }
 type Handler = { fetch(request: Request, env: ConnectorEnv, ctx: ExecutionContext): Response | Promise<Response> };
+
+const LOCK_AFTER = 5, LOCK_SECONDS = 900; // wrong tokens per address, and how long the lock lasts
 
 const esc = (v: string) => v.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 const html = (body: string, status = 200, headers = new Headers()) => {
@@ -48,7 +51,14 @@ async function authorize(request: Request, env: ConnectorEnv): Promise<Response>
       const denied = await oauth.denyConsent(request, handle);
       return new Response(null, { status: 302, headers: denied.headers });
     }
-    if (!(await sameToken(String(form.get('token') ?? ''), env.OWNER_TOKEN))) return html('<!doctype html><title>Refused</title><p>Wrong token. Go back and try again.</p>', 403);
+    const lock = `lockout:${request.headers.get('cf-connecting-ip') ?? 'unknown'}`;
+    const failures = Number(await env.OAUTH_KV.get(lock)) || 0;
+    if (failures >= LOCK_AFTER) return html('<!doctype html><title>Locked</title><p>Too many attempts. Try again later.</p>', 429, new Headers({ 'retry-after': String(LOCK_SECONDS) }));
+    if (!(await sameToken(String(form.get('token') ?? ''), env.OWNER_TOKEN))) {
+      await env.OAUTH_KV.put(lock, String(failures + 1), { expirationTtl: LOCK_SECONDS }); // each miss restarts the clock
+      return html('<!doctype html><title>Refused</title><p>That token was not accepted. Go back and try again.</p>', 403);
+    }
+    await env.OAUTH_KV.delete(lock);
     const approved = await oauth.approveConsent(request, handle);
     const { redirectTo } = await oauth.completeAuthorization({
       request: approved.request, userId: 'owner', metadata: {}, scope: approved.request.scope, props: { owner: true },

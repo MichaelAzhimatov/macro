@@ -7,7 +7,7 @@ import { validateReviewItems } from './3-progress/3.4-review-items';
 import { validateHealth } from './3-progress/3.5-health';
 import { validateActions } from './3-progress/3.6-action-items';
 
-interface Env extends ConnectorEnv { USDA: D1Like; OAUTH_KV: unknown }
+interface Env extends ConnectorEnv { USDA: D1Like }
 
 const lists = { review: validateReviewItems, health: validateHealth, actions: validateActions, prices: validatePrices };
 

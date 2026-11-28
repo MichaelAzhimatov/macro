@@ -11,6 +11,7 @@ const REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
 /** Just enough of Workers KV for the provider. */
 function kv() {
   const m = new Map<string, { value: string; metadata?: unknown }>();
+  const ttls: Record<string, number> = {};
   const pick = (k: string, type?: unknown) => {
     const e = m.get(k);
     if (!e) return null;
@@ -19,7 +20,8 @@ function kv() {
   return {
     get: async (k: string, type?: unknown) => pick(k, type),
     getWithMetadata: async (k: string, type?: unknown) => ({ value: pick(k, type), metadata: m.get(k)?.metadata ?? null }),
-    put: async (k: string, value: string, o?: { metadata?: unknown }) => void m.set(k, { value, metadata: o?.metadata }),
+    put: async (k: string, value: string, o?: { metadata?: unknown; expirationTtl?: number }) => { m.set(k, { value, metadata: o?.metadata }); if (o?.expirationTtl) ttls[k] = o.expirationTtl; },
+    ttls,
     delete: async (k: string) => void m.delete(k),
     list: async ({ prefix = '' }: { prefix?: string } = {}) => ({ keys: [...m].filter(([k]) => k.startsWith(prefix)).map(([name, e]) => ({ name, metadata: e.metadata })), list_complete: true }),
   };
@@ -29,11 +31,12 @@ function setup() {
   const raw = new DatabaseSync(':memory:');
   raw.exec(readFileSync(join(__dirname, '../../0-core/0.4-sync-server/schema.sql'), 'utf8'));
   const d1 = { prepare: (sql: string) => ({ bind: (...v: unknown[]) => ({ all: async () => ({ results: raw.prepare(sql).all(...(v as never[])) }) }) }) };
-  const env = { DB: d1, OAUTH_KV: kv(), OWNER_TOKEN: 'owner-secret', PUBLIC_URL: 'https://w.test' } as unknown as ConnectorEnv;
+  const store = kv();
+  const env = { DB: d1, OAUTH_KV: store, OWNER_TOKEN: 'owner-secret', PUBLIC_URL: 'https://w.test' } as unknown as ConnectorEnv;
   const worker = connectorWorker({ fetch: () => new Response('other route') });
   const ctx = { waitUntil() {}, passThroughOnException() {} };
   const go = (url: string, init?: RequestInit) => worker.fetch(new Request(`https://w.test${url}`, init), env, ctx as never);
-  return { go };
+  return { go, store };
 }
 
 const form = (o: Record<string, string>) => ({ method: 'POST', body: new URLSearchParams(o), headers: { 'content-type': 'application/x-www-form-urlencoded' } });
@@ -83,4 +86,23 @@ it('lets Claude connect with the owner token and then call a tool; others get no
 
   // 5. other routes still reach the rest of the Worker
   expect(await (await go('/api/anything')).text()).toBe('other route');
+});
+
+it('locks the consent page after 5 wrong tokens from one address, for that address only', async () => {
+  const { go, store } = setup();
+  const reg = await go('/oauth/register', { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ client_name: 'Claude', redirect_uris: [REDIRECT], token_endpoint_auth_method: 'none', grant_types: ['authorization_code'], response_types: ['code'] }) });
+  const { client_id } = await reg.json() as { client_id: string };
+  const q = new URLSearchParams({ response_type: 'code', client_id, redirect_uri: REDIRECT, scope: 'mcp', state: 's', code_challenge: createHash('sha256').update('v'.repeat(43)).digest('base64url'), code_challenge_method: 'S256', resource: 'https://w.test/mcp' });
+  const page = await go(`/authorize?${q}`);
+  const handle = /name="handle" value="([^"]+)"/.exec(await page.text())![1]!;
+  const cookie = (page.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]).join('; ');
+  const attempt = (token: string, ip: string) => go(`/authorize?${q}`, { method: 'POST', body: new URLSearchParams({ handle, token, decision: 'approve' }),
+    headers: { 'content-type': 'application/x-www-form-urlencoded', cookie, 'cf-connecting-ip': ip } });
+  for (let i = 0; i < 5; i++) expect((await attempt(`guess${i}`, '203.0.113.9')).status).toBe(403);
+  const refused = await attempt('owner-secret', '203.0.113.9'); // even the right token is refused while locked
+  expect(refused.status).toBe(429);
+  expect(await refused.text()).not.toMatch(/owner-secret|close|wrong/i);
+  expect(store.ttls['lockout:203.0.113.9']).toBe(900);
+  expect((await attempt('owner-secret', '198.51.100.7')).status).toBe(302); // another address is unaffected
 });
