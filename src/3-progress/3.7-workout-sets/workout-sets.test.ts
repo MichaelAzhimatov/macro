@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyDay, type Day, type SetEntry } from '../../0-core/0.1-data-model';
 import { makeLibrary, resolveExercise } from '../../2-training/2.1-exercise-library';
-import { average, change, sessionPoints, setRows, trend, weeklyTotals } from './index';
+import { average, change, sessionPoints, setRows, trend, unitOf, weeklyTotals } from './index';
 
 const lib = makeLibrary();
 const id = (n: string) => resolveExercise(lib, n)!;
@@ -74,7 +74,7 @@ describe('3.7 queries', () => {
       day('2026-11-08', 180, null, ['bench press', [[100, 10]]]),                          // Sunday, same week
       day('2026-11-09', 180, null, ['bench press', [[110, 10]]]),                          // next Monday
     ], lib).rows;
-    expect(weeklyTotals(rows, 'volume')).toEqual([{ week: '2026-11-02', total: 2000, sessions: 2 }, { week: '2026-11-09', total: 1100, sessions: 1 }]);
+    expect(weeklyTotals(rows, 'volume')).toEqual([{ week: '2026-11-02', total: 2000, sessions: 2, uncounted: 0 }, { week: '2026-11-09', total: 1100, sessions: 1, uncounted: 0 }]);
     expect(weeklyTotals(rows, 'sets').map((w) => w.total)).toEqual([3, 1]);
   });
   it('trend in words: up, down, flat, with the numbers', () => {
@@ -97,5 +97,70 @@ describe('3.7 queries', () => {
     const p = sessionPoints(setRows([day('2026-11-02', 180, null, ['Pullups', [[0, 10], [0, 8]]]), day('2026-11-09', 180, null, ['Pullups', [[0, 10], [0, 10]]])], lib).rows, PULLUP);
     expect(trend(p, 'reps')).toEqual({ direction: 'up', text: '+2 reps since 2 Nov, 2 sessions' });
     expect(trend(p, 'e1rm')).toEqual({ direction: 'flat', text: '' });
+  });
+});
+
+describe('3.7 body weight and volume basis', () => {
+  const pull = (date: string, bw: number | null, reps = 10) => day(date, bw, null, ['pullups', [[0, reps]]]);
+  it('uses the latest weigh-in on or before the day, else the earliest after; every row is lb', () => {
+    const rows = setRows([pull('2026-10-03', null), pull('2026-10-10', 180), pull('2026-10-17', null), pull('2026-10-24', 176)], lib).rows;
+    expect(rows.map((r) => [r.date, r.volume, r.basis])).toEqual([
+      ['2026-10-03', 1800, 'lb'],   // none before: the earliest after (180)
+      ['2026-10-10', 1800, 'lb'],   // its own weigh-in
+      ['2026-10-17', 1800, 'lb'],   // the latest before (180), not the later 176
+      ['2026-10-24', 1760, 'lb'],
+    ]);
+  });
+  it('gives one smooth lb series across days with and without a weigh-in', () => {
+    const pts = sessionPoints(setRows([pull('2026-10-03', null), pull('2026-10-10', 180), pull('2026-10-17', null)], lib).rows, PULLUP);
+    expect(pts.map((p) => [p.volume, p.basis])).toEqual([[1800, 'lb'], [1800, 'lb'], [1800, 'lb']]);
+    expect(unitOf('bodyweight', 'volume', 'lb')).toBe('lb');
+  });
+  it('falls back to reps, marked as such, only when the log has no weigh-in at all', () => {
+    const rows = setRows([pull('2026-10-03', null, 8), day('2026-10-10', null, null, ['assisted pull-up machine', [[40, 6]]]), day('2026-10-10', null, null, ['bench press', [[100, 5]]])], lib).rows;
+    expect(rows.map((r) => [r.kind, r.volume, r.basis])).toEqual([['bodyweight', 8, 'reps'], ['assisted', 6, 'reps'], ['weight', 500, 'lb']]);
+    expect(unitOf('bodyweight', 'volume', 'reps')).toBe('reps');
+  });
+  it('never adds rows of different basis: weekly totals use lb rows and count the days left out', () => {
+    const rows = setRows([day('2026-11-02', null, null, ['bench press', [[100, 10]]], ['Pullups', [[0, 10]]])], lib).rows;   // no weigh-in anywhere
+    expect(weeklyTotals(rows, 'volume')).toEqual([{ week: '2026-11-02', total: 1000, sessions: 1, uncounted: 1 }]);
+  });
+  it('timed holds are seconds, never lb', () => {
+    expect(unitOf('timed', 'volume', 'lb')).toBe('s');
+    expect(unitOf('timed', 'reps', 'lb')).toBe('s');
+    expect(setRows([day('2026-11-02', 180, null, ['plank', [[0, 60]]])], lib).rows[0]).toMatchObject({ basis: 'seconds', volume: 60 });
+  });
+  it('a zero-load weight lift has 0 volume', () => {
+    expect(setRows([day('2026-11-02', 180, null, ['bench press', [[0, 10]]])], lib).rows[0]).toMatchObject({ volume: 0, basis: 'lb' });
+  });
+});
+
+describe('3.7 calendar weeks', () => {
+  const rows = setRows([day('2026-11-02', 180, null, ['bench press', [[100, 10]]]), day('2026-11-23', 180, null, ['bench press', [[110, 10]]])], lib).rows;
+  it('can list every week up to a date, empty weeks as zero', () => {
+    const w = weeklyTotals(rows, 'volume', { to: '2026-11-25', weeks: 4 });
+    expect(w).toEqual([
+      { week: '2026-11-02', total: 1000, sessions: 1, uncounted: 0 }, { week: '2026-11-09', total: 0, sessions: 0, uncounted: 0 },
+      { week: '2026-11-16', total: 0, sessions: 0, uncounted: 0 }, { week: '2026-11-23', total: 1100, sessions: 1, uncounted: 0 },
+    ]);
+  });
+  it('leaves out weeks older than the window', () => {
+    expect(weeklyTotals(rows, 'volume', { to: '2026-11-25', weeks: 1 }).map((x) => x.week)).toEqual(['2026-11-23']);
+  });
+});
+
+describe('3.7 trend from zero', () => {
+  const pts = (ys: number[], ex = 'Pullups') => sessionPoints(setRows(ys.map((r, i) => day(['2026-10-03', '2026-10-10', '2026-10-17'][i]!, 180, null, [ex, [[ex === 'Pullups' ? 0 : r, ex === 'Pullups' ? r : 8]]])), lib).rows, ex === 'Pullups' ? PULLUP : ASSIST);
+  it('is flat only when the move is under 2 % of the larger value', () => {
+    expect(trend(pts([100, 101]), 'volume').direction).toBe('flat');
+    expect(trend(sessionPoints(setRows([day('2026-10-03', 180, null, ['bench press', [[0, 8]]]), day('2026-10-10', 180, null, ['bench press', [[0, 8]]])], lib).rows, BENCH), 'load').direction).toBe('flat');   // 0 to 0
+  });
+  it('0 to something is up, with no percentage', () => {
+    const p = sessionPoints(setRows([day('2026-10-03', 180, null, ['bench press', [[0, 8]]]), day('2026-10-10', 180, null, ['bench press', [[110, 8]]])], lib).rows, BENCH);
+    expect(trend(p, 'load')).toEqual({ direction: 'up', text: '+110 lb since 3 Oct, 2 sessions' });
+    expect(change(p, 'load')).toMatchObject({ first: 0, last: 110, abs: 110, pct: null });
+  });
+  it('assisted 0 to 30 is down: more help', () => {
+    expect(trend(pts([0, 30], 'assisted pull-up machine'), 'load')).toEqual({ direction: 'down', text: '+30 lb assistance since 3 Oct, 2 sessions (more help)' });
   });
 });
