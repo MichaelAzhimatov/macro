@@ -55,7 +55,7 @@ export const TextBox = ({ placeholder, onSubmit }: { placeholder: string; onSubm
 
 /** A labelled, controlled text input for forms. */
 export const Field = ({ label, value, onInput, hint, inputMode }: {
-  label: string; value: string; onInput: (v: string) => void; hint?: string; inputMode?: 'text' | 'decimal';
+  label: string; value: string; onInput: (v: string) => void; hint?: string; inputMode?: 'text' | 'decimal' | 'numeric';
 }) => (
   <label>
     <Label>{label}</Label>
@@ -77,7 +77,7 @@ export const Choice = ({ options, value, onPick }: { options: string[]; value: s
 export const FilePicker = ({ label, accept, onText }: { label: string; accept: string; onText: (text: string, name: string) => void }) => (
   <label class="btn ghost">
     {label}
-    <input type="file" accept={accept} hidden
+    <input type="file" accept={accept} class="visually-hidden"
       onChange={async (e) => {
         const f = e.currentTarget.files?.[0];
         e.currentTarget.value = '';

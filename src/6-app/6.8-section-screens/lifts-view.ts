@@ -1,5 +1,6 @@
 // 6.8 section-screens — the Progress screen's Lifts list, as plain data
 import type { Day, SetEntry } from '../../0-core/0.1-data-model/index';
+import type { Routine } from '../../2-training/2.2-routines/index';
 import { liftSummaries, type Library, type LiftSummary, type Target } from '../../3-progress/3.2-lift-progress/index';
 
 const DAY = 86_400_000;
@@ -25,18 +26,31 @@ function recordLines(s: LiftSummary): string[] {
   ].filter((x): x is string => !!x);
 }
 
+/** The target of the first routine that has the lift, with that routine's name. */
+function routineTarget(routines: Routine[], id: string): { target: Target; name: string } | undefined {
+  for (const r of routines) {
+    const e = r.exercises.find((x) => x.exerciseId === id);
+    if (e) return { target: { sets: e.sets, reps: e.reps }, name: r.name };
+  }
+  return undefined;
+}
+
 /** Each lift trained in the last 28 days: name, latest top set and hint word, with sessions and new records to expand. */
-export function liftsView(days: Day[], lib: Library, today: string) {
-  const list = liftSummaries(days, lib, { from: addDays(today, -27), to: today }, () => ASSUMED);
+export function liftsView(days: Day[], lib: Library, today: string, routines: Routine[] = []) {
+  const list = liftSummaries(days, lib, { from: addDays(today, -27), to: today }, (id) => routineTarget(routines, id)?.target ?? ASSUMED);
   return {
-    rows: list.map((s) => ({
-      id: s.exerciseId,
-      text: s.exercise,
-      meta: `${setText(s.kind, s.topSet)} · ${s.hint}`,
-      reason: `Assuming ${ASSUMED.sets} x ${ASSUMED.reps}. ${s.reason}`,
-      sessions: [...s.sessions].reverse().map((x) => ({ date: x.date, text: x.sets.map((y) => setText(s.kind, y)).join(', ') })),
-      records: recordLines(s),
-    })),
+    rows: list.map((s) => {
+      const t = routineTarget(routines, s.exerciseId);
+      const basis = t ? `From ${t.name}: ${t.target.sets} × ${t.target.reps}.` : `Assuming ${ASSUMED.sets} x ${ASSUMED.reps}.`;
+      return {
+        id: s.exerciseId,
+        text: s.exercise,
+        meta: `${setText(s.kind, s.topSet)} · ${s.hint}`,
+        reason: `${basis} ${s.reason}`,
+        sessions: [...s.sessions].reverse().map((x) => ({ date: x.date, text: x.sets.map((y) => setText(s.kind, y)).join(', ') })),
+        records: recordLines(s),
+      };
+    }),
     empty: list.length ? null : 'No lifts logged in the last 28 days',
   };
 }

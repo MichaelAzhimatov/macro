@@ -44,7 +44,8 @@ and then logging never needs a search again.
 
 | Column | Type | Example | Why |
 |---|---|---|---|
-| key | text, key | greek | the word the parser matches |
+| id | text, key | f-3c9e… | stable; every link points here, so a rename never breaks one |
+| key | text, unique | greek | the word the parser matches (other spellings in `food_names`) |
 | per | g · unit | g | per gram (or ml) or per item |
 | unit_g | number / null | 40 | grams in one unit (per-unit foods) |
 | cal … fiber | numbers ≥ 0 | 1.00, 0.088, … | per gram, or per unit |
@@ -55,9 +56,9 @@ and then logging never needs a search again.
 | note | text | 24 Nov batch yield | context |
 | updated | date | 2026-11-24 | when the numbers last changed |
 
-`composites` (standard meals): key, expands (e.g. "regular lunch" → full ingredient list).
+Saved meals live in `saved_meals` / `saved_meal_items` (section 7) and link to foods by id.
 
-> Server storage (block 0.4) mirrors the client's blobs (days, foods, targets, lists as validated JSON, one row each in `user_data`) until the app moves to the proper tables above.
+> Server storage (block 0.4) still keeps validated JSON per kind in `user_data`; it moves to the tables in sections 1–6 with storage v2.
 
 ## 3. `prices` — what food costs (private, separate on purpose)
 
@@ -98,22 +99,43 @@ Flow:
    receipt from that store matches automatically.
 4. Confirmed lines become `prices` rows.
 
-## 5. The log (private)
+## 5. The log — one table per kind (private)
 
-Unchanged from block 0.1: days → meals, training sets, weigh-ins, sleep, body, notes;
-plus review items, health entries and action items (3.4–3.6). Meals store the expanded
-ingredient list and their macros at the time of logging, so later table edits never
-silently rewrite history.
+Owner rule: **each kind of data lives in one place, and a day is only a view.** A day
+does not own its meals or sets; each row carries its date, and tapping a day pulls that
+date's rows from every table. One truth per fact.
+
+| Table | One row per | Key columns (besides `id`, `date`, `rev`, `deleted`) |
+|---|---|---|
+| `meals` | meal logged | at, name, cal … fiber, q |
+| `workout_sets` | set done (section 6) | exercise_id, set_no, load, reps |
+| `sessions` | workout session | name, routine_id, start, end, minutes |
+| `weighins` | weigh-in | at, lb |
+| `sleep` | night | bed, wake, hours |
+| `body` | measurement | at, site (waist, chest …), value |
+| `notes` | day note | text |
+
+Every row has a stable `id` and its own `rev`; a delete sets `deleted` (a tombstone), so
+sync merges row by row — higher rev wins, ties by canonical JSON, no clocks. On the phone
+these are IndexedDB stores indexed by `date` (and `workout_sets` by `exercise_id`); on the
+server, D1 tables of the same shape. `Day` (block 0.1) stays as the view the screens use,
+built by one function from the tables.
+
+Meals store the expanded ingredient list and their macros at the time of logging, so later
+food-table edits never silently rewrite history.
+
+> Migration (block 0.2 v2): today rows sit inside per-date day records with per-entry ids
+> and revs; v2 splits them into the tables above, keeps the old copy, and must pass the
+> multi-device simulation again before it merges.
 
 ## 6. `workout_sets` — every set ever done (private)
 
-One row per set. The log (section 5) is the single source of truth; this table is built
-from it (block 3.7) on the phone, and becomes a real D1 table on the server when storage
-moves off blobs. Every number on a progress chart comes from these rows, never from a
-second copy.
+One row per set — this table is where sets live (section 5). Charts, the day view and the
+coach all read these rows; there is no second copy.
 
 | Column | Type | Example | Why |
 |---|---|---|---|
+| id | text, key | s-7f3a… | stable across devices (sync) |
 | date | date | 2026-11-28 | x-axis of every chart |
 | exercise_id | → library id | barbell-squat | groups history by exercise (aliases resolved) |
 | exercise | text | Barbell Squat | name as shown |
@@ -130,3 +152,41 @@ Per exercise and date, a **session point** is drawn from its sets: top load, top
 total reps, volume, best e1RM. Questions like "average over 4 weeks", "change since the
 first session" or "total volume this week" are plain functions over these rows (3.7),
 so every screen and the coach connector get the same answer.
+
+## 7. Links — one truth per item (owner rule)
+
+Every item is stored once, in its own table. Anything that uses it stores only its `id`
+(plus the amount), never a copy of its numbers, so an edit in one place shows up
+everywhere that links to it.
+
+| Table | One row per | Links |
+|---|---|---|
+| `food_names` | spelling the parser accepts ("oats", "oatmeal") | food_id → `my_foods` |
+| `saved_meals` | meal the user saved ("regular lunch") | — |
+| `saved_meal_items` | ingredient in a saved meal | meal_id → `saved_meals`, food_id → `my_foods`, grams |
+| `meal_items` | ingredient in a logged meal | meal_id → `meals`, food_id → `my_foods`, grams |
+| `routines` | routine the user made ("Training A") | — |
+| `routine_exercises` | exercise slot in a routine | routine_id → `routines`, exercise_id → library, position, sets, reps, load, rest |
+| `sessions` (section 5) | workout done | routine_id → `routines` (null for an ad-hoc one) |
+| `workout_sets` (section 6) | set done | session_id → `sessions`, exercise_id → library |
+| `prices` (section 3) | price seen | food_id → `my_foods` |
+| `exercise_names` | confirmed alias / custom exercise | exercise_id → library |
+
+- Change a food's numbers → every saved meal using it, and its cost, is new at once.
+- Change a routine → the next session starts from it; past sessions keep what was done.
+- A linked item is never hard-deleted while something links to it: it is marked deleted,
+  stays readable for history, and drops out of search and pickers.
+- Totals (a meal's macros, a day's totals, a routine's volume) are computed from the links
+  by one function each, never stored as a second copy.
+
+**Past logged meals (owner decision, 2026-11-28):** logged meals link to foods like
+everything else.
+- **Correcting a food** (the numbers were wrong) edits that one row, and every meal that
+  links to it — past days included — is re-counted at once.
+- **Switching** to another brand or type is a **new food row**. Old days keep linking to the
+  old food; new days use the new one. The old food is marked "replaced by …", stays for
+  history and drops out of the parser, so it can't be picked by mistake.
+- Editing a food asks once: "Fix this food (re-counts past meals)" or "New brand / type
+  from today". New foods are validated before they enter the table.
+- Imported old meals that can't be split into foods keep their counted numbers, marked
+  "not linked", until confirmed.

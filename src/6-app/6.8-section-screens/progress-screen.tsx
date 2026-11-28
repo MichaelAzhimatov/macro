@@ -7,16 +7,17 @@ import { Button, Card, Flag, Heading, Label, Row, Stat, StatGrid } from '../6.0-
 import { progressView } from './progress-view';
 import type { ActionItem } from '../../3-progress/3.6-action-items/index';
 import type { Library } from '../../3-progress/3.2-lift-progress/index';
+import type { Routine } from '../../2-training/2.2-routines/index';
 
-export function ProgressScreen({ days, actions, today, targets, lib, onBack }: { days: Day[]; actions: ActionItem[]; today: string; targets: Targets; lib?: Library; onBack: () => void }) {
+export function ProgressScreen({ days, actions, today, targets, lib, routines, onBack }: { days: Day[]; actions: ActionItem[]; today: string; targets: Targets; lib?: Library; routines?: Routine[]; onBack: () => void }) {
   const [open, setOpen] = useState<string | null>(null);   // weigh-in day shown in full
   const [lift, setLift] = useState<string | null>(null);   // lift shown with its sessions and records
   const [chart, setChart] = useState<string | null>(null);   // an exercise id, or 'all': the chart screens open in place and Back returns here
-  const v = progressView(days, actions, today, lib);
+  const v = progressView(days, actions, today, lib, routines);
   if (chart && lib) return chart === 'all' ? <OverallProgress days={days} lib={lib} onBack={() => setChart(null)} /> : <ExerciseProgress days={days} lib={lib} exerciseId={chart} onBack={() => setChart(null)} />;
   return (
     <main>
-      <Button ghost onTap={onBack}>Back</Button>
+      <Button ghost onTap={onBack}>← Back</Button>
       <Heading>Progress</Heading>
       <StatGrid>
         {[v.weight.mean, v.weight.previous, v.weight.change].map((s) => <Stat key={s.caption} value={s.value} caption={s.caption} />)}

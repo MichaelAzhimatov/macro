@@ -43,7 +43,7 @@ Last updated: 2026-11-28.
 
 ## 3. State at handoff
 
-`main`: 36 blocks done, 575 tests green, app builds (see BLOCKS.md).
+`main`: 39 blocks done, 642 tests green, app builds (see BLOCKS.md).
 
 Home side (done on main): log box, Log screen (today + history with tap-to-expand day
 detail), My foods, onboarding with starting targets, Review / Health / Progress screens,
@@ -54,10 +54,10 @@ In progress (branches pushed to GitHub as `lane-a` … `lane-d`):
 
 | Lane | Branch | Work | Status |
 |---|---|---|---|
-| A | lane-a | Merged: 2.1, 2.2, 3.2 + lift summaries | Free |
+| A | lane-a | Merged: 2.1, 2.2, 3.2, 6.11 routine editor + Plan screen | Free |
 | C | lane-c | **Sync redesign** (meal ids, tombstones, revs, If-Match), seeded multi-device simulation test as the acceptance gate; then 2.4 rest timer (plan approved) | Building; uncommitted work in the lane |
 | D | lane-d | Merged to main (0.4 sync server, 4.1.1 USDA API, 5.1 connector) | Free for next task |
-| B | lane-b | Merged: 2.3 live session, 6.4 Workout page | Free |
+| B | lane-b | Merged: 2.3, 6.4, 6.5 import/export + exercise names, 6.12 settings | Free |
 
 ## 4. Decisions already made (do not re-open without the owner)
 
