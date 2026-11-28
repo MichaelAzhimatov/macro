@@ -1,10 +1,13 @@
 // 6.8 section-screens — Progress screen (read-only): weight trend, raw readings, open action items
-import type { Day } from '../../0-core/0.1-data-model/index';
-import { Button, Flag, Heading, Label, Row, Stat, StatGrid } from '../6.0-design/index';
+import { useState } from 'preact/hooks';
+import type { Day, Targets } from '../../0-core/0.1-data-model/index';
+import { DayDetail } from '../6.10-day-detail/index';
+import { Button, Card, Flag, Heading, Label, Row, Stat, StatGrid } from '../6.0-design/index';
 import { progressView } from './progress-view';
 import type { ActionItem } from '../../3-progress/3.6-action-items/index';
 
-export function ProgressScreen({ days, actions, today, onBack }: { days: Day[]; actions: ActionItem[]; today: string; onBack: () => void }) {
+export function ProgressScreen({ days, actions, today, targets, onBack }: { days: Day[]; actions: ActionItem[]; today: string; targets: Targets; onBack: () => void }) {
+  const [open, setOpen] = useState<string | null>(null);   // weigh-in day shown in full
   const v = progressView(days, actions, today);
   return (
     <main>
@@ -13,7 +16,15 @@ export function ProgressScreen({ days, actions, today, onBack }: { days: Day[]; 
       <StatGrid>
         {[v.weight.mean, v.weight.previous, v.weight.change].map((s) => <Stat key={s.caption} value={s.value} caption={s.caption} />)}
       </StatGrid>
-      {v.noReadings ? <Label>{v.noReadings}</Label> : v.readings.map((r) => <Row key={r.meta} text={r.text} meta={r.meta} />)}
+      {v.noReadings ? <Label>{v.noReadings}</Label> : v.readings.map((r) => {
+        const day = days.find((d) => d.date === r.date);
+        return (
+          <Card key={r.date} onTap={() => setOpen(open === r.date ? null : r.date)}>
+            <Row text={r.text} meta={r.meta} />
+            {open === r.date && day && <DayDetail day={day} targets={targets} />}
+          </Card>
+        );
+      })}
       <Heading>To do</Heading>
       {v.emptyActions && <Label>{v.emptyActions}</Label>}
       {v.actions.map((a) => (a.overdue ? <Flag key={a.id}>{a.text}</Flag> : <Row key={a.id} text={a.text} meta="" />))}
