@@ -23,13 +23,14 @@ describe('guards', () => {
     expect(bad).toEqual([]);
   });
 
-  it('imports other blocks only through their index', () => {
+  it('imports other blocks only through their index (tests may also use fixtures)', () => {
     const bad: string[] = [];
     for (const f of code.filter((x) => /\.tsx?$/.test(x))) {
       for (const [, path] of readFileSync(f, 'utf8').matchAll(/from\s+['"](\.[^'"]+)['"]/g)) {
         const target = relative(SRC, join(f, '..', path!)).split(sep);
         const sameBlock = target.slice(0, 2).join('/') === blockOf(f);
-        if (!sameBlock && target.length > 2 && target[2] !== 'index') bad.push(`${f} -> ${path}`);
+        const door = target[2] === 'index' || (target[2] === 'fixtures' && f.endsWith('.test.ts'));
+        if (!sameBlock && target.length > 2 && !door) bad.push(`${f} -> ${path}`);
       }
     }
     expect(bad).toEqual([]);
