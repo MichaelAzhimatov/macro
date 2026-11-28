@@ -1,17 +1,18 @@
 // 0.4 sync-server — GET/PUT (If-Match conditional) for days, foods, targets and lists; stores only what the app's readers accept
 import { daysReader, foodsReader, targetsReader, listReader } from '../0.2-storage-sync';
 import { isValidIso } from '../0.3-import-export';
-import { authorized, type RateLimiter } from './auth';
+import { authorized, type Kv, type RateLimiter } from './auth';
 import type { Db } from './db';
 import { readBody } from './body';
 import { getDays, getRow, putRow, TooLargeError } from './repo';
 
-export interface DataEnv { OWNER_TOKEN?: string; APP_ORIGIN?: string; RL_AUTH?: RateLimiter }
+export interface DataEnv { OWNER_TOKEN?: string; APP_ORIGIN?: string; RL_AUTH?: RateLimiter; OAUTH_KV?: Kv }
 /** One validator per list name, injected so core never imports feature blocks. */
 export type ListValidators = Record<string, (raw: unknown) => { items: unknown[]; errors: string[] }>;
 /** Reads one parsed PUT body into a clean value; `value: null` means "refuse". */
 type Read = (body: unknown) => { value: unknown; errors: string[] };
 
+const LOCK_AFTER = 20, LOCK_SECONDS = 900; // failed logins per address, and how long the lock lasts
 const isPlain = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** True for a cleaned value that holds nothing: no items, or foods and composites both empty. */
 const isEmpty = (v: unknown): boolean =>
@@ -57,10 +58,17 @@ async function route(request: Request, db: Db, env: DataEnv, lists: ListValidato
   }
   const ip = request.headers.get('cf-connecting-ip');
   if (!ip) return reply({ error: 'missing client address' }, 400, cors); // always present behind Cloudflare; absent means not through it
+  // 1. every request counts against the per-address ceiling, before the token is looked at, so a 200 cannot be spotted by guessing
+  if (env.RL_AUTH && !(await env.RL_AUTH.limit({ key: ip })).success) return reply({ error: 'too many requests' }, 429, { ...cors, 'retry-after': '60' });
+  // 2. an address with too many failed logins is locked, checked before the token compare
+  if (await env.OAUTH_KV?.get(`datalock:${ip}`)) return reply({ error: 'too many failed attempts' }, 429, { ...cors, 'retry-after': String(LOCK_SECONDS) });
   if (!(await authorized(request, env.OWNER_TOKEN))) {
-    if (env.RL_AUTH && !(await env.RL_AUTH.limit({ key: ip })).success) return reply({ error: 'too many failed attempts' }, 429, { ...cors, 'retry-after': '60' });
+    const failed = (Number(await env.OAUTH_KV?.get(`datafail:${ip}`)) || 0) + 1;
+    await env.OAUTH_KV?.put(`datafail:${ip}`, String(failed), { expirationTtl: LOCK_SECONDS });
+    if (failed >= LOCK_AFTER) await env.OAUTH_KV?.put(`datalock:${ip}`, '1', { expirationTtl: LOCK_SECONDS });
     return reply({ error: 'unauthorized' }, 401, { ...cors, 'www-authenticate': 'Bearer' });
   }
+  await env.OAUTH_KV?.delete(`datafail:${ip}`); // a good login starts the count over
   const url = new URL(request.url);
   const seg = url.pathname.replace(/^\/api\/data\/?/, '').split('/').filter(Boolean);
   if (!url.pathname.startsWith('/api/data')) return reply({ error: 'not found' }, 404, cors);

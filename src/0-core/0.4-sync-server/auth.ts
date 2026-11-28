@@ -16,3 +16,10 @@ export async function sameToken(given: string, token: string | undefined): Promi
 
 /** The slice of Cloudflare's Workers Rate Limiting binding we use. */
 export interface RateLimiter { limit(options: { key: string }): Promise<{ success: boolean }> }
+
+/** The slice of Workers KV we use for short-lived counters. */
+export interface Kv {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string, options: { expirationTtl: number }): Promise<void>;
+  delete(key: string): Promise<void>;
+}

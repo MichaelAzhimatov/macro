@@ -23,7 +23,9 @@ Nothing here is automated, and no real ids or tokens ever go into git.
    load the new files, point `USDA` in `wrangler.toml` at it, redeploy. The loader never uses `IF NOT EXISTS`.
 6. **Set the secret.** Generate it with `openssl rand -base64 32`, keep it in a password manager (the app needs it too), and paste it when wrangler asks:
    `npx wrangler secret put OWNER_TOKEN`
-7. **Deploy:** `npx wrangler deploy`
+7. **Validate, then deploy:** `npx wrangler deploy --dry-run` first. It checks the config, including the rate limit bindings.
+   If it rejects `[[unsafe.bindings]]`, switch those two blocks to the `[[ratelimits]]` form shown in the template's comments.
+   Then `npx wrangler deploy`.
 8. **Check:** `curl https://<worker>/api/usda/search?q=whole%20milk` returns rows;
    `curl -H "Authorization: Bearer <token>" https://<worker>/api/data/days` returns `{"updated_at":null,"value":[]}`;
    without the header it returns 401.
@@ -44,7 +46,7 @@ Nothing here is automated, and no real ids or tokens ever go into git.
 3. Try "what have I eaten today?". Write tools (log_meal, log_weight, add_food, save_item) ask for confirmation in Claude unless you allow them.
 4. To revoke access: remove the connector in Claude, or delete the KV namespace entries (`OAUTH_KV`) and redeploy.
 Notes: the connector is stateless and has no UI; a meal logged here appears on the phone after its next sync pull.
-- Rate limits use Cloudflare's Workers Rate Limiting bindings (`RL_CONSENT`: 5 per minute per address on `/authorize`; `RL_AUTH`: 20 failed `/api/data` logins per minute per address),
+- Rate limits use Cloudflare's Workers Rate Limiting bindings (`RL_CONSENT`: 5 per minute per address on `/authorize`; `RL_AUTH`: 120 `/api/data` requests per minute per address, counted before the token is compared; 20 failed logins also lock an address for 15 minutes in `OAUTH_KV`),
   declared in `wrangler.toml.template`. If either is missing the Worker answers 500 "misconfigured" to everything except public USDA lookups. Requests without `CF-Connecting-IP` are refused.
 - The consent page checks the one-time page handle and its browser cookie before it looks at the token, and every failure looks identical, so a token cannot be tested without a fresh page each time.
 - On top of that the consent page locks an address (by `CF-Connecting-IP`) after 5 wrong tokens: further attempts get 429 for 15 minutes after the last miss, even with the right token. Counters live in `OAUTH_KV` with a TTL.

@@ -160,14 +160,37 @@ it('refuses to store a value over 1 MB, whoever asks', async () => {
 /** A rate limiter like Cloudflare's binding: `max` calls per key, then refuses. */
 const limiter = (max: number) => { const n = new Map<string, number>(); return { limit: async ({ key }: { key: string }) => { n.set(key, (n.get(key) ?? 0) + 1); return { success: (n.get(key) ?? 0) <= max }; } }; };
 
-it('rate-limits failed authentication per client address, not good requests', async () => {
-  const limited: DataEnv = { ...env, RL_AUTH: limiter(3) };
-  for (let i = 0; i < 20; i++) expect((await call('/days', 'GET', undefined, 'secret-token', limited)).status).toBe(200); // good requests are free
-  for (let i = 0; i < 3; i++) expect((await call('/days', 'GET', undefined, 'wrong', limited)).status).toBe(401);
-  const blocked = await call('/days', 'GET', undefined, 'wrong', limited);
-  expect(blocked.status).toBe(429);
-  expect(blocked.headers.get('retry-after')).toBe('60');
-  expect((await call('/days', 'GET', undefined, 'secret-token', limited)).status).toBe(200); // the owner still gets in
+/** Just enough of Workers KV: get, put (TTL recorded), delete. */
+const kv = () => { const m = new Map<string, string>(); const ttl: Record<string, number> = {};
+  return { ttl, get: async (k: string) => m.get(k) ?? null, put: async (k: string, v: string, o: { expirationTtl: number }) => { m.set(k, v); ttl[k] = o.expirationTtl; }, delete: async (k: string) => void m.delete(k) }; };
+
+it('counts EVERY request against the per-address ceiling before the token is compared', async () => {
+  const limited: DataEnv = { ...env, RL_AUTH: limiter(5) };
+  for (let i = 0; i < 5; i++) expect((await call('/days', 'GET', undefined, 'secret-token', limited)).status).toBe(200);
+  const sixth = await call('/days', 'GET', undefined, 'secret-token', limited); // even the right token is refused: a guesser cannot spot a 200
+  expect(sixth.status).toBe(429);
+  expect(sixth.headers.get('retry-after')).toBe('60');
+  expect((await call('/days', 'GET', undefined, 'wrong', limited)).status).toBe(429); // and a wrong one looks the same
+});
+
+it('locks an address for 15 minutes after 20 failed authentications, checked before the token compare', async () => {
+  const store = kv();
+  const locked: DataEnv = { ...env, RL_AUTH: limiter(1000), OAUTH_KV: store };
+  for (let i = 0; i < 20; i++) expect((await call('/days', 'GET', undefined, `guess${i}`, locked)).status).toBe(401);
+  expect(store.ttl['datalock:203.0.113.1']).toBe(900);
+  const refused = await call('/days', 'GET', undefined, 'secret-token', locked); // right token, but the address is locked
+  expect(refused.status).toBe(429);
+  expect(refused.headers.get('retry-after')).toBe('900');
+  const other = await handle(new Request('https://x.test/api/data/days', { headers: { authorization: 'Bearer secret-token', 'cf-connecting-ip': '198.51.100.7' } }), db, locked, lists);
+  expect(other.status).toBe(200); // another address is unaffected
+});
+
+it('a good login clears the failure count', async () => {
+  const store = kv();
+  const e: DataEnv = { ...env, RL_AUTH: limiter(1000), OAUTH_KV: store };
+  for (let i = 0; i < 19; i++) await call('/days', 'GET', undefined, `guess${i}`, e);
+  expect((await call('/days', 'GET', undefined, 'secret-token', e)).status).toBe(200);
+  for (let i = 0; i < 19; i++) expect((await call('/days', 'GET', undefined, `again${i}`, e)).status).toBe(401); // would be locked without the reset
 });
 
 it('refuses requests that carry no client address', async () => {
