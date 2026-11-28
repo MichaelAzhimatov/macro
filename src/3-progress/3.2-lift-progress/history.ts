@@ -21,7 +21,7 @@ export function topSet(sets: SetEntry[], kind: Kind): SetEntry {
 }
 
 /** Volume and what it counts: load, body weight (added or less assistance), or just reps/seconds when the body weight is unknown. */
-function volumeOf(kind: Kind, sets: SetEntry[], bodyLb: number | null): Pick<LiftSession, 'volume' | 'volumeBasis'> {
+export function volumeOf(kind: Kind, sets: SetEntry[], bodyLb: number | null): Pick<LiftSession, 'volume' | 'volumeBasis'> {
   const reps = sum(sets.map((s) => s[1]));
   if (kind === 'timed') return { volume: reps, volumeBasis: 'seconds' };
   if (kind === 'weight') {
@@ -33,7 +33,7 @@ function volumeOf(kind: Kind, sets: SetEntry[], bodyLb: number | null): Pick<Lif
   return { volume: sum(sets.map(([w, r]) => moved(w) * r)), volumeBasis: 'bodyweight' };
 }
 
-function estimate(kind: Kind, sets: SetEntry[]): number | null {
+export function estimate(kind: Kind, sets: SetEntry[]): number | null {
   const best = Math.max(0, ...sets.filter(([w, r]) => kind === 'weight' && w > 0 && r >= 1 && r <= 12).map(([w, r]) => w * (1 + r / 30)));
   return best > 0 ? Math.round(best * 10) / 10 : null;
 }

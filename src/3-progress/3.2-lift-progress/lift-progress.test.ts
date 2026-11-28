@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyDay, type Day, type SetEntry } from '../../0-core/0.1-data-model';
 import { makeLibrary, resolveExercise } from '../../2-training/2.1-exercise-library';
-import { liftHistory, personalRecords } from './index';
+import { estimate, liftHistory, personalRecords, volumeOf } from './index';
 
 const lib = makeLibrary();
 const id = (n: string) => resolveExercise(lib, n)!;
@@ -97,5 +97,19 @@ describe('3.2 personalRecords', () => {
   it('compares volume only between sessions measured the same way', () => {
     const mixed = liftHistory([day('2030-01-01', 180, ['pullups', [[0, 20]]]), day('2030-01-08', null, ['pullups', [[0, 30]]])], lib, PULLUP);
     expect(personalRecords(mixed).volume).toEqual({ value: 30, date: '2030-01-08', basis: 'reps' });
+  });
+});
+
+describe('3.2 exported maths', () => {
+  it('volumeOf and estimate are the same maths liftHistory uses', () => {
+    expect(volumeOf('weight', [[100, 5], [100, 5]], null)).toEqual({ volume: 1000, volumeBasis: 'load' });
+    expect(volumeOf('bodyweight', [[0, 10]], 180)).toEqual({ volume: 1800, volumeBasis: 'bodyweight' });
+    expect(volumeOf('assisted', [[40, 8]], 180)).toEqual({ volume: 1120, volumeBasis: 'bodyweight' });
+    expect(volumeOf('bodyweight', [[0, 10]], null)).toEqual({ volume: 10, volumeBasis: 'reps' });
+    expect(estimate('weight', [[100, 5]])).toBeCloseTo(116.7, 1);
+    expect(estimate('weight', [[100, 15]])).toBeNull();
+    const h = liftHistory([day('2026-11-02', 180, ['bench press', [[100, 5]]])], lib, BENCH)[0]!;
+    expect({ volume: h.volume, volumeBasis: h.volumeBasis }).toEqual(volumeOf('weight', [[100, 5]], 180));
+    expect(h.e1rm).toBe(estimate('weight', [[100, 5]]));
   });
 });
