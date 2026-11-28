@@ -55,7 +55,7 @@ export const TextBox = ({ placeholder, onSubmit }: { placeholder: string; onSubm
 
 /** A labelled, controlled text input for forms. */
 export const Field = ({ label, value, onInput, hint, inputMode }: {
-  label: string; value: string; onInput: (v: string) => void; hint?: string; inputMode?: 'text' | 'decimal';
+  label: string; value: string; onInput: (v: string) => void; hint?: string; inputMode?: 'text' | 'decimal' | 'numeric';
 }) => (
   <label>
     <Label>{label}</Label>

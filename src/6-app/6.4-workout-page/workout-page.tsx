@@ -2,6 +2,8 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { currentPosition, type Session } from '../../2-training/2.3-live-session/index';
+import type { Routine } from '../../2-training/2.2-routines/index';
+import { RoutineEditor } from '../6.11-routine-editor/index';
 import type { Snapshot, WorkoutApi } from '../6.5-app-state/index';
 import { ExerciseScreen } from './exercise-screen';
 import { FinishScreen } from './finish-screen';
@@ -12,11 +14,12 @@ export interface WorkoutProps {
   restTimer?: (seconds: number, dismiss: () => void, startedAt: number) => ComponentChildren;
 }
 
-type View = 'cover' | 'routine' | 'exercise' | 'finish';
+type View = 'cover' | 'routine' | 'exercise' | 'finish' | 'edit';
 
 export function WorkoutPage({ snapshot: s, workout: w, onChange, restTimer }: WorkoutProps) {
   const [view, setView] = useState<View>(s.session ? 'exercise' : 'cover');   // a stored session reopens where you were
   const [rid, setRid] = useState('');
+  const [editing, setEditing] = useState<Routine | undefined>();   // the routine in the editor; none means a new one
   const [extras, setExtras] = useState<string[]>([]);
   const [at, setAt] = useState(() => (s.session && currentPosition(s.session)?.exercise) || 0);
   const [rest, setRest] = useState<{ seconds: number; startedAt: number } | null>(null);   // lives here so the clock survives leaving the exercise screen
@@ -34,9 +37,14 @@ export function WorkoutPage({ snapshot: s, workout: w, onChange, restTimer }: Wo
       : <ExerciseScreen session={session} lib={s.lib} at={Math.min(at, Math.max(0, session.exercises.length - 1))} setAt={setAt}
           act={act} addAfter={(id, i) => { w.addToSession(id, i); onChange(); }} onFinish={() => to('finish')} restTimer={restTimer} rest={rest} setRest={setRest} />;
   }
+  if (view === 'edit') {
+    return <RoutineEditor routine={editing} lib={s.lib}
+      onClose={(id) => { if (id) { setRid(id); to('routine'); onChange(); } else leave(); }}   // back to that routine, or the cover
+      onSave={(r) => { const res = w.saveRoutine(r); onChange(); return res; }} onDelete={(id) => { w.deleteRoutine(id); onChange(); }} />;
+  }
   if (view === 'routine' && routine) {
     return <RoutineScreen routine={routine} lib={s.lib} extras={extras} onAdd={(id) => setExtras([...extras, id])}
-      onStart={() => start(routine.id)} onBack={() => { setExtras([]); to('cover'); }} />;
+      onStart={() => start(routine.id)} onEdit={() => { setEditing(routine); to('edit'); }} onBack={() => { setExtras([]); to('cover'); }} />;
   }
-  return <Cover routines={s.routines} days={s.days} today={s.today} onOpen={(id) => { setRid(id); to('routine'); }} onNew={() => start(null)} />;
+  return <Cover routines={s.routines} days={s.days} today={s.today} onOpen={(id) => { setRid(id); to('routine'); }} onNew={() => start(null)} onNewRoutine={() => { setEditing(undefined); to('edit'); }} />;
 }

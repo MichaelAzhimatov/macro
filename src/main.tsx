@@ -9,6 +9,7 @@ import { HomePage } from './6-app/6.3-home-page/index';
 import { TwoPages } from './6-app/6.1-two-page-swipe/index';
 import { TodayScreen } from './6-app/6.6-today-screen/index';
 import { HealthScreen, ProgressScreen, ReviewScreen } from './6-app/6.8-section-screens/index';
+import { PlanScreen } from './6-app/6.11-routine-editor/index';
 import { MyFoods } from './6-app/6.7-my-foods/index';
 import { Onboarding } from './6-app/6.9-onboarding/index';
 import { RestTimer } from './2-training/2.4-rest-timer/index';
@@ -30,7 +31,7 @@ function Workout() {
 
 function Home() {
   const [s, setS] = useState(app.snapshot());
-  const [view, setView] = useState<'cover' | 'today' | 'review' | 'health' | 'progress' | 'foods' | 'targets' | 'settings'>('cover');
+  const [view, setView] = useState<'cover' | 'today' | 'review' | 'health' | 'progress' | 'plan' | 'foods' | 'targets' | 'settings'>('cover');
   const [prefill, setPrefill] = useState<string | undefined>();   // a food name from the log box's "Not in your foods"   // book model: cover, then one level in
   const back = () => setView('cover');
   const change = () => { app.reload(); refreshAll(); };   // also shows what really is on disk after a refused delete
@@ -67,10 +68,13 @@ function Home() {
       {view === 'settings' && <SettingsScreen snapshot={s} app={app} onChange={change} onTargets={() => setView('targets')} onBack={back} />}
       {view === 'review' && <ReviewScreen items={s.review} onBack={back} />}
       {view === 'health' && <HealthScreen entries={s.health} today={s.today} onBack={back} />}
-      {view === 'progress' && <ProgressScreen days={s.days} actions={s.actions} today={s.today} targets={s.targets} lib={s.lib} onBack={back} />}
+      {view === 'progress' && <ProgressScreen days={s.days} actions={s.actions} today={s.today} targets={s.targets} lib={s.lib} routines={s.routines} onBack={back} />}
+      {view === 'plan' && <PlanScreen routines={s.routines} lib={s.lib} onBack={back} />}
       {view === 'cover' && (
         <HomePage {...s} goal="" onWorkout={() => goTo(1)} onToday={() => setView('today')} onReview={() => setView('review')}
           onHealth={() => setView('health')} onProgress={() => setView('progress')} onSettings={() => setView('settings')}
+          onPlan={() => setView('plan')}
+          plan={s.routines.length ? { title: s.routines.map((r) => r.name).join(' · ') } : undefined}
           logBox={<LogBox table={s.table} onLog={(m) => { app.logMeal(m); refreshAll(); }}
             onAddFood={(k) => { setPrefill(k); setView('foods'); }} />} />
       )}

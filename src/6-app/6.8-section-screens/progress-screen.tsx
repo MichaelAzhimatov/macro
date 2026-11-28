@@ -6,11 +6,12 @@ import { Button, Card, Flag, Heading, Label, Row, Stat, StatGrid } from '../6.0-
 import { progressView } from './progress-view';
 import type { ActionItem } from '../../3-progress/3.6-action-items/index';
 import type { Library } from '../../3-progress/3.2-lift-progress/index';
+import type { Routine } from '../../2-training/2.2-routines/index';
 
-export function ProgressScreen({ days, actions, today, targets, lib, onBack }: { days: Day[]; actions: ActionItem[]; today: string; targets: Targets; lib?: Library; onBack: () => void }) {
+export function ProgressScreen({ days, actions, today, targets, lib, routines, onBack }: { days: Day[]; actions: ActionItem[]; today: string; targets: Targets; lib?: Library; routines?: Routine[]; onBack: () => void }) {
   const [open, setOpen] = useState<string | null>(null);   // weigh-in day shown in full
   const [lift, setLift] = useState<string | null>(null);   // lift shown with its sessions and records
-  const v = progressView(days, actions, today, lib);
+  const v = progressView(days, actions, today, lib, routines);
   return (
     <main>
       <Button ghost onTap={onBack}>Back</Button>

@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { emptyDay, type Day, type SetEntry } from '../../0-core/0.1-data-model/index';
 import { makeLibrary } from '../../2-training/2.1-exercise-library/index';
 import { liftsView, progressView } from './index';
+import { resolveExercise } from '../../2-training/2.1-exercise-library/index';
+import type { Routine } from '../../2-training/2.2-routines/index';
 
 const lib = makeLibrary();
 const day = (date: string, bw: number | null, ...ex: [string, SetEntry[]][]): Day =>
@@ -48,3 +50,28 @@ describe('6.8 liftsView', () => {
     expect(progressView(days, [], TODAY).lifts.rows).toEqual([]);
   });
 });
+
+describe('6.8 liftsView with routines', () => {
+  const bench = resolveExercise(lib, 'bench press')!;
+  const row = (exerciseId: string, sets: number, reps: number | string) => ({ exerciseId, sets, reps, restSec: 90 });
+  const routines: Routine[] = [
+    { id: 'a', name: 'Training A', exercises: [row(bench, 2, 8)] },
+    { id: 'b', name: 'Training B', exercises: [row(bench, 5, '3-5')] },
+  ];
+  const v = liftsView(days, lib, TODAY, routines);
+  const benchRow = v.rows.find((r) => r.id === bench)!;
+
+  it('uses the real target of the first routine that has the lift, and names it', () => {
+    expect(benchRow.reason).toMatch(/^From Training A: 2 × 8\./);
+    expect(benchRow.meta).toBe('100 x 9 · add load');   // two sessions at the top of 8, same weight
+  });
+
+  it('keeps "Assuming 3 x 8-12" only for lifts in no routine', () => {
+    for (const r of v.rows.filter((x) => x.id !== bench)) expect(r.reason).toMatch(/^Assuming 3 x 8-12\./);
+  });
+
+  it('is part of the progress view', () => {
+    expect(progressView(days, [], TODAY, lib, routines).lifts.rows.find((r) => r.id === bench)!.meta).toMatch(/add load/);
+  });
+});
+

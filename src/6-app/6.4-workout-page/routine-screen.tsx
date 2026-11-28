@@ -7,8 +7,8 @@ import { AddExercise } from './add-exercise';
 import { coverView, routineView } from './workout-view';
 import type { Day } from '../../0-core/0.1-data-model/index';
 
-export function Cover({ routines, days, today, onOpen, onNew }: {
-  routines: Routine[]; days: Day[]; today: string; onOpen: (id: string) => void; onNew: () => void;
+export function Cover({ routines, days, today, onOpen, onNew, onNewRoutine }: {
+  routines: Routine[]; days: Day[]; today: string; onOpen: (id: string) => void; onNew: () => void; onNewRoutine: () => void;
 }) {
   const v = coverView(routines, days, today);
   return (
@@ -19,13 +19,14 @@ export function Cover({ routines, days, today, onOpen, onNew }: {
       {v.empty && <div><Label>{v.empty}</Label></div>}
       {v.routines.map((r) => <Card key={r.id} onTap={() => onOpen(r.id)}><Heading>{r.title}</Heading><Label>{r.meta}</Label></Card>)}
       <Button onTap={onNew}>+ New workout</Button>
+      <Button ghost onTap={onNewRoutine}>+ New routine</Button>
     </main>
   );
 }
 
 /** `extras` are exercises added for this session only (offered for saving at the end). */
-export function RoutineScreen({ routine, lib, extras, onAdd, onStart, onBack }: {
-  routine: Routine; lib: Library; extras: string[]; onAdd: (id: string) => void; onStart: () => void; onBack: () => void;
+export function RoutineScreen({ routine, lib, extras, onAdd, onStart, onEdit, onBack }: {
+  routine: Routine; lib: Library; extras: string[]; onAdd: (id: string) => void; onStart: () => void; onEdit: () => void; onBack: () => void;
 }) {
   const [adding, setAdding] = useState(false);
   return (
@@ -38,6 +39,7 @@ export function RoutineScreen({ routine, lib, extras, onAdd, onStart, onBack }: 
         ? <AddExercise lib={lib} onPick={(id) => { onAdd(id); setAdding(false); }} onCancel={() => setAdding(false)} />
         : <Button ghost onTap={() => setAdding(true)}>+ Add exercise</Button>}
       <Button onTap={onStart}>Start</Button>
+      <Button ghost onTap={onEdit}>Edit</Button>
     </main>
   );
 }
