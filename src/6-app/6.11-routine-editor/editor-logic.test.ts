@@ -1,6 +1,7 @@
 // 6.11 routine-editor — tests for the pure editing logic (no DOM)
 import { describe, expect, it } from 'vitest';
-import { addRow, blankEditor, fromRoutine, moveRow, removeRow, toRoutine, type EditorForm } from './index';
+import { makeLibrary, searchExercises } from '../../2-training/2.1-exercise-library/index';
+import { addRow, blankEditor, exerciseMatches, fromRoutine, insertRow, moveRow, removeRow, toRoutine, type EditorForm } from './index';
 
 const form = (o: Partial<EditorForm> = {}): EditorForm => ({
   name: 'Training A',
@@ -105,5 +106,36 @@ describe('6.11 editing rows', () => {
     expect(ok(fromRoutine({ id: 'x', ...r }), 'x')).toEqual({ id: 'x', ...r });
     expect(new Set(fromRoutine({ id: 'x', ...r }).rows.map((q) => q.key)).size).toBe(2);
     expect(fromRoutine({ id: 'x', ...r }).rows[1]).toMatchObject({ sets: '4', reps: '6', load: '', rest: '90' });
+  });
+});
+
+describe('6.11 undo and the exercise search', () => {
+  const rows = (...ids: string[]) => form({ rows: ids.map((exerciseId) => ({ key: exerciseId, exerciseId, sets: '3', reps: '10', load: '', rest: '90' })) });
+
+  it('puts a removed row back where it was, with its own key and typing', () => {
+    const f = rows('a', 'b', 'c');
+    const gone = { ...f.rows[1]!, sets: '5' };
+    const after = removeRow(f, 1);
+    expect(insertRow(after, gone, 1).rows.map((r) => r.key)).toEqual(['a', 'b', 'c']);
+    expect(insertRow(after, gone, 1).rows[1]!.sets).toBe('5');
+  });
+
+  it('clamps the position, and does not change the input', () => {
+    const f = rows('a', 'b');
+    const row = { ...f.rows[0]!, key: 'z' };
+    expect(insertRow(f, row, 99).rows.map((r) => r.key)).toEqual(['a', 'b', 'z']);
+    expect(insertRow(f, row, -3).rows.map((r) => r.key)).toEqual(['z', 'a', 'b']);
+    expect(f.rows).toHaveLength(2);
+  });
+
+  it('lists exercises in the library\'s own order, with the common lift first', () => {
+    const lib = makeLibrary();
+    const names = (q: string) => exerciseMatches(lib, q).map((e) => e.name);
+    expect(names('squat')[0]).toBe('Barbell Squat');
+    expect(names('squat')).toEqual(searchExercises(lib, 'squat', 6).map((e) => e.name));   // 2.1's order, nothing re-sorted
+    expect(names('Squat')).toEqual(names('squat'));
+    expect(names('bench')[0]).toBe('Barbell Bench Press - Medium Grip');
+    expect(names('')).toEqual([]);
+    expect(names('squat')).toHaveLength(6);
   });
 });

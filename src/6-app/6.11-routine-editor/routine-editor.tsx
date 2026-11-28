@@ -1,9 +1,9 @@
 // 6.11 routine-editor — the add / edit screen for one routine
 import { useEffect, useState } from 'preact/hooks';
-import { searchExercises, type Library } from '../../2-training/2.1-exercise-library/index';
+import type { Library } from '../../2-training/2.1-exercise-library/index';
 import type { Routine } from '../../2-training/2.2-routines/index';
 import { Button, Card, Field, Flag, Heading, Label, Row } from '../6.0-design/index';
-import { addRow, blankEditor, fromRoutine, moveRow, removeRow, toRoutine, type EditorError, type EditorForm, type RoutineDraft } from './editor-logic';
+import { addRow, blankEditor, exerciseMatches, fromRoutine, insertRow, moveRow, removeRow, toRoutine, type EditorError, type EditorForm, type EditorRow, type RoutineDraft } from './editor-logic';
 import { exerciseLabel } from './plan-view';
 
 export interface EditorProps {
@@ -21,7 +21,7 @@ function Search({ lib, onPick }: { lib: Library; onPick: (id: string) => void })
   const [q, setQ] = useState('');
   return (
     <>
-      {searchExercises(lib, q, 6).map((e) => <Card key={e.id} onTap={() => { onPick(e.id); setQ(''); }}><Row text={e.name} meta={e.equipment} /></Card>)}
+      {exerciseMatches(lib, q).map((e) => <Card key={e.id} onTap={() => { onPick(e.id); setQ(''); }}><Row text={e.name} meta={e.equipment} /></Card>)}
       <Field label="Add an exercise" value={q} onInput={setQ} hint="search" />
     </>
   );
@@ -33,7 +33,8 @@ export function RoutineEditor({ routine, lib, onSave, onDelete, onClose }: Edito
   const [sure, setSure] = useState(false);
   const [saved, setSaved] = useState<{ id?: string; dropped: number } | null>(null);
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 3000); return () => clearTimeout(t); }, [sure]);
-  const edit = (next: EditorForm) => { setF(next); setErrors([]); };   // any edit clears the old errors
+  const [removed, setRemoved] = useState<{ row: EditorRow; at: number } | null>(null);   // the last removed row, for Undo
+  const edit = (next: EditorForm) => { setF(next); setErrors([]); setRemoved(null); };   // any edit clears the old errors and the Undo
   const setRow = (key: string, k: string, v: string) => edit({ ...f, rows: f.rows.map((r) => (r.key === key ? { ...r, [k]: v } : r)) });
   const save = () => {
     const r = toRoutine(f, routine?.id);
@@ -54,7 +55,7 @@ export function RoutineEditor({ routine, lib, onSave, onDelete, onClose }: Edito
   }
   return (
     <div onClick={(e) => { if (!(e.target as HTMLElement).closest('[data-del]')) setSure(false); }}>
-      <Button ghost onTap={() => onClose(routine?.id)}>Back</Button>
+      <Button ghost onTap={() => onClose(routine?.id)}>← Back</Button>
       <Heading>{routine ? 'Edit routine' : 'New routine'}</Heading>
       {errors.filter((e) => e.row === null).map((e) => <Flag key={e.text}>{e.text}</Flag>)}
       <Field label="Name" value={f.name} onInput={(v) => edit({ ...f, name: v })} />
@@ -70,10 +71,15 @@ export function RoutineEditor({ routine, lib, onSave, onDelete, onClose }: Edito
             </div>
             <Button ghost onTap={() => edit(moveRow(f, i, -1))}>Up</Button>
             <Button ghost onTap={() => edit(moveRow(f, i, 1))}>Down</Button>
-            <Button ghost onTap={() => edit(removeRow(f, i))}>Remove</Button>
+            <Button ghost onTap={() => { edit(removeRow(f, i)); setRemoved({ row: r, at: i }); }}>Remove</Button>
           </Card>
         );
       })}
+      {removed && (
+        <Button ghost onTap={() => { setF(insertRow(f, removed.row, removed.at)); setRemoved(null); }}>
+          Removed {exerciseLabel(lib, removed.row.exerciseId).name} · Undo
+        </Button>
+      )}
       <Search lib={lib} onPick={(id) => edit(addRow(f, id))} />
       <Button onTap={save}>Save</Button>
       {routine && <div data-del><Button ghost onTap={() => (sure ? (onDelete(routine.id), onClose()) : setSure(true))}>{sure ? 'Really delete?' : 'Delete'}</Button></div>}
