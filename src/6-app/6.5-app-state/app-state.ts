@@ -52,6 +52,10 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
   /** Re-read everything from the store: on focus / visibilitychange, and after a sync changed what is stored. */
   const reload = () => { days = store.loadDays(); Object.assign(live, { table: startFoods(store).table, ...startTargets(store), ...lists() }); };
   /** Run a sync (0.5's `client.sync()`), then show what it merged in. Returns the sync's own result, e.g. for "Not synced — offline". */
-  const syncNow = async <R>(run: () => Promise<R>): Promise<R> => { try { return await run(); } finally { reload(); } };
+  let running: Promise<unknown> | null = null;   // a second tap while a sync runs gets the same sync, not another
+  const syncNow = <R>(run: () => Promise<R>): Promise<R> => {
+    running ??= (async () => { try { return await run(); } finally { reload(); running = null; } })();
+    return running as Promise<R>;
+  };
   return { snapshot, logMeal, deleteMeal, logWeight, saveFood, deleteFood, saveTargets, reload, syncNow, workout: w };
 }

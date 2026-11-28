@@ -31,4 +31,18 @@ describe('6.5 syncNow', () => {
     await expect(app.syncNow(async () => { store.absorbDay(emptyDay('2030-03-01')); throw new Error('boom'); })).rejects.toThrow('boom');
     expect(app.snapshot().days).toHaveLength(1);
   });
+  it('a second call while one runs gets the running one, and the sync runs once', async () => {
+    const store = localStore(memoryBackend());
+    const app = createApp(store, () => new Date('2030-03-01T09:00:00'));
+    let runs = 0, release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const slow = async () => { runs++; await gate; return { status: 'ok' }; };
+    const a = app.syncNow(slow), b = app.syncNow(slow);
+    expect(b).toBe(a);
+    release();
+    expect(await a).toEqual({ status: 'ok' });
+    expect(runs).toBe(1);
+    await app.syncNow(async () => { runs++; return { status: 'ok' }; });      // once finished, the next call runs again
+    expect(runs).toBe(2);
+  });
 });
