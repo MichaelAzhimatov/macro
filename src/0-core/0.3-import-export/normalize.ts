@@ -72,7 +72,8 @@ function exercise(e: Obj, warn: Warn, p: string, seed: string): Exercise {
   });
   const at = timeField(e.at, warn, `${p}.at`), name = text(e.exercise, warn, `${p}.exercise`, true);
   const variant = text(e.variant, warn, `${p}.variant`).trim();
-  return { id, rev: rev(e.rev), at, exercise: name, ...(variant ? { variant } : {}), sets };
+  const note = text(e.note, warn, `${p}.note`).trim().slice(0, 200);   // this session's note for the exercise
+  return { id, rev: rev(e.rev), at, exercise: name, ...(variant ? { variant } : {}), ...(note ? { note } : {}), sets };
 }
 
 function session(s: unknown, warn: Warn): Session | null {

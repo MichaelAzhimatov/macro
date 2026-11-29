@@ -15,7 +15,7 @@ const MACRO = num(1_000_000);
 /** Every table must have one: adding a table to 0.2's TABLES fails the build here until its validator is written. */
 const SPEC: Record<Table, Spec> = {
   meals: { required: { at: orNull(time), name: text(500), cal: MACRO, protein: MACRO, carb: MACRO, fat: MACRO, sugar: MACRO, fiber: MACRO, q: num(100) } },
-  workout_entries: { required: { at: orNull(time), exercise: text(200, 1) }, optional: { variant: text(80) } },   // one exercise done on a date; its sets are rows that point at it
+  workout_entries: { required: { at: orNull(time), exercise: text(200, 1) }, optional: { variant: text(80), note: text(200) } },   // one exercise done on a date; its sets are rows that point at it
   workout_sets: { required: { entry: text(100, 1), n: int(10_000), load: num(10_000), reps: num(100_000) } },
   sessions: { required: { name: text(200), start: orNull(time), end: orNull(time), minutes: orNull(num(1_440)) } },
   weighins: { required: { at: orNull(time), lb: orNull(num(700, 50)) } },

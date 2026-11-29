@@ -142,3 +142,16 @@ describe('an exercise the app made without an id (a finished workout)', () => {
     expect(t[0]!.sets).toHaveLength(2);
   });
 });
+
+describe('an exercise note rides on its entry row', () => {
+  it('survives save, load and the row round trip; an empty note is not stored', () => {
+    const s = localStore(memoryBackend());
+    s.saveDay({ ...emptyDay('2030-03-01'), training: [{ at: '18:00', exercise: 'Squat', note: 'seat 4, grip wide', sets: [[100, 5]] }, { at: '18:30', exercise: 'Bench', note: '  ', sets: [[80, 5]] }] });
+    const t = s.loadDays()[0]!.training;
+    expect(t.find((e) => e.exercise === 'Squat')!.note).toBe('seat 4, grip wide');
+    expect(t.find((e) => e.exercise === 'Bench')).not.toHaveProperty('note');
+    const rows = rowsOfDay(s.loadDays()[0]!);
+    expect(rows.workout_entries.find((r) => r.exercise === 'Squat')!.note).toBe('seat 4, grip wide');
+    expect(dayOfRows('2030-03-01', rows).training.find((e) => e.exercise === 'Squat')!.note).toBe('seat 4, grip wide');
+  });
+});

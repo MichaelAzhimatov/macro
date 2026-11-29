@@ -46,7 +46,8 @@ describe('workout_entries and workout_sets', () => {
   it('an entry: when, which exercise, an optional variant', () => {
     expect(ok('workout_entries', entry({ variant: 'tempo', junk: 1 }))).toEqual(entry({ variant: 'tempo' }));
     expect(ok('workout_entries', entry({ at: null }))).toMatchObject({ at: null });
-    for (const bad of [{ exercise: '' }, { exercise: 7 }, { at: '9am' }, { variant: 'v'.repeat(81) }]) expect(why('workout_entries', entry(bad)), JSON.stringify(bad)).toMatch(/exercise|at|variant/);
+    for (const bad of [{ exercise: '' }, { exercise: 7 }, { at: '9am' }, { variant: 'v'.repeat(81) }, { note: 'n'.repeat(201) }, { note: 5 }]) expect(why('workout_entries', entry(bad)), JSON.stringify(bad)).toMatch(/exercise|at|variant|note/);
+    expect(ok('workout_entries', entry({ note: 'seat 4, grip wide' }))).toMatchObject({ note: 'seat 4, grip wide' });
   });
   it('a set: the entry it belongs to, its place, load and reps', () => {
     expect(ok('workout_sets', set({ junk: 1 }))).toEqual(set());
