@@ -14,7 +14,7 @@ import { dayActions } from './days';
 import { validateRoutines } from '../../2-training/2.2-routines/index';
 import { validateSession } from './session-store';
 import { workoutActions } from './workout';
-import { startExercises, validateAliases, validateCustom, type AliasRow } from './exercise-store';
+import { startExercises, validateAliases, validateCustom, validateFavourites, type AliasRow } from './exercise-store';
 import type { Library } from '../../2-training/2.1-exercise-library/index';
 import type { Routine } from '../../2-training/2.2-routines/index';
 import type { Session } from '../../2-training/2.3-live-session/index';
@@ -27,7 +27,7 @@ export interface Snapshot {
   days: Day[]; table: FoodTable; targets: Targets; today: string;
   review: ReviewItem[]; health: HealthEntry[]; actions: ActionItem[]; labs: LabResult[]; context: HealthContext; problems: string[];
   targetsSaved: boolean; profile: Intake | null; storageError: string | null;   // no saved targets = first run: show onboarding
-  lib: Library; aliases: AliasRow[]; routines: Routine[]; session: Session | null;   // the workout side
+  lib: Library; aliases: AliasRow[]; favourites: string[]; routines: Routine[]; session: Session | null;   // the workout side
 }
 
 export function createApp(store: Store, now: () => Date = () => new Date()) {
@@ -42,7 +42,7 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
 
   const hl = healthActions(store, now, () => Object.assign(live, lists()));
   const snapshot = (): Snapshot => ({
-    days, ...live, storageError, lib: names.lib(), aliases: names.aliases(), routines: w.routines(), session: w.session(), today: localDate(now()), problems: [...foods.problems, ...store.problems(), ...names.problems()],
+    days, ...live, storageError, lib: names.lib(), aliases: names.aliases(), favourites: names.favourites(), routines: w.routines(), session: w.session(), today: localDate(now()), problems: [...foods.problems, ...store.problems(), ...names.problems()],
   });
   const saveFood = (food: Food, oldKey?: string) => {
     const r = putFood(store, food, oldKey);
@@ -89,12 +89,13 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
     review: store.loadList('review', validateReviewItems), health: store.loadList('health', validateHealth), actions: store.loadList('actions', validateActions),
     labs: store.loadList('labs', validateLabs), context: store.loadList('context', validateContext)[0] ?? {},
     aliases: store.loadList('aliases', validateAliases), customExercises: store.loadList('exercises', validateCustom),
+    favourites: store.loadList('favourites', validateFavourites).map((f) => f.id),
     session: store.loadList('session', validateSession)[0] ?? null,
     plan: store.loadList('plan', asStored)[0] ?? null,             // 6.16's plan row, as stored; 6.16 checks it when it loads
     foodPrefs: store.loadList('foodPrefs', asStored)[0] ?? null,   // 6.17's food preferences row, as stored; 6.17 checks it when it loads
-    kept: store.kept(['days', 'foods', 'targets', 'profile', 'routines', 'session', 'review', 'health', 'actions', 'labs', 'context', 'aliases', 'exercises', 'plan', 'foodPrefs']),
+    kept: store.kept(['days', 'foods', 'targets', 'profile', 'routines', 'session', 'review', 'health', 'actions', 'labs', 'context', 'aliases', 'exercises', 'plan', 'foodPrefs', 'favourites']),
   }, null, 2);
-  return { snapshot, logMeal, deleteMeal, logWeight, saveFood, deleteFood, saveTargets, reload, syncNow, workout: w, health: hl, importDays, importFoods, exportAll, confirmAlias: names.confirmAlias, removeAlias: names.removeAlias, addCustomExercise: names.addCustomExercise };
+  return { snapshot, logMeal, deleteMeal, logWeight, saveFood, deleteFood, saveTargets, reload, syncNow, workout: w, health: hl, importDays, importFoods, exportAll, confirmAlias: names.confirmAlias, removeAlias: names.removeAlias, addCustomExercise: names.addCustomExercise, toggleFavourite: names.toggleFavourite };
 }
 
 export type App = ReturnType<typeof createApp>;

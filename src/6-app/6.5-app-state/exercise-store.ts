@@ -21,6 +21,10 @@ export const validateCustom = (raw: unknown) => rows<ExerciseInfo>(raw, (o) => {
   return { id: text(o.id, 'id'), name: text(o.name, 'name'), primary: list(o.primary), secondary: list(o.secondary), equipment: typeof o.equipment === 'string' ? o.equipment : 'other', kind: o.kind as Kind };
 });
 
+/** Favourite exercises, by id, in the order starred. */
+export const validateFavourites = (raw: unknown) => rows<{ id: string }>(raw, (o) => ({ id: text(o.id, 'id') }));
+export const toggle = (ids: string[], id: string) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+
 export const addAlias = (rows: AliasRow[], name: string, id: string): AliasRow[] =>
   [...rows.filter((r) => norm(r.name) !== norm(name)), { name: norm(name), id }];
 
@@ -53,8 +57,12 @@ export function startExercises(store: Store) {
   let custom = store.loadList('exercises', validateCustom);
   const build = () => makeLibrary(custom, Object.fromEntries(aliases.map((a) => [a.name, a.id])));
   let lib: Library = build();
+  let favourites = store.loadList('favourites', validateFavourites).map((f) => f.id);
   return {
     lib: () => lib,
+    favourites: () => favourites,
+    /** Star or unstar an exercise; starred ones rank first in search. */
+    toggleFavourite: (id: string) => { favourites = toggle(favourites, id); store.saveList('favourites', favourites.map((x) => ({ id: x })), validateFavourites); },
     aliases: () => aliases,
     /** Take an alias back (a wrong guess); the name is unresolved again until re-confirmed. */
     removeAlias: (name: string) => { aliases = removeAlias(aliases, name); store.saveList('aliases', aliases, validateAliases); lib = build(); },

@@ -87,7 +87,7 @@ describe('6.5 exportAll', () => {
     app.logMeal(meal('x'));
     app.saveFood(food('oats'));
     const out = JSON.parse(app.exportAll());
-    expect(Object.keys(out).sort()).toEqual(['actions', 'aliases', 'composites', 'context', 'customExercises', 'days', 'exportedAt', 'foodPrefs', 'foods', 'health', 'kept', 'labs', 'plan', 'profile', 'review', 'routines', 'session', 'targets', 'version']);
+    expect(Object.keys(out).sort()).toEqual(['actions', 'aliases', 'composites', 'context', 'customExercises', 'days', 'exportedAt', 'favourites', 'foodPrefs', 'foods', 'health', 'kept', 'labs', 'plan', 'profile', 'review', 'routines', 'session', 'targets', 'version']);
     expect(out.days[0].meals[0].name).toBe('x');
     expect(out.foods.map((f: Food) => f.key)).toEqual(['oats']);
     expect(out.exportedAt).toBe('2026-01-05');
