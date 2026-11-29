@@ -77,6 +77,9 @@ describe('4.5 reference', () => {
     expect(reference('magnesium', 'male', 40)).toMatchObject({ ul: 350, ulFromFood: false });
     expect(reference('b12', 'male', 40)!.ul).toBeUndefined();
   });
+  it('explains the folate fallback on its note', () => {
+    expect(reference('folate', 'male', 30)!.note).toMatch(/Total folate is used when DFE is not reported.*1\.7×/);
+  });
   it('has no reference under 14', () => {
     expect(reference('iron', 'female', 13)).toBeNull();
   });

@@ -31,7 +31,7 @@ export const DRI: Record<MicroKey, Entry> = {
   vitE: entry('RDA', both([[14, 15, 12, 800], [19, 15, 12, 1000]]), { ulFromFood: false, note: 'mg alpha-tocopherol; the upper limit is for supplements' }),
   vitK: entry('AI', mf([[14, 75], [19, 120]], [[14, 75], [19, 90]]), { ulFromFood: false }),
   b12: entry('RDA', both([[14, 2.4, 2.0]]), { ulFromFood: false }),
-  folate: entry('RDA', both([[14, 400, 330, 800], [19, 400, 320, 1000]]), { ulFromFood: false, note: 'µg DFE; the upper limit is for synthetic folic acid' }),
+  folate: entry('RDA', both([[14, 400, 330, 800], [19, 400, 320, 1000]]), { ulFromFood: false, note: 'µg DFE; the upper limit is for synthetic folic acid. Total folate is used when DFE is not reported; it understates fortified foods (folic acid counts 1.7×)' }),
   iron: entry('RDA', mf([[14, 11, 7.7, 45], [19, 8, 6, 45]], [[14, 15, 7.9, 45], [19, 18, 8.1, 45], [51, 8, 5, 45]])),
   calcium: entry('RDA', mf(
     [[14, 1300, 1100, 3000], [19, 1000, 800, 2500], [51, 1000, 800, 2000], [71, 1200, 1000, 2000]],
