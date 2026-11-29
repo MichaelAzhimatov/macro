@@ -4,28 +4,27 @@ import { isSafe, safeSwap } from '../5.4-safety-rules';
 import { EQUIPMENT_OK, LEVEL_CAP, type Equipment, type Experience, type Slot } from './templates';
 
 export interface PickContext { lib: Library; experience: Experience; equipment: Equipment; limits: Joint[]; used: Set<string> }
+export type Lost = 'limits' | 'equipment' | 'level';
 
 const byName = (lib: Library, name: string) => lib.byId.get(lib.names.get(norm(name)) ?? '');
-
-/** Hand tags only (derived tags cannot certify safety), within the level cap, and with equipment the user has. */
-const suits = (e: ExerciseInfo, x: PickContext) => {
-  const ok = EQUIPMENT_OK[x.equipment];
-  return e.tagSource === 'hand' && (e.level ?? 3) <= LEVEL_CAP[x.experience] && (ok === null || ok.includes(e.equipment));
-};
+const levelOk = (e: ExerciseInfo, x: PickContext) => (e.level ?? 3) <= LEVEL_CAP[x.experience];
+const equipOk = (e: ExerciseInfo, x: PickContext) => EQUIPMENT_OK[x.equipment] === null || EQUIPMENT_OK[x.equipment]!.includes(e.equipment);
 
 /**
  * `exercise`: the first choice that suits and is safe, preferring one not already used this week (variety), else one
- * from the safe swap, else null (the slot is left out). `avoided`: the first choice that suits but was ruled out by the
- * limits, to say why it was swapped.
+ * from the safe swap, else null (the slot is left out; `lost` says why). A compound slot never takes an isolation
+ * exercise. `avoided`: the first choice that suited but was ruled out by the limits, to say why it was swapped.
  */
-export function pick(slot: Slot, x: PickContext): { exercise: ExerciseInfo | null; avoided: ExerciseInfo | null } {
-  const choices = slot.choices.flatMap((n) => byName(x.lib, n) ?? []);
-  const safe = (e: ExerciseInfo) => suits(e, x) && isSafe(e, x.limits);
+export function pick(slot: Slot, x: PickContext): { exercise: ExerciseInfo | null; avoided: ExerciseInfo | null; lost: Lost | null } {
+  const choices = slot.choices.flatMap((n) => byName(x.lib, n) ?? []).filter((e) => slot.kind === 'isolation' || e.compound === true);
+  const suits = (e: ExerciseInfo) => e.tagSource === 'hand' && levelOk(e, x) && equipOk(e, x);
+  const safe = (e: ExerciseInfo) => suits(e) && isSafe(e, x.limits);
   let exercise = choices.find((e) => safe(e) && !x.used.has(e.id)) ?? choices.find(safe) ?? null;
   const swap = !exercise && choices[0] ? safeSwap(x.lib, choices[0].id, x.limits) : null;
   const swapped = swap ? x.lib.byId.get(swap.id) : undefined;
-  if (swapped && safe(swapped)) exercise = swapped;
+  if (swapped && safe(swapped) && (slot.kind === 'isolation' || swapped.compound === true)) exercise = swapped;
   if (exercise) x.used.add(exercise.id);
-  const first = choices.find((e) => suits(e, x));
-  return { exercise, avoided: first && !isSafe(first, x.limits) ? first : null };
+  const first = choices.find(suits);
+  const lost: Lost | null = exercise ? null : first ? 'limits' : choices.some((e) => levelOk(e, x)) ? 'equipment' : choices.some((e) => equipOk(e, x)) ? 'level' : 'equipment';
+  return { exercise, avoided: first && !isSafe(first, x.limits) ? first : null, lost };
 }
