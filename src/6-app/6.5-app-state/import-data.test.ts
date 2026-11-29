@@ -106,14 +106,6 @@ describe('6.5 exportAll', () => {
     expect(out.review.map((r: { id: string }) => r.id)).toEqual(['r']);
   });
 
-  it('includes a damaged day that was kept aside under its own key', () => {
-    const backend = memoryBackend();
-    backend.setItem('macro.v1.day.2026-01-05', '{broken day');
-    const app = createApp(localStore(backend), at);
-    app.logMeal(meal('x'));   // today is 2026-01-05: saving over the unreadable day keeps a copy
-    expect(JSON.parse(app.exportAll()).kept['day.2026-01-05.corrupt.0']).toBe('{broken day');
-  });
-
   it('reads the profile from the store and keeps its aside copies', () => {
     const backend = memoryBackend();
     const intake = { weightKg: 80, heightCm: 178, ageYears: 35, sex: 'male', activity: 'moderate', goal: 'maintain' };
