@@ -1,4 +1,4 @@
-// 1.8 nutrient-gaps — what a window of logged days contained: vitamins and minerals from known foods, and how much of the energy that covers
+// 1.8 nutrient-gaps — what a window of logged days contained: measured, estimated (from a confirmed USDA look-alike) and unknown
 import { MICRO_KEYS, type Day, type Meal, type MicroKey } from '../../0-core/0.1-data-model/index';
 import { price } from '../1.1-parser/index';
 import type { FoodTable } from '../1.2-food-table/index';
@@ -14,37 +14,42 @@ export function windowDays(days: Day[], today: string, window: number): Day[] {
   return [...byDate.values()].filter((d) => d.date < today && dayNo(d.date) >= dayNo(today) - window && realMeals(d).length > 0);
 }
 
-/** The day after the latest logged day, so the latest day counts as complete. */
-export const defaultToday = (days: Day[]): string => {
-  const latest = days.filter((d) => d && ISO.test(d.date)).reduce((m, d) => (d.date > m ? d.date : m), '');
-  return latest ? new Date(Date.parse(latest + 'T00:00:00Z') + 86_400_000).toISOString().slice(0, 10) : '';
-};
+/** Per nutrient: `floor` = what measured values add up to; `likely` = measured plus estimated; energy (kcal) by how well it is known; foods that have no value at all. */
+export interface Tally { floor: number; likely: number; measuredCal: number; estimatedCal: number; unknownFoods: Map<string, number> }
+export interface Intake { by: Record<MicroKey, Tally>; cal: number; eaten: Set<string> }
 
-export interface Intake { total: Record<MicroKey, number>; knownCal: Record<MicroKey, number>; cal: number; eaten: Set<string> }
+const blank = (): Tally => ({ floor: 0, likely: 0, measuredCal: 0, estimatedCal: 0, unknownFoods: new Map() });
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
-/** Add up the days: each meal's ingredient list (its name) is priced through the food table, and an ingredient adds its amount times the food's value
- *  where the food has one. `knownCal` is the energy of those ingredients (never more than the meal's own calories); `cal` is all the meals' energy. */
+/** Add up the days. Each meal's ingredient list (its name) is priced through the food table. An ingredient adds its amount times the food's own value (measured),
+ *  else times the value of its confirmed USDA look-alike (estimated), else nothing, and its food is listed as one to confirm. Per meal the known energy never exceeds
+ *  the meal's own calories; whatever the parser could not price stays unknown. */
 export function intake(days: Day[], table: FoodTable): Intake {
-  const zero = () => Object.fromEntries(MICRO_KEYS.map((k) => [k, 0])) as Record<MicroKey, number>;
-  const out: Intake = { total: zero(), knownCal: zero(), cal: 0, eaten: new Set() };
+  const out: Intake = { by: Object.fromEntries(MICRO_KEYS.map((k) => [k, blank()])) as Record<MicroKey, Tally>, cal: 0, eaten: new Set() };
   for (const d of days) {
     for (const m of realMeals(d)) {
-      const mealCal = Number.isFinite(m.cal) && m.cal > 0 ? m.cal : 0;
+      const mealCal = finite(m.cal) ? m.cal : 0;
       out.cal += mealCal;
       if (typeof m.name !== 'string') continue;
-      const matched = zero();
+      const meas = Object.fromEntries(MICRO_KEYS.map((k) => [k, 0])) as Record<MicroKey, number>, est = { ...meas };
       for (const u of price(m.name, table).used) {
         const food = table.foods.get(u.key);
         if (!food) continue;
         out.eaten.add(food.key.toLowerCase());
+        const cal = food.macros.cal * u.amount;
         for (const k of MICRO_KEYS) {
-          const v = food.micros?.[k];
-          if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) continue;   // unknown: not counted, and its energy is not "known"
-          out.total[k] += v * u.amount;
-          matched[k] += food.macros.cal * u.amount;
+          const own = food.micros?.[k], near = food.ref?.micros?.[k];
+          const t = out.by[k];
+          if (finite(own)) { t.floor += own * u.amount; t.likely += own * u.amount; meas[k] += cal; }
+          else if (finite(near)) { t.likely += near * u.amount; est[k] += cal; }
+          else t.unknownFoods.set(food.key, (t.unknownFoods.get(food.key) ?? 0) + cal);
         }
       }
-      for (const k of MICRO_KEYS) out.knownCal[k] += Math.min(matched[k], mealCal);
+      for (const k of MICRO_KEYS) {
+        const measured = Math.min(meas[k], mealCal);
+        out.by[k].measuredCal += measured;
+        out.by[k].estimatedCal += Math.min(est[k], mealCal - measured);
+      }
     }
   }
   return out;

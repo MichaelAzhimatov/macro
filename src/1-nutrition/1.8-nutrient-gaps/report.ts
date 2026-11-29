@@ -1,26 +1,28 @@
-// 1.8 nutrient-gaps — per vitamin and mineral: average intake, share of the reference, how much of the intake is known, and what to eat
+// 1.8 nutrient-gaps — per vitamin and mineral: a range (floor to likely), how much of it is measured, estimated or unknown, and a plain verdict
 import { MICRO_KEYS, type Day, type MicroKey } from '../../0-core/0.1-data-model/index';
 import type { FoodTable } from '../1.2-food-table/index';
 import { reference } from '../../4-food-data/4.5-nutrients/index';
 import type { Intake as Profile } from '../../5-coach/5.2-intake/index';
-import { defaultToday, intake, windowDays } from './intake';
+import { intake, windowDays } from './intake';
 
-/** Below this share of the reference, with enough of the intake known, a nutrient is "low". */
-export const LOW = 0.7;
-/** Below this share of the window's energy coming from foods that have the value, the nutrient is "unknown": too little is measured to judge. */
-export const MIN_KNOWN = 0.5;
+/** The verdict is not judged when more than this share of the energy has no value at all, measured or estimated. */
+export const MAX_UNKNOWN = 1 / 3;
 
-export type State = 'low' | 'ok' | 'over-UL' | 'unknown';
+export type Verdict = 'enough' | 'probably-enough' | 'possibly-low' | 'likely-low' | 'cant-be-sure' | 'cant-tell' | 'over-limit';
+export interface Coverage { measured: number; estimated: number; unknown: number }   // shares of the window's calories, adding to 1
 export interface NutrientRow {
   nutrient: MicroKey;
-  avg: number | null;        // per day over the days counted; a lower bound, as foods without the value add nothing
-  reference: number | null;  // RDA/AI for this sex and age; null when there is none
-  pct: number | null;        // avg as a share of the reference (1 = 100 %)
-  known: number;             // 0..1: share of the window's energy that came from foods with this value
-  state: State;
-  ul?: number;               // the upper limit, when one applies to food
-  note?: string;
+  floor: number | null;      // per day: measured values only (a lower bound)
+  likely: number | null;     // per day: measured plus estimated
+  coverage: Coverage;
+  reference: number | null;  // RDA, or AI for nutrients with no RDA
+  ear: number | null;        // the amount that covers half of people; null for AI-only nutrients
+  ul?: number;               // the upper limit, when one applies to food (sodium: the CDRR, see `limitName`)
+  limitName?: 'UL' | 'CDRR';
+  verdict: Verdict;
+  confirm: string[];         // foods that have no value for this nutrient: link them to a USDA look-alike to fill the gap (most energy first)
   foods: string[];           // up to 3 of your own foods that have it: eaten in the window first, then richest per calorie
+  note?: string;
 }
 
 /** Up to 3 foods from the user's own table that have the nutrient (> 0): eaten in the window first, then most per calorie, then by name. */
@@ -32,22 +34,40 @@ function topFoods(table: FoodTable, k: MicroKey, eaten: Set<string>): string[] {
     .slice(0, 3).map((f) => f.key);
 }
 
-/** The window is the complete days (before `today`, with meals) in the last `window` calendar days; `today` defaults to the day after the latest logged day. */
-export function nutrientReport(days: Day[], table: FoodTable, profile: Profile, window = 14, today = defaultToday(days)): NutrientRow[] {
+type Ref = NonNullable<ReturnType<typeof reference>>;
+
+/** Judged on `likely`, never on a bare floor: over a food limit first, then "can't tell" when too little is known, then the EAR / RDA / AI cut-offs. */
+function judge(floor: number, likely: number, cov: Coverage, ref: Ref): Verdict {
+  const over = ref.ul !== undefined && ref.ulFromFood;
+  if (over && floor > ref.ul!) return 'over-limit';
+  if (cov.unknown > MAX_UNKNOWN + 1e-9) return 'cant-tell';
+  if (over && likely > ref.ul!) return 'over-limit';
+  if (ref.ear === undefined) return likely >= ref.value ? 'enough' : 'cant-be-sure';   // an AI says "enough" above it, never "low" below it
+  if (likely < ref.ear) return 'likely-low';
+  if (likely >= ref.value) return 'enough';
+  return likely >= (ref.ear + ref.value) / 2 ? 'probably-enough' : 'possibly-low';
+}
+
+/** The window is the complete days (before `today`, with meals) in the last `window` calendar days. `today` is required: the caller's real date. */
+export function nutrientReport(days: Day[], table: FoodTable, profile: Profile, today: string, window = 14): NutrientRow[] {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today) || new Date(today + 'T00:00:00Z').toISOString().slice(0, 10) !== today) {
+    throw new Error(`nutrientReport: invalid today "${today}", expected a real YYYY-MM-DD date`);
+  }
   const used = windowDays(days, today, window);
   const got = intake(used, table);
   return MICRO_KEYS.map((k) => {
-    const ref = reference(k, profile.sex, profile.ageYears);
-    const known = got.cal > 0 ? got.knownCal[k] / got.cal : 0;
-    const avg = used.length ? got.total[k] / used.length : null;
-    const pct = avg !== null && ref ? avg / ref.value : null;
+    const t = got.by[k], ref = reference(k, profile.sex, profile.ageYears);
+    const measured = got.cal > 0 ? t.measuredCal / got.cal : 0, estimated = got.cal > 0 ? t.estimatedCal / got.cal : 0;
+    const coverage = { measured, estimated, unknown: Math.max(0, 1 - measured - estimated) };
+    const n = used.length;
+    const floor = n ? t.floor / n : null, likely = n ? t.likely / n : null;
     const ul = ref?.ul !== undefined && ref.ulFromFood ? ref.ul : undefined;
-    const state: State = !ref || avg === null || known < MIN_KNOWN ? 'unknown'
-      : ul !== undefined && avg > ul ? 'over-UL'
-      : ref.lowMatters && pct! < LOW ? 'low' : 'ok';
     return {
-      nutrient: k, avg, reference: ref?.value ?? null, pct, known, state,
-      ...(ul === undefined ? {} : { ul }), ...(ref?.note ? { note: ref.note } : {}), foods: topFoods(table, k, got.eaten),
+      nutrient: k, floor, likely, coverage, reference: ref?.value ?? null, ear: ref?.ear ?? null,
+      ...(ul === undefined ? {} : { ul, limitName: ref!.limitName }), ...(ref?.note ? { note: ref.note } : {}),
+      verdict: ref && floor !== null && likely !== null ? judge(floor, likely, coverage, ref) : 'cant-tell',
+      confirm: [...t.unknownFoods].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([key]) => key),
+      foods: topFoods(table, k, got.eaten),
     };
   });
 }

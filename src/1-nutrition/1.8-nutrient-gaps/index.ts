@@ -1,3 +1,3 @@
 // 1.8 nutrient-gaps — public door
-export { nutrientReport, LOW, MIN_KNOWN } from './report';
-export type { NutrientRow, State } from './report';
+export { nutrientReport, MAX_UNKNOWN } from './report';
+export type { NutrientRow, Verdict, Coverage } from './report';
