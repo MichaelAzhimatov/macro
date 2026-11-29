@@ -1,5 +1,7 @@
 // 5.5 day-plan — sorts the user's foods into roles (protein, carb, fat, produce) and builds one meal's closer grid
 import type { Food } from '../../0-core/0.1-data-model';
+import { price } from '../../1-nutrition/1.1-parser';
+import type { FoodTable } from '../../1-nutrition/1.2-food-table';
 import type { GridItem } from '../../1-nutrition/1.5-closer';
 
 export type Role = 'protein' | 'carb' | 'fat' | 'produce';
@@ -26,6 +28,22 @@ const words = (f: Food) => [f.key, ...(f.aliases ?? [])].map((s) => s.toLowerCas
 export function allowed(f: Food, avoid: string[]): boolean {
   const names = words(f);
   return !avoid.some((a) => { const w = a.trim().toLowerCase(); return w && names.some((n) => n === w || new RegExp(`\\b${w.replace(/[^a-z0-9 ]/g, '')}\\b`).test(n)); });
+}
+
+export interface Skipped { key: string; reason: string }
+/** Whole meals, not ingredients: they would make the role grid meaningless. */
+const DISH = /\b(sandwich|wrap|burger|burrito|pizza|lasagne|lasagna|curry|stew|soup|salad|bowl|pie|casserole|sushi|taco|meal|dish)e?s?\b/;
+
+/** Foods the plan can use: not a dish (or a composite name), and its name prices back to itself (1.1), so 1.5 never throws. */
+export function usable(foods: Food[], table: FoodTable): { foods: Food[]; skipped: Skipped[] } {
+  const out: Food[] = [], skipped: Skipped[] = [];
+  for (const f of foods) {
+    if (DISH.test(f.key) || table.composites.has(f.key)) { skipped.push({ key: f.key, reason: 'a whole dish, not an ingredient' }); continue; }
+    const r = price(f.per === 'g' ? `100g ${f.key}` : `1 ${f.key}`, table);
+    if (r.unmatched.length || r.used.length !== 1 || table.foods.get(r.used[0]!.key) !== f) skipped.push({ key: f.key, reason: 'its name reads as another food' });
+    else out.push(f);
+  }
+  return { foods: out, skipped };
 }
 
 /** Foods by role; cheaper first when prices are known (unpriced last), else by key, so the plan is always the same. */

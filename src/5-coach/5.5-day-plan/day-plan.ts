@@ -2,7 +2,7 @@
 import { ZERO, type Food, type Macros, type Targets } from '../../0-core/0.1-data-model';
 import type { FoodTable } from '../../1-nutrition/1.2-food-table';
 import { closers } from '../../1-nutrition/1.5-closer';
-import { allowed, mealGrid, roles } from './grid';
+import { allowed, mealGrid, roles, usable, type Skipped } from './grid';
 import { nutrientNotes, type NoteProfile } from './notes';
 
 export interface DayPrefs {
@@ -14,7 +14,8 @@ export interface DayPrefs {
 }
 export interface PlanItem { key: string; qty: number; per: 'g' | 'unit' }
 export interface PlannedMeal { items: PlanItem[]; macros: Macros }
-export interface DayPlan { meals: PlannedMeal[]; totals: Macros; misses: string[]; nutrientNotes: string[]; message?: string }
+/** skipped: foods left out because the plan cannot use them (a dish, or a name that reads as another food), for the screen to say so. */
+export interface DayPlan { meals: PlannedMeal[]; totals: Macros; misses: string[]; nutrientNotes: string[]; skipped: Skipped[]; message?: string }
 
 const NEED = {
   protein: 'Add a protein food to your table (chicken, eggs, tofu, lentils…).',
@@ -22,7 +23,7 @@ const NEED = {
 } as const;
 /** Protein stays within this share of its running target; more crowds out carbs and costs money. */
 const PROTEIN_MAX = 1.2, CANDIDATES = 20;
-const fail = (message: string): DayPlan => ({ meals: [], totals: { ...ZERO }, misses: [], nutrientNotes: [], message });
+const fail = (message: string, skipped: Skipped[]): DayPlan => ({ meals: [], totals: { ...ZERO }, misses: [], nutrientNotes: [], skipped, message });
 
 /** Targets for the first k of n meals: the day's, times k/n (sugar cap and fiber floor too). */
 const upTo = (t: Targets, k: number, n: number): Targets =>
@@ -32,18 +33,20 @@ const upTo = (t: Targets, k: number, n: number): Targets =>
 export function dayPlan(targets: Targets, table: FoodTable, prefs: DayPrefs): DayPlan {
   const n = Math.min(5, Math.max(3, Math.round(prefs.meals ?? 4)));
   const avoid = [...(prefs.allergies ?? []), ...(prefs.avoid ?? [])];
-  const foods = [...new Set(table.foods.values())].filter((f) => allowed(f, avoid));
+  const { foods, skipped } = usable([...new Set(table.foods.values())].filter((f) => allowed(f, avoid)), table);
   const r = roles(foods, prefs.prices ?? {});
-  if (!r.protein.length) return fail(NEED.protein);
-  if (!r.carb.length) return fail(NEED.carb);
+  if (!r.protein.length) return fail(NEED.protein, skipped);
+  if (!r.carb.length) return fail(NEED.carb, skipped);
   const byKey = new Map(foods.map((f) => [f.key, f]));
   const meals: PlannedMeal[] = [], used: { food: Food; qty: number }[] = [];
   let sofar: Macros = { ...ZERO }, last: string[] = [];
   for (let k = 1; k <= n; k++) {
     const goal = upTo(targets, k, n);
-    const found = closers(sofar, goal, table, mealGrid(r, k - 1), CANDIDATES);   // best first
+    let found: ReturnType<typeof closers>;
+    try { found = closers(sofar, goal, table, mealGrid(r, k - 1), CANDIDATES); }   // best first
+    catch (e) { return fail(`Couldn't plan meal ${k}: ${(e as Error).message}.`, skipped); }   // never throw on a valid table
     const best = found.find((c) => c.end.protein <= PROTEIN_MAX * goal.protein) ?? found[0];
-    if (!best) return fail(`No mix of your foods fits meal ${k} of ${n}. Add more foods to your table, or try ${n === 3 ? 4 : n - 1} meals.`);
+    if (!best) return fail(`No mix of your foods fits meal ${k} of ${n}. Add more foods to your table, or try ${n === 3 ? 4 : n - 1} meals.`, skipped);
     const items = best.parts.map((part) => {
       const [, q, key] = /^(\d+)g? (.+)$/.exec(part)!;
       const food = byKey.get(key!)!;
@@ -56,5 +59,5 @@ export function dayPlan(targets: Targets, table: FoodTable, prefs: DayPrefs): Da
   const floor = (0.25 * targets.protein) / n;
   const low = meals.flatMap((m, i) => (m.macros.protein < floor ? [`meal ${i + 1} protein ${m.macros.protein} g, under ${Math.round(floor)} g`] : []));
   const over = sofar.protein > PROTEIN_MAX * targets.protein ? [`protein ${sofar.protein} g, over your ${targets.protein} g target`] : [];
-  return { meals, totals: sofar, misses: [...last, ...over, ...low], nutrientNotes: nutrientNotes(used, prefs.profile) };
+  return { meals, totals: sofar, misses: [...last, ...over, ...low], nutrientNotes: nutrientNotes(used, prefs.profile), skipped };
 }

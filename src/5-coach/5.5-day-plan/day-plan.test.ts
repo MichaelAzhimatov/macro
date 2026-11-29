@@ -75,6 +75,32 @@ describe('dayPlan', () => {
   });
 });
 
+describe('foods it cannot use', () => {
+  const sandwich = { key: 'chicken sandwich', per: 'unit' as const, macros: { cal: 420, protein: 28, carb: 40, fat: 15, sugar: 4, fiber: 3 }, source: 'label' as const };
+  it('skips a food whose name prices as another food, and still plans the day', () => {
+    const p = dayPlan(TARGETS, table([...BALANCED, sandwich]), {});
+    expect(p.message).toBeUndefined();
+    expect(p.meals).toHaveLength(4);
+    expect(keys(p)).not.toContain('chicken sandwich');
+    expect(p.skipped).toContainEqual({ key: 'chicken sandwich', reason: expect.stringMatching(/reads as another food|whole dish/) });
+  });
+  it('skips a per-unit food the parser cannot read back from its own name', () => {
+    const cake = { ...sandwich, key: 'rice cake', macros: { cal: 35, protein: 0.7, carb: 7.3, fat: 0.3, sugar: 0, fiber: 0.4 } };
+    const p = dayPlan(TARGETS, table([...BALANCED, cake]), {});
+    expect(p.skipped).toEqual([{ key: 'rice cake', reason: 'its name reads as another food' }]);
+    expect(p.meals).toHaveLength(4);
+  });
+  it('skips whole dishes, and keeps the skipped list on a message too', () => {
+    const lasagne = { ...sandwich, key: 'beef lasagne' };
+    const p = dayPlan(TARGETS, table([BALANCED[0]!, lasagne]), {});
+    expect(p.message).toMatch(/Add a carb food/);
+    expect(p.skipped).toEqual([{ key: 'beef lasagne', reason: 'a whole dish, not an ingredient' }]);
+  });
+  it('skips nothing in a clean table', () => {
+    expect(dayPlan(TARGETS, table(), {}).skipped).toEqual([]);
+  });
+});
+
 describe('nutrientNotes', () => {
   it('names the top source from measured values only, up to 4, without a profile', () => {
     const p = dayPlan(TARGETS, table(), {});
