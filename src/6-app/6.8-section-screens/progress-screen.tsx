@@ -1,4 +1,5 @@
 // 6.8 section-screens — Progress screen (read-only): weight trend, raw readings, lifts, open action items
+import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Day, Targets } from '../../0-core/0.1-data-model/index';
 import { DayDetail } from '../6.10-day-detail/index';
@@ -9,7 +10,7 @@ import type { ActionItem } from '../../3-progress/3.6-action-items/index';
 import type { Library } from '../../3-progress/3.2-lift-progress/index';
 import type { Routine } from '../../2-training/2.2-routines/index';
 
-export function ProgressScreen({ days, actions, today, targets, lib, routines, onBack }: { days: Day[]; actions: ActionItem[]; today: string; targets: Targets; lib?: Library; routines?: Routine[]; onBack: () => void }) {
+export function ProgressScreen({ days, actions, today, targets, lib, routines, onBack, children }: { days: Day[]; actions: ActionItem[]; today: string; targets: Targets; lib?: Library; routines?: Routine[]; onBack: () => void; children?: ComponentChildren }) {
   const [open, setOpen] = useState<string | null>(null);   // weigh-in day shown in full
   const [lift, setLift] = useState<string | null>(null);   // lift shown with its sessions and records
   const [chart, setChart] = useState<string | null>(null);   // an exercise id, or 'all': the chart screens open in place and Back returns here
@@ -31,6 +32,7 @@ export function ProgressScreen({ days, actions, today, targets, lib, routines, o
           </Card>
         );
       })}
+      {children /* extra cards the app adds, e.g. the 6.18 muscle map */}
       {lib && <Heading>Lifts</Heading>}
       {lib && <Button ghost onTap={() => setChart('all')}>All lifts</Button>}
       {v.lifts.empty && <Label>{v.lifts.empty}</Label>}
