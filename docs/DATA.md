@@ -162,9 +162,9 @@ everywhere that links to it.
 | Table | One row per | Links |
 |---|---|---|
 | `food_names` | spelling the parser accepts ("oats", "oatmeal") | food_id → `my_foods` |
-| `saved_meals` | meal the user saved ("regular lunch") | — |
-| `saved_meal_items` | ingredient in a saved meal | meal_id → `saved_meals`, food_id → `my_foods`, grams |
-| `meal_items` | ingredient in a logged meal | meal_id → `meals`, food_id → `my_foods`, grams |
+| `saved_meals` | meal or dish the user saved ("chicken pasta") | name, servings (default 1), note |
+| `saved_meal_items` | ingredient in a saved meal | meal_id → `saved_meals`, food_id → `foods` (§8), grams, position |
+| `meal_items` | ingredient in a logged meal | meal_id → `meals`, food_id → `foods` (§8), grams; saved_meal_id when logged from one |
 | `routines` | routine the user made ("Training A") | — |
 | `routine_exercises` | exercise slot in a routine | routine_id → `routines`, exercise_id → library, position, sets, reps, load, rest |
 | `sessions` (section 5) | workout done | routine_id → `routines` (null for an ad-hoc one) |
@@ -222,3 +222,10 @@ card C folds them into one:
 - **Prices** stay in their own table and link by food id (§3).
 - Acceptance test (card C): the schema has one foods table; no other table or stored blob
   holds food numbers; every meal item, saved-meal item, name and price links by `food_id`.
+
+**Saved meals and dishes (owner question, 2026-11-29).** "Chicken pasta" with grams is one
+`saved_meals` row plus one `saved_meal_items` row per ingredient (food_id → the one foods
+table, grams). Logging "chicken pasta" (or "half chicken pasta", or 1 of 4 servings) writes a
+`meals` row with `meal_items` copied from the saved meal, scaled by the portion — still
+links to foods with grams, so a food correction re-counts it. Editing the saved meal later
+(more pasta) changes future logs only; past days keep the grams actually eaten.
