@@ -55,6 +55,21 @@ describe('5.4 limitsFromHealth', () => {
     expect(r.unmatched).toEqual([]);
   });
 
+  it('a confirmed joint wins over guessing from the words', () => {
+    const r = limitsFromHealth([e('Sore knee after a fall', { joint: 'hip' }), e('Shoulder trouble', { joint: 'shoulder' }), e('Pull in the arm', { joint: 'shoulder-overhead' }), e('Aches', { joint: 'elbow' })], today);
+    expect(r.joints).toEqual([
+      { joint: 'hip', from: 'Sore knee after a fall' },   // not the knee the title says
+      { joint: 'shoulder', from: 'Shoulder trouble' }, { joint: 'shoulder-overhead', from: 'Shoulder trouble' },
+      { joint: 'shoulder-overhead', from: 'Pull in the arm' }, { joint: 'elbow', from: 'Aches' }]);
+    expect(r.unmatched).toEqual([]);   // "Aches" has no joint word, but the user said which
+  });
+
+  it('red-flag words still count on an entry with a confirmed joint, and an unconfirmed injury is still guessed', () => {
+    const r = limitsFromHealth([e('Knee surgery', { joint: 'knee' }), e('Back pain')], today);
+    expect(r.redFlags.map((x) => x.from)).toEqual(['Knee surgery']);
+    expect(r.joints).toEqual([{ joint: 'knee', from: 'Knee surgery' }, { joint: 'spine-load', from: 'Back pain' }]);
+  });
+
   it('also reads the notes, and ignores closed, future and protocol entries', () => {
     expect(limitsFromHealth([e('Pain on stairs', { notes: 'left knee' })], today).joints).toEqual([{ joint: 'knee', from: 'Pain on stairs' }]);
     expect(limitsFromHealth([e('Knee pain', { status: 'closed', end: '2030-01-10' }), e('Knee pain', { start: '2030-03-01' }),

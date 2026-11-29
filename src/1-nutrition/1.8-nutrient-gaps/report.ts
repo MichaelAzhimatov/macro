@@ -8,7 +8,8 @@ import { intake, windowDays, type Reason } from './intake';
 /** The verdict is not judged when more than this share of the energy has no value at all, measured or estimated. */
 export const MAX_UNKNOWN = 1 / 3;
 
-export type Verdict = 'enough' | 'probably-enough' | 'possibly-low' | 'likely-low' | 'cant-be-sure' | 'cant-tell' | 'over-limit';
+/** `measured` = replaced by a recent blood test (see `addHealthContext`). */
+export type Verdict = 'measured' | 'enough' | 'probably-enough' | 'possibly-low' | 'likely-low' | 'cant-be-sure' | 'cant-tell' | 'over-limit';
 export interface Coverage { measured: number; estimated: number; unknown: number }   // shares of the window's calories, adding to 1
 export interface NutrientRow {
   nutrient: MicroKey;
@@ -20,7 +21,7 @@ export interface NutrientRow {
   ul?: number;               // the upper limit, when one applies to food (sodium: the CDRR, see `limitName`)
   limitName?: 'UL' | 'CDRR';
   verdict: Verdict;
-  confirm: { name: string; reason: Reason }[];   // what would fix an unknown, most energy first: link a food to a USDA look-alike, add grams per item, or add a food the meal text did not match
+  confirm: { name: string; reason: Reason; cal: number }[];   // what would fix an unknown, most energy first: link a food to a USDA look-alike, add grams per item, or add a food the meal text did not match
   foods: string[];           // up to 3 of your own foods that have it: eaten in the window first, then richest per calorie
   note?: string;
 }
@@ -48,6 +49,14 @@ function judge(floor: number, likely: number, cov: Coverage, ref: Ref): Verdict 
   return likely >= (ref.ear + ref.value) / 2 ? 'probably-enough' : 'possibly-low';
 }
 
+export interface HealthRow extends Omit<NutrientRow, 'verdict'> {
+  verdict: Verdict;
+  foodVerdict?: Verdict;                                  // the verdict from food, kept when a blood test replaced it
+  lab?: { text: string; date: string; fresh: boolean };   // "18 ng/mL", "12 Oct": shown as typed
+  retest?: boolean;                                       // the blood test is older than 6 months: the food verdict stands and a re-test is suggested
+  context?: string;                                       // a line where more than food matters
+}
+
 /** The window is the complete days (before `today`, with meals) in the last `window` calendar days. `today` is required: the caller's real date. */
 export function nutrientReport(days: Day[], table: FoodTable, profile: Profile, today: string, window = 14): NutrientRow[] {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(today) || new Date(today + 'T00:00:00Z').toISOString().slice(0, 10) !== today) {
@@ -66,7 +75,7 @@ export function nutrientReport(days: Day[], table: FoodTable, profile: Profile, 
       nutrient: k, floor, likely, coverage, reference: ref?.value ?? null, ear: ref?.ear ?? null,
       ...(ul === undefined ? {} : { ul, limitName: ref!.limitName }), ...(ref?.note ? { note: ref.note } : {}),
       verdict: ref && floor !== null && likely !== null ? judge(floor, likely, coverage, ref) : 'cant-tell',
-      confirm: [...t.unknown].sort((a, b) => b[1].cal - a[1].cal || a[0].localeCompare(b[0])).map(([name, x]) => ({ name, reason: x.reason })),
+      confirm: [...t.unknown].sort((a, b) => b[1].cal - a[1].cal || a[0].localeCompare(b[0])).map(([name, x]) => ({ name, reason: x.reason, cal: x.cal })),
       foods: topFoods(table, k, got.eaten),
     };
   });

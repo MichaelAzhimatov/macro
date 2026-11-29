@@ -77,7 +77,7 @@ describe('1.8 measured, estimated, unknown', () => {
     const r = one('vitD', meal('100g salmon and 200g rice and 100g yogurt', 530));   // 210 + 260 + 60 kcal priced
     expect(r.coverage.measured).toBeCloseTo(210 / 530);
     expect(r.coverage.unknown).toBeCloseTo(320 / 530);
-    expect(r.confirm).toEqual([{ name: 'rice', reason: 'link-usda' }, { name: 'yogurt', reason: 'link-usda' }]);
+    expect(r.confirm).toEqual([{ name: 'rice', reason: 'link-usda', cal: 260 }, { name: 'yogurt', reason: 'link-usda', cal: 60 }]);   // with the energy behind each
     expect(one('vitD', meal('100g salmon', 210)).confirm).toEqual([]);
   });
   it('counts calories the parser could not price as unknown, and never claims more than the meal\'s own calories', () => {
@@ -103,7 +103,7 @@ describe('1.8 a per-gram look-alike on a per-item food', () => {
     expect(r.likely).toBe(0);
     expect(r.coverage.unknown).toBe(1);
     expect(r.verdict).toBe('cant-tell');
-    expect(r.confirm).toEqual([{ name: 'egg white', reason: 'add-grams' }]);
+    expect(r.confirm).toEqual([{ name: 'egg white', reason: 'add-grams', cal: 51 }]);
   });
   it('a per-gram food uses its grams directly', () => {
     expect(one('calcium', meal('100g yogurt', 60)).likely).toBeCloseTo(110);
