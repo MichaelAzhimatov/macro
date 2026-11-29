@@ -18,6 +18,12 @@ export const addWarmups = (s: Session, i: number): Session => on(s, i, (e) => {
 export const setNote = (s: Session, i: number, note: string): Session =>
   on(s, i, ({ note: _old, ...e }) => (note ? { ...e, note: note.slice(0, MAX_NOTE) } : e));
 
+/** Whether the "superset with next" button applies: there is a next exercise and it is not already in this exercise's group (two ungrouped exercises qualify). */
+export const canSupersetWithNext = (s: Session, i: number): boolean => {
+  const here = s.exercises[i], next = s.exercises[i + 1];
+  return !!here && !!next && (here.group === undefined || next.group !== here.group);
+};
+
 /** Join the next exercise to this one's superset (making one if there is none). Only the next exercise is pulled in, so nothing is left alone in a group. */
 export function supersetWithNext(s: Session, i: number): Session {
   const here = s.exercises[i], next = s.exercises[i + 1];

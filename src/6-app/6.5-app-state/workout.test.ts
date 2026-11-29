@@ -113,10 +113,13 @@ describe('6.5 merging workouts and validating a stored session', () => {
     expect(validateSession([{ name: 'x', startedAt: 'nope', exercises: [] }]).errors).toHaveLength(1);
     const ex = (more: object) => [{ name: 'x', startedAt: '2026-01-05T18:00:00.000Z', exercises: [{ exerciseId: 'a', name: 'A', target: { sets: 1, reps: 5, restSec: 60 }, sets: [{ weight: 1, reps: 1, done: false }], ...more }] }];
     expect(validateSession(ex({ note: 'seat 4', group: 2 })).errors).toEqual([]);
-    for (const bad of [{ note: 5 }, { note: 'x'.repeat(201) }, { group: 0 }, { group: 1.5 }, { group: '1' }]) {
-      const r = validateSession(ex(bad));
-      expect(r.items, JSON.stringify(bad).slice(0, 30)).toEqual([]);
+    for (const bad of [{ note: 5 }, { note: 'x'.repeat(201) }, { group: 0 }, { group: 1.5 }, { group: '1' }]) {   // only the bad field goes; the workout is kept
+      const badNote = 'note' in bad;
+      const r = validateSession(ex({ ...bad, ...(badNote ? { group: 3 } : { note: 'keep me' }) }));
+      const kept = r.items[0]!.exercises[0]!;
+      expect(r.items, JSON.stringify(bad).slice(0, 30)).toHaveLength(1);
       expect(r.errors, JSON.stringify(bad).slice(0, 30)).toHaveLength(1);
+      expect([kept.note, kept.group], JSON.stringify(bad).slice(0, 30)).toEqual(badNote ? [undefined, 3] : ['keep me', undefined]);
     }
     const ok = { name: 'x', startedAt: '2026-01-05T18:00:00.000Z', exercises: [{ exerciseId: 'a', name: 'A', target: { sets: 1, reps: 5, restSec: 60 }, sets: [{ weight: 1, reps: 5, done: false }] }] };
     expect(validateSession([ok]).items).toHaveLength(1);

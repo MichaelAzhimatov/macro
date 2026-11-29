@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeLibrary, resolveWithVariant } from '../2.1-exercise-library/index';
 import {
-  addWarmups, completeSet, finishSession, makeEntry, newSession, platesPerSide, plateText, restAfter, restFor, setNote, supersetNext, supersetWithNext, ungroup, warmupSets,
+  addWarmups, canSupersetWithNext, completeSet, finishSession, makeEntry, newSession, platesPerSide, plateText, restAfter, restFor, setNote, supersetNext, supersetWithNext, ungroup, warmupSets,
   type Session,
 } from './index';
 
@@ -76,6 +76,12 @@ describe('2.3 supersets', () => {
     expect(supersetWithNext(three(), 2)).toEqual(three());   // no next exercise
   });
   const four = (): Session => ({ ...three(), exercises: [...three().exercises, makeEntry(lib, id('triceps pushdown'), { sets: 1, reps: 10, restSec: 60 })] });
+  it('offers the button when neither exercise is grouped, when only one is, and not when they already share a group or there is no next', () => {
+    expect(canSupersetWithNext(three(), 0)).toBe(true);   // both ungrouped (the case that was missed)
+    expect(canSupersetWithNext(pair(), 0)).toBe(false);   // same group
+    expect(canSupersetWithNext(pair(), 1)).toBe(true);    // the next one is outside the group
+    expect(canSupersetWithNext(three(), 2)).toBe(false);  // no next exercise
+  });
   it('adds only the next exercise to a group', () => {
     expect(supersetWithNext(pair(), 1).exercises.map((e) => e.group)).toEqual([1, 1, 1]);
     expect(supersetWithNext(pair(), 0)).toEqual(pair());   // the next one is already in the group
