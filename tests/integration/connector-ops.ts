@@ -27,7 +27,7 @@ export function connectorOps(rand: Rng, o: Oracle, server: ReturnType<typeof rea
       if (logged?.id) { o.created.add(logged.id); o.mealDate.set(logged.id, date); o.write(`meal:${logged.id}`, undefined, logged.cal); }
     },
     cWeight: async () => {
-      const date = rand.pick(DATES)!, lb = value() / 20 + 100;
+      const date = rand.pick(DATES)!, lb = value() / 20 + 100.001;
       const before = (await dayView(db, date)).weight.lb;
       if (await call('log_weight', { lb }, date)) o.write(`weight:${date}`, before, lb);
     },

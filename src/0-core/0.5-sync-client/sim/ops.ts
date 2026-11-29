@@ -45,7 +45,7 @@ export function dayOps({ rand, o, nextId }: OpCtx): Record<string, Op> {
       o.write(`meal:${src.m.id}`, src.m.cal, cal);
     },
     weigh: (dev) => {
-      const date = rand.pick(DATES)!, lb = value() / 20 + 100, day = load(dev, date);
+      const date = rand.pick(DATES)!, lb = value() / 20 + 100.001, day = load(dev, date);
       dev.store.saveDay({ ...day, weight: { lb, at: clock(dev) } });
       o.write(`weight:${date}`, day.weight.lb, lb);
     },
