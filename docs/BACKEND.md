@@ -29,7 +29,7 @@ The real fields live inside `data`.
 | `body` | measurement | site, value, at | — |
 | `notes` | day note (one per date) | text | — |
 
-### C. Phone-owned data — row tables (lane C, merging now; all dated 2000-01-01)
+### C. Phone-owned data — row tables (merged 2026-11-29; all dated 2000-01-01)
 
 | Table | One row per | Fields | Links |
 |---|---|---|---|
@@ -106,7 +106,7 @@ vitamins, the day plan or the weekly check-in yet.
 
 ## 5. Suggested order
 
-1. Merge lane C (phone-owned rows).
+1. ✅ Merged lane C (phone-owned rows; stale-copy guard; restore respects deletes).
 2. **Links card:** one `foods` table with ids + `food_names`; `meal_items`;
    `saved_meals` + items; `workout_entries.exercise_id`; `sessions.routine_id`;
    `prices` as rows by food id; targets as a row. Migration keeps old copies; the
