@@ -58,8 +58,10 @@ HOME (cover)
   │                staged additions, return-to-training phases
   ├─ 4 Review    → the whole system: each input marked settled or open,
   │                with what to do; supplements keep / skip
-  ├─ 5 Health    → injuries and illnesses (tagged in the log), protocols,
-  │                red flags, appointments and tests to book
+  ├─ 5 Health    → vitamins and minerals (14-day report: range, coverage,
+  │                verdict, foods to confirm), lab results, injuries,
+  │                illnesses and sicknesses, protocols, red flags,
+  │                appointments and tests to book
   └─ 6 Progress  → weight trend, body measurements, photos, lift progress,
                    check-in protocol, history and archive
 ```
@@ -72,7 +74,8 @@ pages. The app only stores and shows them. Nothing personal is hard-coded.
 |---|---|
 | Review item | title, status (settled / open), summary, what to do, date |
 | Action item | title, due date, status |
-| Health entry | kind (injury / illness / protocol), status, start, end, notes |
+| Health entry | kind (injury / illness / protocol), status, start, end, notes, joint (for injuries) |
+| Lab result | test (e.g. vitamin D 25-OH, ferritin, B12), value, unit, date, note |
 | Plan | routines, rules, staged additions with start weeks |
 
 ### Workout

@@ -79,7 +79,22 @@ Rules (a data table, each with its reason in words):
      calories". If unknown is above a third, the verdict is "can't tell yet — confirm N
      foods" with the foods listed.
   6. Above a food-applicable upper limit → warn.
+  7. **Context, like a good chat or a dietitian would add:** some nutrients depend on more
+     than food — vitamin D on sun (season, latitude, time outdoors), B12 on diet type (vegan),
+     iron on sex and blood loss. A short context table adds one line where it matters
+     ("winter at your latitude: the skin makes little vitamin D; food rarely covers it").
+     No doses; "ask your doctor" where a supplement question comes up.
+  8. **Blood tests beat estimates.** The Health section can hold lab results (vitamin D
+     25-OH, ferritin, B12, and others the user adds) with their date; a recent result
+     replaces the food estimate for that nutrient ("measured by blood test, 12 Oct"), and an
+     old one prompts a re-test. Suggesting which tests to ask a doctor for is fine; reading
+     them as a diagnosis is not.
 - Allergies and diet limits filter every suggestion. No diagnosis, no supplement doses.
+
+**Where it lives (owner, 2026-11-29):** everything about health sits in the Home **Health**
+section — vitamins and minerals (the report above), lab results, illnesses, sicknesses and
+injuries (3.5). Injuries there feed the training safety rules (5.4); vitamins there come from
+the food log.
 
 ## 5. Talk through Claude (connector, 5.6)
 
