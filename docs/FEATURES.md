@@ -14,13 +14,13 @@ Status: ✅ have · 🔨 building · ⬜ planned (wave)
 | Routines, last session prefilled, rest timer, edit sets/reps/load | all | ✅ |
 | Plans from goal, equipment, days, experience; safe swaps for injuries | Gymverse | ✅ (5.3/5.4/6.16) |
 | Progress per exercise: charts, e1RM, volume, PRs | all | ✅ (3.7/6.13) |
-| Next-load hint from last sessions | Gymverse ("smart weight") | ✅ (3.2) — wave 1: show it on the set row |
-| Supersets / circuits (grouped exercises, shared rest) | Hevy, Strong | ⬜ wave 1 |
-| Set types: warm-up, working, drop, to failure | Hevy, Strong | ⬜ wave 1 |
-| RPE or reps-in-reserve per set (optional) | Hevy, Strong | ⬜ wave 1 |
-| Warm-up set calculator (percentages of the working load) | Hevy, Strong | ⬜ wave 1 |
-| Plate calculator (which plates per side) | Hevy, Strong | ⬜ wave 1 |
-| Per-session exercise note ("seat 4, grip wide") | Hevy, Strong | ⬜ wave 1 |
+| Next-load hint from last sessions | Gymverse ("smart weight") | ✅ (3.2, on the set row) |
+| Supersets / circuits (grouped exercises, shared rest) | Hevy, Strong | ✅ |
+| Set types: warm-up, working, drop, to failure | Hevy, Strong | 🔨 after storage v2 |
+| RPE or reps-in-reserve per set (optional) | Hevy, Strong | 🔨 after storage v2 |
+| Warm-up set calculator (percentages of the working load) | Hevy, Strong | ✅ |
+| Plate calculator (which plates per side) | Hevy, Strong | ✅ |
+| Per-session exercise note ("seat 4, grip wide") | Hevy, Strong | ✅ |
 | Exercise instructions (text from the open exercise dataset) | all | ⬜ wave 2 |
 | Favourite exercises | Gymverse | ⬜ wave 2 |
 | Cardio, mobility, stretching sessions (time, distance) | Gymverse | ⬜ wave 2 |
@@ -36,8 +36,8 @@ Status: ✅ have · 🔨 building · ⬜ planned (wave)
 |---|---|---|
 | Typed logging, own food table, USDA search, recipes/standard meals | all | ✅ |
 | Vitamins and minerals with honest coverage | — | ✅ (1.8/6.15) |
-| Day plan from targets | MacroFactor (coach) | 🔨 (5.5) |
-| **Adaptive targets**: estimate real energy use from intake + weight trend, adjust weekly | MacroFactor | ⬜ wave 1 (fits "numbers, not AI") |
+| Day plan from targets | MacroFactor (coach) | ✅ (5.5/6.17) |
+| **Adaptive targets**: estimate real energy use from intake + weight trend, adjust weekly | MacroFactor | ✅ (5.7/6.17 weekly check-in) |
 | Copy a past meal or a whole day; frequent foods first | MacroFactor | ⬜ wave 1 |
 | Barcode scan | MacroFactor | ⬜ wave 2 (4.3, Open Food Facts 4.2) |
 | Label photo → food (read by the user's Claude chat, confirmed) | MacroFactor | ⬜ wave 2 |
@@ -48,5 +48,6 @@ Status: ✅ have · 🔨 building · ⬜ planned (wave)
 
 | Feature | macro |
 |---|---|
-| Erase all data on this phone (backup offered first) | ⬜ wave 1 (owner asked) |
+| Erase all data on this phone (backup offered first) | ✅ (6.12) |
+| Restore from a backup file | ⬜ wave 2 |
 | Sync between phones | ✅ engine; deploy blocked on storage v2 |
