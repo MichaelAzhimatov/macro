@@ -5,19 +5,26 @@ import type { Backend, FoodsRecord, Store } from './store';
 import { foodsReader, targetsReader, listReader } from './readers';
 import { journal } from './journal';
 import { KEY, copyAside, listKeys, makeIo } from './io';
-import { dayStore } from './day-store';
-import { DELETE_JUMP, mergeDay, mergeFoods, mergeTargets, normKey, type Revisioned } from './merge';
-import { stampDay, stampFoods, stampTargets } from './stamp';
+import { rowStore } from './row-store';
+import { oneDay, rowMigration, rowsOfOldDay } from './migrate-rows';
+import { diffDay, dayOfRows } from './day-view';
+import { TABLES, isRow, tombstone, type Row, type Table } from './rows';
+import { DELETE_JUMP, mergeFoods, mergeTargets, normKey, type Revisioned } from './merge';
+import { stampFoods, stampTargets } from './stamp';
 
 const NO_FOODS: FoodsRecord = { foods: [], composites: [], deleted: {} };
+const rowKey = (t: Table, r: Row) => `${t}:${r.id}@${r.date}`;
 
 export function localStore(backend: Backend = globalThis.localStorage): Store {
   // a damaged blob is replaced: what we remember of the server's copy no longer describes what we hold, so the next push must merge first
-  const forget = (key: string) => j.setSeen(key.replace(/^macro\.v1\.day\./, 'day:').replace(/^macro\.v1\./, ''), '');
-  const io = makeIo(backend, forget);
+  const forget = (key: string) => j.setSeen(key.replace(/^macro\.v1\./, ''), '');
+  const io = makeIo(backend, forget, (kind) => { if (kind === 'days') j.resetCursors(); });
   const j = journal(backend, io.problems);
-  const days = dayStore(backend, io);
-  const { loadDays, loadDay, writeDay } = days;
+  const rs = rowStore(backend, io);
+  const migrate = rowMigration(backend, io, rs, j);
+  /** A date with no readable row at all is not a day (a torn key leaves nothing to show). */
+  const loadDay = (date: string): Day | undefined => { migrate(); const rows = rs.rowsOf(date); return TABLES.some((t) => rows[t].length) ? dayOfRows(date, rows) : undefined; };
+  const loadDays = (): Day[] => { migrate(); return rs.dates().flatMap((d) => loadDay(d) ?? []); };
   const loadFoods = () => io.load(KEY.foods, foodsReader, NO_FOODS);
   const loadTargets = () => io.load(KEY.targets, targetsReader, null) as Revisioned<Targets> | null;
   /** The foods and targets blobs, if they cannot be read. */
@@ -27,26 +34,30 @@ export function localStore(backend: Backend = globalThis.localStorage): Store {
   });
   const writeFoods = (r: FoodsRecord) => io.save(KEY.foods, foodsReader, JSON.stringify(r));
   const writeTargets = (t: Targets | null) => t && io.save(KEY.targets, targetsReader, JSON.stringify(t));
-  /** Merge `day` (made normal first) into what is stored for its date, then store it. */
-  const mergeInDay = (day: Day, stamp: boolean) => {
-    const norm = normalizeDay(day), old = loadDay(norm.date);
-    const next = stamp ? stampDay(norm, old ?? normalizeDay({ date: norm.date })) : norm;   // a new day is an edit of a blank one
-    writeDay(old ? mergeDay(old, next) : next);
+  /** Mark the journal FIRST, then write: on a nearly full phone the write may fail, and a mark with no value behind it is harmless (the
+   *  next push cleans it), whereas a saved value nobody marked would never be synced. */
+  const putRows = (rows: Record<Table, Row[]>) => {
+    j.markMany(TABLES.flatMap((t) => rows[t].map((r) => rowKey(t, r))));
+    for (const t of TABLES) rs.put(t, rows[t]);
+  };
+  const edit = (date: string, day: Day) => {
+    migrate();
+    putRows(diffDay(normalizeDay(day), rs.rowsOf(date)));
   };
 
   return {
     loadDays, loadFoods, loadTargets,
-    // every save marks the journal FIRST: if storage is nearly full the write that follows may fail, and a mark with no value behind it is
-    // harmless (the next push cleans it), whereas a saved value nobody marked would never be synced
-    saveDay: (day) => { j.mark(`day:${day.date}`); mergeInDay(day, true); },
+    saveDay: (day) => edit(day.date, day),
     deleteDay: (date) => {
-      const old = loadDay(date);
-      if (!old) return;
-      const ids = [...old.meals, ...old.training].map((x) => x.id!);
-      j.mark(`day:${date}`);
-      mergeInDay({ ...normalizeDay({ date }), deleted: [...old.deleted, ...ids] }, true);
+      migrate();
+      const rows = rs.rowsOf(date);
+      putRows(Object.fromEntries(TABLES.map((t) => [t, rows[t].filter((r) => !r.deleted).map((r) => tombstone(r, t === 'meals' || t === 'workout_sets'))])) as Record<Table, Row[]>);
     },
-    absorbDay: (day) => mergeInDay(day, false),
+    absorbDay: (day) => { migrate(); const rows = rowsOfOldDay(normalizeDay(day)); for (const t of TABLES) rs.put(t, rows[t]); },
+    absorbRows: (table, rows) => { migrate(); rs.put(table, rows.filter(isRow)); },
+    getRow: (table, date, id) => (migrate(), rs.load(table, date).find((r) => r.id === id)),
+    cursor: (table) => j.read().cursors[table] ?? 0,
+    setCursor: (table, seq) => j.setCursor(table, seq),
     saveFoods: (data) => { j.mark('foods'); writeFoods(mergeFoods(loadFoods(), stampFoods({ deleted: {}, ...data }, loadFoods()))); },
     deleteFood: (key) => {
       const old = loadFoods(), food = old.foods.find((f) => normKey(f.key) === normKey(key));
@@ -60,22 +71,24 @@ export function localStore(backend: Backend = globalThis.localStorage): Store {
     loadList: (name, validate) => io.load(`macro.v1.${name}`, listReader(validate), []),
     saveList: (name, items, validate) => io.save(`macro.v1.${name}`, listReader(validate), JSON.stringify(items)),
     preserve: (name) => copyAside(backend, `macro.v1.${name}`),
-    /** Every kept-aside copy of the named blobs. Days are one key each (`day.<date>`), so asking for 'days' finds those too. */
     kept: (names) => {
       const out: Record<string, string> = {};
-      const wanted = (name: string) => names.includes(name) || (names.includes('days') && /^day\.\d{4}-\d{2}-\d{2}$/.test(name));
-      for (const key of listKeys(backend)) {
-        const m = /^macro\.v1\.(.+)\.corrupt\.\d+$/.exec(key);
-        const raw = m && wanted(m[1]!) ? backend.getItem(key) : null;
-        if (raw !== null) out[key.slice('macro.v1.'.length)] = raw;
-      }
+      for (const name of names) for (let n = 0, v = backend.getItem(`macro.v1.${name}.corrupt.0`); v !== null; v = backend.getItem(`macro.v1.${name}.corrupt.${++n}`)) out[`${name}.corrupt.${n}`] = v;
+      if (names.includes('days')) for (const k of listKeys(backend)) if (/^macro\.v[12]\.(day|meals|workout_sets|sessions|weighins|sleep|body|notes)\b.*\.corrupt\.\d+$/.test(k)) out[k.replace(/^macro\./, '')] = backend.getItem(k)!;
       return out;
     },
+    oldCopies: () => listKeys(backend).filter((k) => k === KEY.days || /^macro\.v1\.day\.\d{4}-\d{2}-\d{2}$/.test(k)).sort(),
     dirty: () => j.read().dirty,
     mark: j.mark, clean: j.clean, seen: (k) => j.read().seen[k], setSeen: j.setSeen,
-    initSync: () => j.init(() => [...loadDays().map((d) => `day:${d.date}`), ...(loadFoods().foods.length ? ['foods'] : []), ...(loadTargets() ? ['targets'] : [])]),
+    initSync: () => { migrate(); j.init(() => [...rs.dates().flatMap((d) => TABLES.flatMap((t) => rs.load(t, d).map((r) => rowKey(t, r)))), ...(loadFoods().foods.length ? ['foods'] : []), ...(loadTargets() ? ['targets'] : [])]); },
     damaged: io.damaged,
-    acknowledgeProblems: () => io.acknowledge(() => [...days.unreadable(), ...unreadableBlobs()]),
+    acknowledgeProblems: () => io.acknowledge(() => [...rs.unreadable(), ...unreadableOldDays(), ...unreadableBlobs()]),
     problems: () => [...new Set([...io.problems.values()].flat()), ...io.lasting().map((k) => `${k}: a damaged copy was kept here`)],
   };
+  function unreadableOldDays(): [string, string][] {
+    return listKeys(backend).filter((k) => /^macro\.v1\.day\.\d{4}-\d{2}-\d{2}$/.test(k)).flatMap((k) => {
+      const raw = backend.getItem(k) ?? '';
+      return oneDay(raw).errors.length ? [[k, raw] as [string, string]] : [];
+    });
+  }
 }

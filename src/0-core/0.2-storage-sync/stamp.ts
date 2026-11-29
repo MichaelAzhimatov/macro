@@ -1,23 +1,9 @@
 // 0.2 storage-sync — an edit made here: bump the rev of whatever changed against what is stored
-import type { Day, Revs } from '../0.1-data-model';
-import { GROUPS, DELETE_JUMP, canon, normKey, type FoodsRecord, type Revisioned } from './merge';
+import { DELETE_JUMP, canon, normKey, type FoodsRecord, type Revisioned } from './merge';
 import type { Targets } from '../0.1-data-model';
 
 const j = canon;
 const withoutRev = (x: object) => { const { rev: _r, ...rest } = x as { rev?: number }; return canon(rest); };
-
-/** `next` is a normalised day; `stored` is what the device holds now (a blank day for a new date). */
-export function stampDay(next: Day, stored: Day): Day {
-  const same = <T extends { id?: string; rev?: number }>(xs: T[], old: T[]) => xs.map((x) => {
-    const was = old.find((o) => o.id === x.id);
-    return was ? { ...x, rev: withoutRev(was) === withoutRev(x) ? was.rev ?? 0 : (was.rev ?? 0) + 1 } : x;
-  });
-  const revs = { ...next.revs };
-  for (const g of Object.keys(GROUPS) as (keyof Revs)[]) {
-    revs[g] = j(GROUPS[g](next)) === j(GROUPS[g](stored)) ? stored.revs[g] : stored.revs[g] + 1;
-  }
-  return { ...next, meals: same(next.meals, stored.meals), training: same(next.training, stored.training), revs };
-}
 
 export function stampFoods(next: FoodsRecord, stored: FoodsRecord): FoodsRecord {
   const stamp = <T extends { key: string; rev?: number }>(xs: T[], old: T[], tomb: (k: string) => number | undefined) => xs.map((x) => {

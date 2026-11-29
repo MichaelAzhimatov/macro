@@ -1,6 +1,6 @@
 // 5.1 connector — what every tool needs: the database, the owner's local date/time, and loaders
 import { emptyDay, type Day, type Targets } from '../../0-core/0.1-data-model';
-import { stampDay, stampFoods, type FoodsRecord } from '../../0-core/0.2-storage-sync';
+import { stampFoods, diffDay, dayOfRows, mergeRows, rowsOfOldDay, TABLES, type FoodsRecord, type Rows } from '../../0-core/0.2-storage-sync';
 import { normalizeDay } from '../../0-core/0.3-import-export';
 import { getDays, getRow, putRow, TooLargeError, type Db } from '../../0-core/0.4-sync-server';
 import { makeTable, validateFoods, type FoodTable } from '../../1-nutrition/1.2-food-table';
@@ -49,7 +49,11 @@ export async function loadTable(db: Db): Promise<FoodTable> {
 
 /** Marks what `change` altered, so a phone merging this copy knows it is the newer edit (see 0.2 `stampDay`). */
 export type Finish<T> = (changed: T, before: T | undefined) => T;
-export const stampedDay: Finish<Day> = (next, before) => stampDay(normalizeDay(next), normalizeDay(before ?? { date: next.date }));
+/** Raises the rev of every row of the day that `next` changed (the same rule a phone applies on save), and returns the day. */
+export const stampedDay: Finish<Day> = (next, before) => {
+  const day = normalizeDay(next), stored = rowsOfOldDay(normalizeDay(before ?? { date: day.date })), changed = diffDay(day, stored);
+  return dayOfRows(day.date, Object.fromEntries(TABLES.map((t) => [t, mergeRows(stored[t], changed[t])])) as Rows);
+};
 export const stampedFoods: Finish<FoodsRecord> = (next, before) => stampFoods(next, before ?? { foods: [], composites: [], deleted: {} });
 
 /**

@@ -14,7 +14,7 @@ export function listKeys(b: Backend): string[] {
   return typeof w.length === 'number' && w.key ? Array.from({ length: w.length }, (_, i) => w.key!(i) ?? '') : [];
 }
 export const kindOf = (key: string): Kind | null =>
-  /^macro\.v1\.days(\.|$)|^macro\.v1\.day\./.test(key) ? 'days' : /^macro\.v1\.foods(\.|$)/.test(key) ? 'foods' : /^macro\.v1\.targets(\.|$)/.test(key) ? 'targets' : null;
+  /^macro\.v1\.days(\.|$)|^macro\.v1\.day\.|^macro\.v2\./.test(key) ? 'days' : /^macro\.v1\.foods(\.|$)/.test(key) ? 'foods' : /^macro\.v1\.targets(\.|$)/.test(key) ? 'targets' : null;
 const isCopy = (k: string) => /\.corrupt\.\d+$/.test(k);
 
 /** Copy what is stored at `key` to `<key>.corrupt.<n>`, unless an identical copy is already there. Returns the copy's key. */
@@ -30,7 +30,7 @@ export function copyAside(backend: Backend, key: string): string | null {
 }
 
 /** `onAside(key)` runs whenever a damaged blob is about to be replaced, so the store can forget what it knew of the server's copy. */
-export function makeIo(backend: Backend, onAside: (key: string) => void = () => {}) {
+export function makeIo(backend: Backend, onAside: (key: string) => void = () => {}, onDamage: (kind: Kind) => void = () => {}) {
   const problems = new Map<string, string[]>();
   const readJson = <T>(key: string, empty: T): T => { try { return JSON.parse(backend.getItem(key) ?? 'null') ?? empty; } catch { return empty; } };
   const ack = () => readJson<{ seen: Record<string, string>; copies: string[] }>(ACK, { seen: {}, copies: [] });
@@ -46,9 +46,13 @@ export function makeIo(backend: Backend, onAside: (key: string) => void = () => 
   /** The owner acknowledged exactly this text: the kept copy named in the acknowledgement is identical to it, character for character. */
   const acked = (key: string, raw: string) => { const c = ack().seen[key]; return !!c && backend.getItem(c) === raw; };
   /** A blob that read with errors is damage, unless the owner already acknowledged this exact text. */
+  const reported = new Map<string, string>();   // the damaged text last seen per blob, so the same damage is reported once per session
   const noteErrors = (key: string, raw: string, errors: string[]) => {
     problems.set(key, errors.map((e) => `${key}: ${e}`));
-    if (errors.length && !acked(key, raw)) flag(kindOf(key));
+    if (!errors.length || acked(key, raw)) return;
+    flag(kindOf(key));
+    const kind = kindOf(key);
+    if (kind && reported.get(key) !== raw) { reported.set(key, raw); try { onDamage(kind); } catch { /* best effort */ } }
   };
   /** Keep a copy of a blob about to be overwritten. Damage the owner already acknowledged stays acknowledged; anything else is flagged. */
   const aside = (key: string) => {
@@ -71,6 +75,7 @@ export function makeIo(backend: Backend, onAside: (key: string) => void = () => 
       const old = backend.getItem(key);
       if (old !== null && read(old).errors.length > 0) aside(key);
       backend.setItem(key, text);
+      reported.delete(key);   // written again: the same tear later is new damage
       const a = ack();   // the blob is good again: an identical tear later is new damage, not the one already acknowledged
       if (a.seen[key]) { delete a.seen[key]; backend.setItem(ACK, JSON.stringify(a)); }
     },
@@ -82,7 +87,9 @@ export function makeIo(backend: Backend, onAside: (key: string) => void = () => 
     },
     acknowledge(unreadable: () => [string, string][]) {
       const seen = { ...ack().seen };
-      for (const [key] of unreadable()) { const copy = copyAside(backend, key); if (copy) seen[key] = copy; }   // the kept copy is the record of what was acknowledged
+      const bad = unreadable();
+      for (const [key] of bad) { const copy = copyAside(backend, key); if (copy) seen[key] = copy; }   // the kept copy is the record of what was acknowledged
+      for (const kind of new Set(bad.map(([key]) => kindOf(key)))) if (kind) { try { onDamage(kind); } catch { /* best effort */ } }   // what was lost has to come back from the server
       backend.setItem(ACK, JSON.stringify({ seen, copies: listKeys(backend).filter(isCopy) }));
       backend.setItem(DAMAGE, '[]');
       here.clear();

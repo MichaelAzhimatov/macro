@@ -11,14 +11,46 @@ const BIG = 9999;   // random values stay at or below 9000, so these never colli
 const targets = (cal: number): Targets => ({ cal, protein: 150, carb: 200, fat: 70, sugarMax: 50, fiberMin: 28 });
 
 /** Stage 1: every day gets a meal and a weigh-in, two foods and targets are written, each on a random phone. All of it then syncs. */
-export function finaleWrite(rand: Rng, o: Oracle, devices: Device[], nextId: () => number) {
+/** Two phones holding the same synced state edit the same rows without syncing, in ways whose outcome the rules decide: the phone with more edits
+ *  wins a row, a delete outranks any run of edits, a single field cleared stays cleared. Needs the three meals `finaleWrite` made. */
+export function finaleDuel(o: Oracle, devices: Device[], meals: string[]) {
+  const [p, q] = devices;
+  if (!p || !q || meals.length < 3) return;
+  const edit = (d: Device, date: string, fn: (day: Day) => Day) => d.store.saveDay(fn(d.store.loadDays().find((x) => x.date === date) ?? emptyDay(date)));
+  const setCal = (id: string, cal: number) => (day: Day): Day => ({ ...day, meals: day.meals.map((m) => (m.id === id ? { ...m, cal } : m)) });
+  const [a, b, c] = meals as [string, string, string];
+  // 1. a row edited twice on one phone and once on another: the twice-edited one wins everywhere (the other edit is not recorded as a survivor)
+  edit(p, DATES[0]!, setCal(a, 1)); edit(p, DATES[0]!, setCal(a, 2)); edit(q, DATES[0]!, setCal(a, 4000));
+  o.write(`meal:${a}`, BIG, 1); o.write(`meal:${a}`, 1, 2);
+  edit(p, DATES[0]!, (d) => ({ ...d, weight: { lb: 1.5, at: '00:00' } })); edit(p, DATES[0]!, (d) => ({ ...d, weight: { lb: 2.5, at: '00:00' } })); edit(q, DATES[0]!, (d) => ({ ...d, weight: { lb: 3.5, at: '00:00' } }));
+  o.write(`weight:${DATES[0]}`, 150.05, 1.5); o.write(`weight:${DATES[0]}`, 1.5, 2.5);
+  // 2. a delete on one phone against three edits of the same meal on another: the delete wins
+  edit(p, DATES[1]!, (d) => ({ ...d, meals: d.meals.filter((m) => m.id !== b), deleted: [...d.deleted, b] }));
+  for (const v of [7, 8, 9]) edit(q, DATES[1]!, setCal(b, v));
+  o.deleted.add(b);
+  // 3. one phone clears the weigh-in of a day, another meanwhile saves the day with it: a cleared field stays cleared
+  edit(p, DATES[2]!, (d) => ({ ...d, weight: { lb: null, at: null } }));
+  o.write(`weight:${DATES[2]}`, 150.05, WIPED);
+  edit(p, DATES[2]!, (d) => ({ ...d, meals: d.meals.filter((m) => m.id !== c), deleted: [...d.deleted, c] }));
+  o.deleted.add(c);
+}
+
+/** After the duel has synced: a phone that still holds the day as it was (before the meal was deleted) saves it with one change; the deleted meal must stay
+ *  deleted. (A day's own weigh-in is a single field: saving it again is an edit that brings it back, so the stale copy leaves it blank here.) */
+export function finaleStale(devices: Device[], stale: Day | undefined) {
+  if (stale && devices[1]) devices[1].store.saveDay({ ...stale, weight: { lb: null, at: null }, notes: 'saved from an old copy' });
+}
+
+export function finaleWrite(rand: Rng, o: Oracle, devices: Device[], nextId: () => number): string[] {
   o.dropLossy();
+  const meals: string[] = [];
   const dev = () => rand.pick(devices)!;
   for (const date of DATES) {
     const d = dev(), day = load(d, date), id = `f${nextId()}`;
     for (const other of devices) if (other !== d && !other.store.loadDays().some((x) => x.date === date)) other.store.saveDay(emptyDay(date));   // meanwhile the others hold an empty record of the day
     d.store.saveDay({ ...day, weight: { lb: 150.05, at: '00:00' }, meals: [...day.meals, { id, rev: 0, at: '12:00', name: id, ...ZERO, cal: BIG, q: 100 }] });
     o.created.add(id);
+    meals.push(id);
     o.write(`meal:${id}`, undefined, BIG);
     o.write(`weight:${date}`, day.weight.lb, 150.05);
   }
@@ -31,6 +63,7 @@ export function finaleWrite(rand: Rng, o: Oracle, devices: Device[], nextId: () 
   const t = dev();
   o.write('targets', t.store.loadTargets()?.cal ?? null, BIG);
   t.store.saveTargets(targets(BIG));
+  return meals;
 }
 
 /** Stage 2, on the converged state: edit every meal, weigh-in, food and the targets, and wipe one day. All of it must win. */
@@ -47,7 +80,7 @@ export function finaleEdit(rand: Rng, o: Oracle, devices: Device[]) {
     const d = dev(), day = d.store.loadDays().find((x) => x.date === date) ?? emptyDay(date);
     for (const m of day.meals) if (m.cal !== LOW) o.write(`meal:${m.id}`, m.cal, LOW);
     d.store.saveDay({ ...day, weight: { lb: 0.5, at: '00:00' }, meals: day.meals.map((m) => ({ ...m, cal: LOW })) });
-    o.write(`weight:${date}`, day.weight.lb, 0.5);
+    o.write(`weight:${date}`, day.weight.lb ?? (o.versions.get(`weight:${date}`)?.seen.has(WIPED) ? WIPED : null), 0.5);
   }
   for (const food of devices[0]!.store.loadFoods().foods) {
     const d = dev(), cur2 = d.store.loadFoods().foods.find((f) => normKey(f.key) === normKey(food.key));
