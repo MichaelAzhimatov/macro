@@ -43,7 +43,7 @@ Last updated: 2026-11-28.
 
 ## 3. State at handoff
 
-`main`: 45 blocks done, 806 tests green, app builds (see BLOCKS.md).
+`main`: storage v2 merged; 1,293 tests green, app builds (see BLOCKS.md).
 
 Home side (done on main): log box, Log screen (today + history with tap-to-expand day
 detail), My foods, onboarding with starting targets, Review / Health / Progress screens,
@@ -54,14 +54,14 @@ In progress (branches pushed to GitHub as `lane-a` … `lane-d`):
 
 | Lane | Branch | Work | Status |
 |---|---|---|---|
-| A | lane-a | Merged: 2.1 safety tags, 5.4 safety rules. Building 5.3 plan builder (checker-4 fixes) | Next: 6.16 plan screen |
-| C | lane-c | Storage v2 card A1 (row tables, one merge rule, stable set ids, workout_entries, migration, row sync) at a592083, under checker-3 re-review. Builder retired (context full) — lane D now owns v2 (A1 + B) | Not merged; merges with card B |
-| D | lane-d | Storage v2 card B (server row tables, putRows, cursor, migrate, 5.1 via rows) on top of lane-c; fixing checker-3 R1–R4 | Owns v2 integration |
-| B | lane-b | Merged: 1.8/4.5 vitamins. 6.15 Health screen (labs, joints, vitamins card) in checker-2 review | |
+| A | lane-a | Fresh builder (6.16 onward): 6.16 plan screen, 5.5 day plan, 5.7 adaptive targets, 6.17 food coach, instructions/favourites/summary — merged | Small follow-ups (favourites in restore, layout, flaky timing tests) |
+| C | lane-c | Fresh builder: v2 follow-ups + D1 probe merged; card 2 = phone-owned data as row tables (DATA.md §9) — unblocks deploy | Building |
+| D | lane-d | Storage v2 (A1 + B) merged; builder retired (context full) | Free |
+| B | lane-b | Fresh builder: more exercises, erase, plates/warm-ups/supersets, copy meals, restore, set types + RPE (in review) | |
 
 ## 4. Decisions already made (do not re-open without the owner)
 
-- Test build: a private claude.ai artifact (single-file build of main, localStorage shim) at https://claude.ai/artifact/NCykm45DS7hq5abRevvQFH — rebuild from `dist/` and republish after merges.
+- Test build: a private claude.ai artifact (single-file build of main: inline index-*.js + css, localStorage shim; the lazy `instructions-*.js` chunk published next to it via `files`) at https://claude.ai/artifact/NCykm45DS7hq5abRevvQFH — rebuild from `dist/` and republish after merges.
 - Each kind of data lives in one table; a day is a view; everything else links by id. Correcting a food re-counts every linked meal (past days too); a new brand/type is a new food row and old days keep the old one.
 - Home: plain card names (no 1–6), macro meters two per row, calorie split, one pace line; no `low` while the day is in progress.
 
