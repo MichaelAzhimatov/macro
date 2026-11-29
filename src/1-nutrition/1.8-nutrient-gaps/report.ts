@@ -8,7 +8,8 @@ import { intake, windowDays, type Reason } from './intake';
 /** The verdict is not judged when more than this share of the energy has no value at all, measured or estimated. */
 export const MAX_UNKNOWN = 1 / 3;
 
-export type Verdict = 'enough' | 'probably-enough' | 'possibly-low' | 'likely-low' | 'cant-be-sure' | 'cant-tell' | 'over-limit';
+/** `measured` = replaced by a recent blood test (see `addHealthContext`). */
+export type Verdict = 'measured' | 'enough' | 'probably-enough' | 'possibly-low' | 'likely-low' | 'cant-be-sure' | 'cant-tell' | 'over-limit';
 export interface Coverage { measured: number; estimated: number; unknown: number }   // shares of the window's calories, adding to 1
 export interface NutrientRow {
   nutrient: MicroKey;
@@ -46,6 +47,14 @@ function judge(floor: number, likely: number, cov: Coverage, ref: Ref): Verdict 
   if (likely < ref.ear) return 'likely-low';
   if (likely >= ref.value) return 'enough';
   return likely >= (ref.ear + ref.value) / 2 ? 'probably-enough' : 'possibly-low';
+}
+
+export interface HealthRow extends Omit<NutrientRow, 'verdict'> {
+  verdict: Verdict;
+  foodVerdict?: Verdict;                                  // the verdict from food, kept when a blood test replaced it
+  lab?: { text: string; date: string; fresh: boolean };   // "18 ng/mL", "12 Oct": shown as typed
+  retest?: boolean;                                       // the blood test is older than 6 months: the food verdict stands and a re-test is suggested
+  context?: string;                                       // a line where more than food matters
 }
 
 /** The window is the complete days (before `today`, with meals) in the last `window` calendar days. `today` is required: the caller's real date. */
