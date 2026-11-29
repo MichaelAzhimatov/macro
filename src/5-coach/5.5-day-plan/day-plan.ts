@@ -20,6 +20,8 @@ const NEED = {
   protein: 'Add a protein food to your table (chicken, eggs, tofu, lentils…).',
   carb: 'Add a carb food to your table (rice, oats, bread, potatoes…).',
 } as const;
+/** Protein stays within this share of its running target; more crowds out carbs and costs money. */
+const PROTEIN_MAX = 1.2, CANDIDATES = 20;
 const fail = (message: string): DayPlan => ({ meals: [], totals: { ...ZERO }, misses: [], nutrientNotes: [], message });
 
 /** Targets for the first k of n meals: the day's, times k/n (sugar cap and fiber floor too). */
@@ -38,7 +40,9 @@ export function dayPlan(targets: Targets, table: FoodTable, prefs: DayPrefs): Da
   const meals: PlannedMeal[] = [], used: { food: Food; qty: number }[] = [];
   let sofar: Macros = { ...ZERO }, last: string[] = [];
   for (let k = 1; k <= n; k++) {
-    const best = closers(sofar, upTo(targets, k, n), table, mealGrid(r, k - 1), 1)[0];
+    const goal = upTo(targets, k, n);
+    const found = closers(sofar, goal, table, mealGrid(r, k - 1), CANDIDATES);   // best first
+    const best = found.find((c) => c.end.protein <= PROTEIN_MAX * goal.protein) ?? found[0];
     if (!best) return fail(`No mix of your foods fits meal ${k} of ${n}. Add more foods to your table, or try ${n === 3 ? 4 : n - 1} meals.`);
     const items = best.parts.map((part) => {
       const [, q, key] = /^(\d+)g? (.+)$/.exec(part)!;
@@ -51,5 +55,6 @@ export function dayPlan(targets: Targets, table: FoodTable, prefs: DayPrefs): Da
   }
   const floor = (0.25 * targets.protein) / n;
   const low = meals.flatMap((m, i) => (m.macros.protein < floor ? [`meal ${i + 1} protein ${m.macros.protein} g, under ${Math.round(floor)} g`] : []));
-  return { meals, totals: sofar, misses: [...last, ...low], nutrientNotes: nutrientNotes(used, prefs.profile) };
+  const over = sofar.protein > PROTEIN_MAX * targets.protein ? [`protein ${sofar.protein} g, over your ${targets.protein} g target`] : [];
+  return { meals, totals: sofar, misses: [...last, ...over, ...low], nutrientNotes: nutrientNotes(used, prefs.profile) };
 }

@@ -16,6 +16,18 @@ describe('dayPlan', () => {
     expect(p.totals.protein).toBeGreaterThanOrEqual(TARGETS.protein - 5);
     expect(p.totals.fat).toBeLessThanOrEqual(TARGETS.fat + 5);
   });
+  it('keeps protein within 90–120 % of the target, whatever the meal count', () => {
+    for (const [foods, meals] of [[BALANCED, 3], [BALANCED, 4], [BALANCED, 5], [VEGAN, 4]] as const) {
+      const p = dayPlan(TARGETS, table([...foods]), { meals });
+      expect(p.totals.protein).toBeGreaterThanOrEqual(0.9 * TARGETS.protein);
+      expect(p.totals.protein).toBeLessThanOrEqual(1.2 * TARGETS.protein);
+    }
+  });
+  it('says so when protein still ends over 120 %', () => {
+    const p = dayPlan({ ...TARGETS, protein: 50 }, table([BALANCED[0]!, BALANCED[4]!]), {});   // oats alone bring more than 60 g
+    expect(p.totals.protein).toBeGreaterThan(60);
+    expect(p.misses).toContain(`protein ${p.totals.protein} g, over your 50 g target`);
+  });
   it('spreads protein: every meal has at least 25 % of its share', () => {
     const p = dayPlan(TARGETS, table(), { meals: 3 });
     expect(p.meals).toHaveLength(3);
@@ -68,7 +80,7 @@ describe('nutrientNotes', () => {
     const p = dayPlan(TARGETS, table(), {});
     expect(p.nutrientNotes.length).toBeLessThanOrEqual(4);
     for (const n of p.nutrientNotes) expect(n).toMatch(/^Adds [a-z0-9 -]+, mostly from [a-z ]+\.$/i);
-    expect(p.nutrientNotes).toContain('Adds vitamin C, mostly from orange.');
+    expect(p.nutrientNotes.some((x) => /^Adds vitamin C, mostly from (orange|broccoli)\.$/.test(x))).toBe(true);
   });
   it('with a profile, only nutrients at 20 % of the reference or more, with the share', () => {
     const p = dayPlan(TARGETS, table(), { profile: { sex: 'female', ageYears: 30 } });
