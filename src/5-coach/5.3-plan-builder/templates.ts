@@ -20,7 +20,7 @@ export const SLOTS: Record<string, Slot> = {
   vpull: { need: 'pull', label: 'pull-down or pull-up', group: 'back', kind: 'compound', choices: ['Pullups', 'Wide-Grip Lat Pulldown', 'Assisted Pull-Up Machine', 'Band Assisted Pull-Up'] },
   raise: { label: 'lateral raise', group: 'shoulders', kind: 'isolation', choices: ['Side Lateral Raise', 'Cable Seated Lateral Raise'] },
   curl: { label: 'biceps curl', group: 'arms', kind: 'isolation', choices: ['Dumbbell Bicep Curl', 'EZ-Bar Curl', 'Barbell Curl'] },
-  triceps: { label: 'triceps', group: 'arms', kind: 'isolation', choices: ['Triceps Pushdown', 'EZ-Bar Skullcrusher', 'Bench Dips'] },
+  triceps: { label: 'triceps', group: 'arms', kind: 'isolation', choices: ['Triceps Pushdown', 'EZ-Bar Skullcrusher', 'Dumbbell One-Arm Triceps Extension', 'Lying Dumbbell Tricep Extension', 'Bench Dips'] },
   legcurl: { label: 'leg curl', group: 'legs', kind: 'isolation', choices: ['Lying Leg Curls', 'Single Leg Glute Bridge'] },
   calf: { cap: 3, label: 'calf raise', group: 'legs', kind: 'isolation', choices: ['Standing Calf Raises', 'Calf Raise On A Dumbbell'] },
   core: { label: 'core', group: 'core', kind: 'isolation', choices: ['Plank', 'Hanging Leg Raise', 'Ab Crunch Machine', 'Crunches'] },
@@ -69,16 +69,14 @@ export const OVER_TIME = 1.25;   // an option longer than this times the minutes
 /** The big lifts: heavier and longer rests for strength. Other compounds and isolation follow. */
 export const MAIN_LIFTS = new Set(['Barbell Squat', 'Barbell Bench Press - Medium Grip', 'Romanian Deadlift', 'Barbell Deadlift', 'Barbell Shoulder Press', 'Bent Over Barbell Row']);
 export type Tier = 'main' | 'compound' | 'isolation';
-export const REPS: Record<Goal, Record<Tier, string>> = {
+/** Reps and rest by tier: strength and gain have their own rows, every other goal uses `default`. */
+export const REPS: Record<string, Record<Tier, string>> = {
   strength: { main: '3-5', compound: '6-10', isolation: '10-15' }, gain: { main: '6-10', compound: '6-10', isolation: '10-15' },
-  lose: { main: '8-12', compound: '8-12', isolation: '10-15' }, maintain: { main: '8-12', compound: '8-12', isolation: '10-15' }, fitness: { main: '8-12', compound: '8-12', isolation: '10-15' },
+  default: { main: '8-12', compound: '8-12', isolation: '10-15' },
 };
-export const REPS_NEW: Record<Tier, string> = { main: '8-12', compound: '8-12', isolation: '10-15' };   // new lifters learn technique on lighter loads
+export const REPS_NEW: Record<Tier, string> = REPS.default!;   // new lifters learn technique on lighter loads
 export const REPS_TIMED = '30-45';   // seconds, for a plank
-export const REST: Record<Goal, Record<Tier, number>> = {
-  strength: { main: 180, compound: 120, isolation: 75 }, gain: { main: 120, compound: 120, isolation: 75 },
-  lose: { main: 120, compound: 120, isolation: 75 }, maintain: { main: 120, compound: 120, isolation: 75 }, fitness: { main: 120, compound: 120, isolation: 75 },
-};
+export const REST: Record<string, Record<Tier, number>> = { strength: { main: 180, compound: 120, isolation: 75 }, default: { main: 120, compound: 120, isolation: 75 } };
 export const PURPOSE: Record<Goal, string> = {
   strength: 'to build strength', gain: 'to build muscle', lose: 'to keep your muscle while you lose fat', maintain: 'to hold what you have', fitness: 'for all-round fitness',
 };
@@ -101,21 +99,24 @@ export const CARDIO: Partial<Record<Goal, string>> = {
   lose: 'Daily steps and easy cardio matter as much as lifting for fat loss: keep a daily step count you can sustain, and add walking or cycling on rest days.',
   fitness: 'For all-round fitness add cardio (walking, cycling, rowing) two or three times a week alongside lifting.',
 };
-export const DELOAD: Record<Experience, { every: number; text: string }> = {
-  new: { every: 6, text: 'Every 6th week, do about two thirds of the sets at the same weights.' },
-  some: { every: 5, text: 'Every 5th week, do about two thirds of the sets at the same weights.' },
-  years: { every: 4, text: 'Every 4th week, do about two thirds of the sets at the same weights.' },
+export const DELOAD: Record<Experience, string> = {
+  new: 'Every 6th week, do about two thirds of the sets at the same weights.',
+  some: 'Every 5th week, do about two thirds of the sets at the same weights.',
+  years: 'Every 4th week, do about two thirds of the sets at the same weights.',
 };
-/** Why a slot could not be filled, in words, by cause. */
+/** Why a slot could not be filled (by cause), and why a muscle group is below the range. */
 export const LOST: Record<'limits' | 'equipment' | 'level', (label: string, where: string, x: { limits: string; equipment: string }) => string> = {
   limits: (label, where, x) => `No safe ${label} for your ${x.limits}, so it is left out of ${where}.`,
   equipment: (label, where, x) => `No ${label} with your equipment (${x.equipment}), so it is left out of ${where}.`,
   level: (label, where) => `No ${label} simple enough for a new lifter yet, so it is left out of ${where}.`,
 };
+export const BELOW: Record<'limits' | 'equipment' | 'level', string> = { limits: 'your limits', equipment: 'no exercise fits your equipment', level: 'too advanced for a new lifter' };
 export const NEEDS_EQUIPMENT = 'A resistance band or a doorway pull-up bar would add vertical pulls, shoulder and arm work.';
 export const EQUIPMENT_SLOTS = ['vpull', 'vpush', 'raise', 'curl', 'triceps'];
+/** One message per reason no option could be offered. */
 export const MESSAGE = {
   days: 'Pick at least 2 days a week: one session a week is too little to make progress.',
+  experience: (n: number) => `${n} or more days a week suit your experience.`,
   limits: 'No plan could be built that is safe for your limits. Speak with a doctor or physio about what you can do.',
   equipment: 'Not enough equipment for a full plan: add a resistance band or a doorway pull-up bar.',
   level: 'These lifts are too advanced to start with. Speak with a coach to build a plan from the basics.',

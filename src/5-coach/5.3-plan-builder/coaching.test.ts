@@ -142,8 +142,10 @@ describe('5.3 the why lines are true', () => {
     const roomy = run({ days: 4, minutes: 90 }).options.filter((o) => o.days >= 3);
     for (const o of roomy) expect(o.why.join(' ')).not.toMatch(/Below the usual/);
     const tight = run({ days: 3, minutes: 35 }).options[0]!;
-    expect(tight.why.join(' ')).toMatch(/Below the usual 10–16 weekly sets for .*, to fit 35 minutes\./);
-    for (const g of (/for ([a-z, ]+),/.exec(tight.why.join(' '))![1]!.split(', ')) as (keyof PlanOption['weeklySets'])[]) expect(tight.weeklySets[g]!).toBeLessThan(10);
+    expect(tight.why.join(' ')).toMatch(/Below the usual 10–16 weekly sets for .*\(to fit 35 minutes\)\./);
+    const named = [...tight.why.join(' ').matchAll(/(\w+) \(to fit 35 minutes\)/g)].map((m) => m[1]) as (keyof PlanOption['weeklySets'])[];
+    expect(named.length).toBeGreaterThan(0);
+    for (const g of named) expect(tight.weeklySets[g]!).toBeLessThan(10);
   });
 });
 
@@ -162,7 +164,7 @@ describe('5.3 time', () => {
       for (const e of rt.exercises) expect([2, 3]).toContain(e.sets);
     }
     expect(r.options[0]!.why.join(' ')).toMatch(/A minimum plan/);
-    expect(r.options[0]!.why.join(' ')).toMatch(/because this is the minimum plan/);
+    expect(r.options[0]!.why.join(' ')).toMatch(/\(the minimum plan\)/);
   });
 
   it('gives a message with no minimum option above 30 minutes', () => {
