@@ -10,20 +10,20 @@ export type Equipment = 'gym' | 'home' | 'bodyweight';
 export type Need = 'push' | 'pull' | 'lower';
 export interface Slot { label: string; group: Group; kind: 'compound' | 'isolation'; choices: string[]; need?: Need; cap?: number }
 export const SLOTS: Record<string, Slot> = {
-  squat: { need: 'lower', label: 'squat', group: 'legs', kind: 'compound', choices: ['Barbell Squat', 'Goblet Squat', 'Leg Press', 'Bodyweight Squat', 'Barbell Hip Thrust'] },
-  hinge: { need: 'lower', label: 'hip hinge', group: 'legs', kind: 'compound', choices: ['Romanian Deadlift', 'Stiff-Legged Dumbbell Deadlift', 'Barbell Hip Thrust'] },
-  lunge: { need: 'lower', label: 'lunge', group: 'legs', kind: 'compound', choices: ['Dumbbell Lunges', 'Dumbbell Rear Lunge', 'Bodyweight Walking Lunge', 'Leg Press', 'Barbell Hip Thrust'] },
-  hpush: { need: 'push', label: 'chest press', group: 'chest', kind: 'compound', choices: ['Barbell Bench Press - Medium Grip', 'Dumbbell Bench Press', 'Machine Bench Press', 'Pushups', 'Bench Dips'] },
-  incpush: { need: 'push', label: 'incline press', group: 'chest', kind: 'compound', choices: ['Incline Dumbbell Press', 'Machine Bench Press', 'Pushups'] },
-  vpush: { need: 'push', label: 'shoulder press', group: 'shoulders', kind: 'compound', choices: ['Dumbbell Shoulder Press', 'Seated Dumbbell Press'] },
-  hpull: { need: 'pull', label: 'row', group: 'back', kind: 'compound', choices: ['Seated Cable Rows', 'One-Arm Dumbbell Row', 'Lying T-Bar Row', 'Inverted Row'] },
-  vpull: { need: 'pull', label: 'pull-down or pull-up', group: 'back', kind: 'compound', choices: ['Pullups', 'Wide-Grip Lat Pulldown', 'Assisted Pull-Up Machine', 'Band Assisted Pull-Up'] },
-  raise: { label: 'lateral raise', group: 'shoulders', kind: 'isolation', choices: ['Side Lateral Raise', 'Cable Seated Lateral Raise'] },
-  curl: { label: 'biceps curl', group: 'arms', kind: 'isolation', choices: ['Dumbbell Bicep Curl', 'EZ-Bar Curl', 'Barbell Curl'] },
-  triceps: { label: 'triceps', group: 'arms', kind: 'isolation', choices: ['Triceps Pushdown', 'EZ-Bar Skullcrusher', 'Dumbbell One-Arm Triceps Extension', 'Lying Dumbbell Tricep Extension', 'Bench Dips'] },
-  legcurl: { label: 'leg curl', group: 'legs', kind: 'isolation', choices: ['Lying Leg Curls', 'Single Leg Glute Bridge'] },
-  calf: { cap: 3, label: 'calf raise', group: 'legs', kind: 'isolation', choices: ['Standing Calf Raises', 'Calf Raise On A Dumbbell'] },
-  core: { label: 'core', group: 'core', kind: 'isolation', choices: ['Plank', 'Hanging Leg Raise', 'Ab Crunch Machine', 'Crunches'] },
+  squat: { need: 'lower', label: 'squat', group: 'legs', kind: 'compound', choices: ['Barbell Squat', 'Goblet Squat', 'Hack Squat', 'Smith Machine Squat', 'Leg Press', 'Bodyweight Squat', 'Barbell Hip Thrust'] },
+  hinge: { need: 'lower', label: 'hip hinge', group: 'legs', kind: 'compound', choices: ['Romanian Deadlift', 'Stiff-Legged Dumbbell Deadlift', 'Stiff-Legged Barbell Deadlift', 'Barbell Hip Thrust'] },
+  lunge: { need: 'lower', label: 'lunge', group: 'legs', kind: 'compound', choices: ['Dumbbell Lunges', 'Dumbbell Rear Lunge', 'Split Squat with Dumbbells', 'Dumbbell Step Ups', 'Bulgarian Split Squat', 'Bodyweight Walking Lunge', 'Bodyweight Step-Up', 'Leg Press', 'Barbell Hip Thrust'] },
+  hpush: { need: 'push', label: 'chest press', group: 'chest', kind: 'compound', choices: ['Barbell Bench Press - Medium Grip', 'Dumbbell Bench Press', 'Machine Bench Press', 'Leverage Chest Press', 'Cable Chest Press', 'Pushups', 'Incline Push-Up', 'Bench Dips'] },
+  incpush: { need: 'push', label: 'incline press', group: 'chest', kind: 'compound', choices: ['Incline Dumbbell Press', 'Machine Bench Press', 'Leverage Incline Chest Press', 'Pushups', 'Incline Push-Up'] },
+  vpush: { need: 'push', label: 'shoulder press', group: 'shoulders', kind: 'compound', choices: ['Dumbbell Shoulder Press', 'Seated Dumbbell Press', 'Machine Shoulder (Military) Press', 'Band Overhead Press', 'Pike Push-Up'] },
+  hpull: { need: 'pull', label: 'row', group: 'back', kind: 'compound', choices: ['Seated Cable Rows', 'Seated Row Machine', 'Seated One-arm Cable Pulley Rows', 'One-Arm Dumbbell Row', 'Dumbbell Incline Row', 'Bent Over Two-Dumbbell Row', 'Lying T-Bar Row', 'Inverted Row'] },
+  vpull: { need: 'pull', label: 'pull-down or pull-up', group: 'back', kind: 'compound', choices: ['Pullups', 'Chin-Up', 'Wide-Grip Lat Pulldown', 'Close-Grip Front Lat Pulldown', 'Assisted Pull-Up Machine', 'Band Assisted Pull-Up', 'Band Lat Pulldown', 'Inverted Row'] },
+  raise: { label: 'lateral raise', group: 'shoulders', kind: 'isolation', choices: ['Side Lateral Raise', 'Seated Side Lateral Raise', 'Cable Seated Lateral Raise', 'Lateral Raise - With Bands', 'Prone Y Raise'] },
+  curl: { label: 'biceps curl', group: 'arms', kind: 'isolation', choices: ['Dumbbell Bicep Curl', 'Hammer Curls', 'EZ-Bar Curl', 'Barbell Curl', 'Standing Biceps Cable Curl', 'Machine Bicep Curl', 'Machine Preacher Curls', 'Band Curl'] },
+  triceps: { label: 'triceps', group: 'arms', kind: 'isolation', choices: ['Triceps Pushdown', 'EZ-Bar Skullcrusher', 'Dumbbell One-Arm Triceps Extension', 'Lying Dumbbell Tricep Extension', 'Machine Triceps Extension', 'Triceps Overhead Extension with Rope', 'Bench Dips'] },
+  legcurl: { label: 'leg curl', group: 'legs', kind: 'isolation', choices: ['Lying Leg Curls', 'Seated Leg Curl', 'Bodyweight Glute Bridge', 'Single Leg Glute Bridge'] },
+  calf: { cap: 3, label: 'calf raise', group: 'legs', kind: 'isolation', choices: ['Standing Calf Raises', 'Calf Raise Machine', 'Seated Calf Raise', 'Calf Press', 'Calf Raise On A Dumbbell', 'Dumbbell Seated One-Leg Calf Raise', 'Calf Raises - With Bands', 'Single-Leg Calf Raise', 'Bodyweight Calf Raise'] },
+  core: { label: 'core', group: 'core', kind: 'isolation', choices: ['Plank', 'Hanging Leg Raise', 'Ab Crunch Machine', 'Side Plank', 'Dead Bug', 'Reverse Crunch', 'Crunches'] },
 };
 
 export interface Session { name: string; needs: Need[]; slots: string[] }

@@ -5,7 +5,7 @@
 //           public domain. Anyone is free to copy, modify, publish, use, compile, sell, or distribute this software..."
 // Usage:    node scripts/build-exercises.mjs [path/to/exercises.json]   (no path: fetches the raw GitHub URL)
 import { readFileSync, writeFileSync } from 'node:fs';
-import { JOINT_PATTERNS, LEVEL, NO_RACK, NO_SPINE, RACK, STAPLES, SUPPORTED } from './exercise-tags.mjs';
+import { JOINT_PATTERNS, LEVEL, NEEDS_BAR, NO_RACK, NO_SPINE, RACK, STAPLES, SUPPORTED } from './exercise-tags.mjs';
 
 const URL_RAW = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json';
 const OUT = new URL('../src/2-training/2.1-exercise-library/exercises.json', import.meta.url);
@@ -95,7 +95,7 @@ function tags(x) {
 const rows = raw.filter((x) => KEEP.includes(x.category) && !DROP.has(x.name)).map((x) => ({
   id: x.id, name: x.name, aliases: ALIASES[x.name] ?? [],
   primary: x.primaryMuscles, secondary: x.secondaryMuscles,
-  equipment: EQUIPMENT[x.equipment] ?? x.equipment, kind: kind(x), ...tags(x),
+  equipment: NEEDS_BAR.has(x.name) ? 'other' : EQUIPMENT[x.equipment] ?? x.equipment, kind: kind(x), ...tags(x),
 }));
 const have = new Set(rows.map((r) => r.name));
 const missing = [...Object.keys(ALIASES), ...Object.keys(STAPLES)].filter((n) => !have.has(n));
