@@ -5,7 +5,7 @@ import { WEEK, checkPlan, type Finding, type Profile, type Schedule } from '../5
 import { allocate, type Item } from './allocate';
 import { pick, type Lost } from './pick';
 import {
-  ALLOWED, BELOW, CARDIO, DELOAD, EQUIPMENT_SLOTS, FREQUENCY, LOST, MAIN_LIFTS, MESSAGE, MINIMUM, NEEDS_EQUIPMENT, OVER_TIME, REPS, REPS_NEW, REPS_TIMED, REST, REST_WHY,
+  ALLOWED, BELOW, CARDIO, DELOAD, EQUIPMENT_SLOTS, FREQUENCY, LOST, MAIN_LIFTS, MESSAGE, MINIMUM, NEEDS_EQUIPMENT, STAND_IN, OVER_TIME, REPS, REPS_NEW, REPS_TIMED, REST, REST_WHY,
   SETS, SLOTS, TEMPLATES, WARMUP_MIN, WORK_SEC, type Equipment, type Experience, type Goal, type Template,
 } from './templates';
 import { describePlan, repsLine, weeklyLine } from './why';
@@ -35,6 +35,8 @@ function fill(t: Template, r: TrainingIntake, profile: Profile, lib: Library) {
   const sessions: Sess[] = t.sessions.map((s) => ({ name: s.name, needs: s.needs, items: (ctx.session.clear(), s.slots).flatMap((id): Item[] => {
     const slot = SLOTS[id]!, { exercise, avoided, lost: cause } = pick(slot, ctx);
     if (!exercise) { lost.push({ cause: cause!, slot: id }); why.push(LOST[cause!](slot.label, s.name, { limits: ctx.limits.join(', '), equipment: r.equipment })); return []; }
+    if (exercise.note && !why.includes(`${exercise.name}: ${exercise.note}.`)) why.push(`${exercise.name}: ${exercise.note}.`);
+    if (id === 'vpull' && exercise.pattern !== 'v-pull' && !why.includes(STAND_IN)) why.push(STAND_IN);
     if (avoided) why.push(`${s.name}: ${exercise.name} instead of ${avoided.name}, to protect your ${avoided.joints!.filter((j) => ctx.limits.includes(j)).join(', ')}.`);
     const tier = slot.kind === 'isolation' ? 'isolation' : MAIN_LIFTS.has(exercise.name) ? 'main' : 'compound';
     return [{ slotId: id, exerciseId: exercise.id, name: exercise.name, group: slot.group, muscles: groupsOf(exercise), kind: slot.kind, tier, timed: exercise.kind === 'timed', need: slot.need, cap: slot.cap, sets: 3 }];

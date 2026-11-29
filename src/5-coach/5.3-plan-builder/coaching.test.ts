@@ -132,8 +132,7 @@ describe('5.3 the why lines are true', () => {
     expect(w).toMatch(/3 sessions a week: Mon, Wed, Fri\./);
     expect(w).toMatch(/Chest, back, legs and shoulders are each trained 3 times a week\./);
     const bw = run({ equipment: 'bodyweight', days: 3 }).options[0]!.why.join(' ');
-    expect(bw).toMatch(/Chest, back and legs are each trained 3 times a week\./);   // no shoulder work, so shoulders are not claimed
-    expect(bw).not.toMatch(/shoulders are each/);
+    expect(bw).toMatch(/Chest, back, legs and shoulders are each trained 3 times a week\./);   // bodyweight shoulder work (pike push-up, prone Y raise) exists since the 2.1 additions
     expect(w).toMatch(/The heavy lower-body lifts are on Mon and Fri, never on back-to-back days\./);
     expect(run({ experience: 'new', days: 3 }).options[0]!.why.join(' ')).not.toMatch(/heavy lower-body lifts/);   // no barbell lifts for a new lifter
   });
