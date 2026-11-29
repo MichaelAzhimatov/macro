@@ -12,7 +12,7 @@ export function LabsCard({ labs, today, app, onChange }: { labs: LabResult[]; to
   const [adding, setAdding] = useState(false);   // the form opens in place; Add or Cancel closes it
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
   const add = () => {
-    const r = labFromForm(f);
+    const r = labFromForm(f, today);
     const problem = 'error' in r ? r.error : app.health.addLab(r.lab).error;
     setError(problem ?? '');
     if (!problem) { setF(blankLab(today)); setAdding(false); onChange(); }

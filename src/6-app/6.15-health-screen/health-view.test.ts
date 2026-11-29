@@ -31,8 +31,8 @@ describe('6.15 vitamins and minerals', () => {
     const rows = rowsFor([day(meal('100g salmon', 210), meal('200g yogurt', 120))]);
     expect(rows).toHaveLength(14);
     const b12 = find(rows, 'b12');   // 3 µg measured, 0.8 µg estimated, of 2.4
-    expect(b12).toMatchObject({ label: 'Vitamin B12', verdict: 'Enough', range: '3–3.8 µg of 2.4', coverage: 'measured 64 % · estimated 36 % · unknown 0 %' });
-    expect(find(rows, 'vitD')).toMatchObject({ range: '11 µg of 15', coverage: 'measured 64 % · estimated 0 % · unknown 36 %' });
+    expect(b12).toMatchObject({ label: 'Vitamin B12', verdict: 'Enough', range: '3–3.8 µg of 2.4', coverage: 'from food values 64 % · estimated 36 % · unknown 0 %' });
+    expect(find(rows, 'vitD')).toMatchObject({ range: '11 µg of 15', coverage: 'from food values 64 % · estimated 0 % · unknown 36 %' });
   });
   it('lists what to confirm with the reason, and caps the list', () => {
     const rows = rowsFor([day(meal('100g salmon and 200g rice and a protein bar', 770))]);
@@ -52,7 +52,7 @@ describe('6.15 vitamins and minerals', () => {
   });
   it('puts a blood test first, and a re-test note on an old one', () => {
     const lab = (date: string): LabResult => ({ id: 'l', test: 'Vitamin D 25-OH', value: 18, unit: 'ng/mL', date, note: '' });
-    expect(find(rowsFor([day(meal('100g rice', 130))], [lab('2030-10-12')]), 'vitD')).toMatchObject({ verdict: 'Measured by blood test', lab: 'measured by blood test, 12 Oct: 18 ng/mL' });
+    expect(find(rowsFor([day(meal('100g salmon', 210))], [lab('2030-10-12')]), 'vitD')).toMatchObject({ verdict: 'Measured by blood test', range: '18 ng/mL · blood test 12 Oct', foodLine: 'from food: 11 µg of 15', lab: null });
     expect(find(rowsFor([day(meal('100g rice', 130))], [lab('2030-02-12')]), 'vitD')).toMatchObject({ verdict: "Can't tell yet", lab: 'last blood test 12 Feb 2030: 18 ng/mL, re-test suggested' });
   });
   it('carries the context line and the nutrient note', () => {
@@ -97,10 +97,12 @@ describe('6.15 forms', () => {
   });
   it('checks a lab form in plain words', () => {
     const ok = { ...blankLab(TODAY), test: 'Ferritin', value: '40.5', unit: 'ng/mL' };
-    expect(labFromForm(ok)).toEqual({ lab: { test: 'Ferritin', value: 40.5, unit: 'ng/mL', date: TODAY, note: '' } });
-    expect(labFromForm({ ...ok, test: '' })).toEqual({ error: 'Name the test.' });
-    for (const value of ['', 'abc', '-1', '1e3', '0x10']) expect(labFromForm({ ...ok, value })).toEqual({ error: 'The value must be a number.' });
-    expect(labFromForm({ ...ok, unit: ' ' })).toEqual({ error: 'Add the unit, as on the result.' });
+    expect(labFromForm(ok, TODAY)).toEqual({ lab: { test: 'Ferritin', value: 40.5, unit: 'ng/mL', date: TODAY, note: '' } });
+    expect(labFromForm({ ...ok, test: '' }, TODAY)).toEqual({ error: 'Name the test.' });
+    for (const value of ['', 'abc', '-1', '1e3', '0x10']) expect(labFromForm({ ...ok, value }, TODAY)).toEqual({ error: 'The value must be a number.' });
+    expect(labFromForm({ ...ok, unit: ' ' }, TODAY)).toEqual({ error: 'Add the unit, as on the result.' });
+    expect(labFromForm({ ...ok, date: '2030-10-21' }, TODAY)).toEqual({ error: "The date can't be in the future." });
+    expect(labFromForm({ ...ok, date: TODAY }, TODAY)).toHaveProperty('lab');   // today is fine
   });
   it('checks the context form: latitude -90 to 90, optional', () => {
     expect(contextFromForm('47.5', true)).toEqual({ context: { latitude: 47.5, vegan: true } });

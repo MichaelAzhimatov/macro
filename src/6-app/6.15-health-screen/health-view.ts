@@ -27,16 +27,18 @@ export function vitaminRows(rows: HealthRow[]) {
   return rows.map((r) => {
     const unit = MICROS[r.nutrient].unit;
     const lo = r.floor === null ? null : num(r.floor), hi = r.likely === null ? null : num(r.likely);
-    const range = lo === null || hi === null ? 'no logged days yet' : `${lo === hi ? hi : `${lo}–${hi}`} ${unit}${r.reference === null ? '' : ` of ${num(r.reference)}`}`;
+    const food = lo === null || hi === null ? 'no logged days yet' : `${lo === hi ? hi : `${lo}–${hi}`} ${unit}${r.reference === null ? '' : ` of ${num(r.reference)}`}`;
+    const blood = r.verdict === 'measured' && r.lab;   // a blood test is the headline, as typed; the food numbers become a line of their own
     const m = Math.round(r.coverage.measured * 100), e = Math.round(r.coverage.estimated * 100);
     const confirm = r.confirm.slice(0, MAX_CONFIRM).map((c) => REASON[c.reason](c.name));
     return {
       nutrient: r.nutrient, label: MICROS[r.nutrient].label, key: r.verdict,
       verdict: r.verdict === 'over-limit' && r.limitName === 'CDRR' ? 'Over the CDRR' : WORD[r.verdict],
-      range, coverage: `measured ${m} % · estimated ${e} % · unknown ${100 - m - e} %`,
+      range: blood ? `${r.lab!.text} · blood test ${r.lab!.date}` : food, foodLine: blood ? `from food: ${food}` : null,
+      coverage: `from food values ${m} % · estimated ${e} % · unknown ${100 - m - e} %`,
       confirm, moreConfirm: Math.max(0, r.confirm.length - MAX_CONFIRM),
       confirmEmpty: r.verdict === 'cant-tell' && r.likely !== null && r.confirm.length === 0 ? "logged calories don't match your foods" : null,
-      lab: r.lab ? (r.retest ? `last blood test ${r.lab.date}: ${r.lab.text}, re-test suggested` : `measured by blood test, ${r.lab.date}: ${r.lab.text}`) : null,
+      lab: r.lab && r.retest ? `last blood test ${r.lab.date}: ${r.lab.text}, re-test suggested` : null,
       context: r.context ?? null, note: r.note ?? null,
     };
   });
@@ -69,10 +71,11 @@ export const entryFromForm = (f: EntryForm): Omit<HealthEntry, 'id'> => ({
 
 export interface LabForm { test: string; value: string; unit: string; date: string; note: string }
 export const blankLab = (today: string): LabForm => ({ test: '', value: '', unit: '', date: today, note: '' });
-export function labFromForm(f: LabForm): { lab: Omit<LabResult, 'id'> } | { error: string } {
+export function labFromForm(f: LabForm, today: string): { lab: Omit<LabResult, 'id'> } | { error: string } {
   if (!f.test.trim()) return { error: 'Name the test.' };
   if (!/^\d+(\.\d+)?$/.test(f.value.trim())) return { error: 'The value must be a number.' };
   if (!f.unit.trim()) return { error: 'Add the unit, as on the result.' };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(f.date.trim()) && f.date.trim() > today) return { error: "The date can't be in the future." };
   return { lab: { test: f.test.trim(), value: Number(f.value), unit: f.unit.trim(), date: f.date.trim(), note: f.note.trim() } };
 }
 

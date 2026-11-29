@@ -4,7 +4,7 @@ import { vitaminRows } from './health-view';
 
 export type Tone = 'good' | 'low' | 'high' | 'muted';
 const BADGE: Record<Verdict, [text: string, tone: Tone, rank: number]> = {
-  'over-limit': ['Over limit', 'high', 0], 'likely-low': ['Likely low', 'low', 1], 'possibly-low': ['Possibly low', 'low', 2], measured: ['Blood test', 'good', 3],
+  'over-limit': ['Over limit', 'high', 0], 'likely-low': ['Likely low', 'low', 1], 'possibly-low': ['Possibly low', 'low', 2], measured: ['Blood test', 'muted', 3],
   enough: ['Enough', 'good', 4], 'probably-enough': ['Probably enough', 'good', 4], 'cant-be-sure': ["Can't be sure", 'muted', 5], 'cant-tell': ["Can't tell yet", 'muted', 6],
 };
 const PLAIN = {
@@ -40,7 +40,7 @@ export function vitaminView(report: HealthRow[]) {
     rows: rows.filter((r) => r.key !== 'cant-tell').map((r) => {
       const [text, tone, rank] = BADGE[r.key];
       const badge = r.key === 'over-limit' && r.verdict === 'Over the CDRR' ? 'Over CDRR' : text;
-      return { nutrient: r.nutrient, label: r.label, badge: { text: badge, tone }, range: r.range, rank, details: [r.coverage, r.lab, r.context, r.note].filter((x): x is string => !!x) };
+      return { nutrient: r.nutrient, label: r.label, badge: { text: badge, tone }, range: r.range, rank, details: [r.foodLine, r.coverage, r.lab, r.context, r.note].filter((x): x is string => !!x) };
     }).sort((a, b) => a.rank - b.rank),
     undecided: unsure.length === 0 ? null : `Can't tell yet: ${joinLabels(unsure.map((r) => r.label))}${list.length ? ' — confirm the foods above' : ''}`,
   };

@@ -65,7 +65,7 @@ describe('6.15 compact rows', () => {
     const tone = (v: Verdict) => vitaminView([row('iron', v)]).rows[0]!.badge;
     expect(tone('enough')).toEqual({ text: 'Enough', tone: 'good' });
     expect(tone('probably-enough').tone).toBe('good');
-    expect(tone('measured')).toEqual({ text: 'Blood test', tone: 'good' });
+    expect(tone('measured')).toEqual({ text: 'Blood test', tone: 'muted' });   // a lab value is never judged good or low by the app
     expect(tone('possibly-low').tone).toBe('low');
     expect(tone('likely-low')).toEqual({ text: 'Likely low', tone: 'low' });
     expect(tone('over-limit')).toEqual({ text: 'Over limit', tone: 'high' });
@@ -76,13 +76,16 @@ describe('6.15 compact rows', () => {
   });
   it('keeps the range on one line and the rest as details to expand', () => {
     const r = vitaminView([row('vitD', 'measured', { lab: { text: '18 ng/mL', date: '12 Oct', fresh: true }, context: 'Winter at your latitude.', note: 'a note' })]).rows[0]!;
-    expect(r).toMatchObject({ label: 'Vitamin D', range: '5–6 µg of 8' });
-    expect(r.details).toEqual(['measured 60 % · estimated 30 % · unknown 10 %', 'measured by blood test, 12 Oct: 18 ng/mL', 'Winter at your latitude.', 'a note']);
-    expect(vitaminView([row('iron', 'enough')]).rows[0]!.details).toEqual(['measured 60 % · estimated 30 % · unknown 10 %']);
+    expect(r).toMatchObject({ label: 'Vitamin D', range: '18 ng/mL · blood test 12 Oct' });   // the blood test is the headline, as typed
+    expect(r.details).toEqual(['from food: 5–6 µg of 8', 'from food values 60 % · estimated 30 % · unknown 10 %', 'Winter at your latitude.', 'a note']);
+    const food = vitaminView([row('iron', 'enough')]).rows[0]!;
+    expect(food.range).toBe('5–6 mg of 8');
+    expect(food.details).toEqual(['from food values 60 % · estimated 30 % · unknown 10 %']);
   });
   it('shows a re-test suggestion on an old blood test', () => {
     const r = vitaminView([row('vitD', 'enough', { retest: true, lab: { text: '18 ng/mL', date: '12 Mar 2030', fresh: false } })]).rows[0]!;
     expect(r.details[1]).toBe('last blood test 12 Mar 2030: 18 ng/mL, re-test suggested');
+    expect(r.range).toBe('5–6 µg of 8');   // the food numbers stay the headline when the test is old
   });
 });
 
