@@ -5,7 +5,7 @@ import { authorized, type Kv, type RateLimiter } from './auth';
 import type { Db } from './db';
 import { readBody } from './body';
 import { getDays, getRow, putRow, TooLargeError } from './repo';
-import { migrateDays, moveDay, daysMoved } from './migrate';
+import { migrateDays, migrationStarted, moveDay, daysMoved } from './migrate';
 import { reply } from './reply';
 import { rowsRoute } from './rows-route';
 
@@ -108,6 +108,6 @@ async function route(request: Request, db: Db, env: DataEnv, lists: ListValidato
   if ((create && current) || (ifMatch && ifMatch !== current?.updated_at)) return reply({ error: 'changed since you read it', current: current ?? null }, 412, cors);
   const updated_at = await putRow(db, t.kind, t.key, r.value, current?.updated_at ?? null);
   if (!updated_at) return reply({ error: 'changed since you read it', current: (await getRow(db, t.kind, t.key)) ?? null }, 412, cors);
-  if (t.kind === 'day' && (await getRow(db, 'meta', 'migrate-cursor'))) await moveDay(db, r.value as never);   // a migration is under way: this day must not be missed
+  if (t.kind === 'day' && (await migrationStarted(db))) await moveDay(db, r.value as never);   // a migration has begun: an old-style save always also goes to the rows
   return reply({ updated_at, warnings: r.errors }, 200, cors);
 }

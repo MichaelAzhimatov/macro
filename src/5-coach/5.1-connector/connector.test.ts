@@ -73,6 +73,15 @@ it('closers returns options built from foods in the table', async () => {
   expect((await tool('closers')).isError).toBe(true);
 });
 
+it('says so, and stores nothing, when the row tables refuse what a tool built', async () => {
+  await tool('add_food', { food: { key: 'gold', per: 'g', macros: { cal: 1000, protein: 0, carb: 0, fat: 0, sugar: 0, fiber: 0 }, source: 'label' } });
+  const r = await tool('log_meal', { text: '5000g gold' });   // 5,000,000 cal: over what a meal row may hold
+  expect(r.isError).toBe(true);
+  expect(r.data.error).toMatch(/not saved: bad cal/);
+  expect((await dayView(db, '2026-11-28')).meals).toEqual([]);
+  expect((await tool('log_weight', { lb: 40 })).isError).toBe(true);
+});
+
 it('log_weight validates and stores', async () => {
   expect((await tool('log_weight', { lb: 'heavy' })).isError).toBe(true);
   expect((await tool('log_weight', { lb: 180.5 })).data.weight).toEqual({ lb: 180.5, at: '09:05' });

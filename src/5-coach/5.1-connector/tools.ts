@@ -109,7 +109,7 @@ export const TOOLS: Tool[] = [
     inputSchema: { type: 'object', properties: { lb: { type: 'number' }, at: { type: 'string' } }, required: ['lb'] },
     async run(a, c) {
       const lb = a.lb;
-      if (typeof lb !== 'number' || !Number.isFinite(lb) || lb < 30 || lb > 700) throw new ToolError('lb must be a number from 30 to 700');
+      if (typeof lb !== 'number' || !Number.isFinite(lb) || lb < 50 || lb > 700) throw new ToolError('lb must be a number from 50 to 700');
       const weight = { lb, at: optTime(a, c) };
       await modifyDay(c, (d) => { d.weight = weight; });
       return { date: c.date, weight };

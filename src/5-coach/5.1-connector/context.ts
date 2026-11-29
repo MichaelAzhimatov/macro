@@ -41,7 +41,10 @@ export async function modifyDay(db: Db, date: string, change: (d: Day) => void):
   change(day);
   const changed = diffDay(day, stored);
   try {
-    for (const t of TABLES) if (changed[t].length) await putRows(db, t, changed[t]);
+    for (const t of TABLES) {
+      const { rejected } = changed[t].length ? await putRows(db, t, changed[t]) : { rejected: [] };
+      if (rejected.length) throw new ToolError(`not saved: ${rejected[0]!.reason}`, { rejected });   // the tables refused a row: say so, never drop it silently
+    }
   } catch (e) {
     if (e instanceof MergeConflictError) throw new ToolError('not saved: the log kept changing under me, try again');
     throw e;

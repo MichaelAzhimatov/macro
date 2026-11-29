@@ -1,5 +1,5 @@
 // 0.4 sync-server — row tables: the server merges every row it is sent with the one it holds (0.2's pickRow) and numbers each change
-import { dayOfRows, emptyRows, pickRow, TABLES, type Row, type Rows, type Table } from '../0.2-storage-sync';
+import { dayOfRows, emptyRows, pickRow, TABLES, validateRow, type Row, type Rows, type Table } from '../0.2-storage-sync';
 import { canon } from '../0.2-storage-sync';
 import type { Day } from '../0.1-data-model';
 import type { Db, Statement } from './db';
@@ -22,6 +22,8 @@ async function load(db: Db, table: Table, ids: string[]): Promise<Map<string, { 
 }
 export const getRows = async (db: Db, table: Table, ids: string[]) => new Map([...(await load(db, table, ids))].map(([id, x]) => [id, x.row]));
 
+export interface Rejected { id: string; reason: string }
+
 /** Too many writers on the same rows at once: nothing was lost, the caller may simply try again. */
 export class MergeConflictError extends Error {
   constructor() { super('could not merge: too many concurrent changes'); }
@@ -38,11 +40,14 @@ function write(table: Table, row: Row, old: string | null): Statement[] {
 }
 
 /**
- * Merge `rows` into the table by pickRow. A row that changes the stored one is numbered with the next position in the user's change order;
- * one that changes nothing is not. A row that lost a race (someone changed it between the read and the write) is merged again.
+ * Merge `rows` into the table by pickRow. Each row is first checked by 0.2's validator for the table (unknown fields dropped); a row that
+ * fails goes to `rejected` and the rest are stored. A row that changes the stored one is numbered with the next position in the user's
+ * change order; one that changes nothing is not. A row that lost a race (changed between the read and the write) is merged again.
  */
-export async function putRows(db: Db, table: Table, rows: Row[]): Promise<number> {
-  let todo = [...new Map(rows.map((r) => [r.id, r])).values()];   // a repeated id inside one request: the later one
+export async function putRows(db: Db, table: Table, rows: Row[]): Promise<{ seq: number; rejected: Rejected[] }> {
+  const rejected: Rejected[] = [], valid: Row[] = [];
+  for (const r of rows) { const v = validateRow(table, r); if ('reason' in v) rejected.push({ id: r.id, reason: v.reason }); else valid.push(v.row); }
+  let todo = [...new Map(valid.map((r) => [r.id, r])).values()];   // a repeated id inside one request: the later one
   for (let attempt = 0; attempt < 4 && todo.length; attempt++) {
     const have = await load(db, table, todo.map((r) => r.id));
     const writes: { row: Row; stmts: Statement[] }[] = [];
@@ -55,15 +60,18 @@ export async function putRows(db: Db, table: Table, rows: Row[]): Promise<number
     todo = writes.filter((_, i) => results[i * 2 + 1]!.length === 0).map((w) => w.row);   // empty result: the compare-and-swap failed, merge again
   }
   if (todo.length) throw new MergeConflictError();
-  return (await db.all<{ seq: number }>('select seq from counters where user = ?', [USER]))[0]?.seq ?? 0;
+  return { seq: (await db.all<{ seq: number }>('select seq from counters where user = ?', [USER]))[0]?.seq ?? 0, rejected };
 }
 
-/** Changes after `since`, oldest first, one page. `seq` is where to continue: the page's last number, or the current position when it is the end. */
-export async function rowsSince(db: Db, table: Table, since: number, limit: number): Promise<{ rows: Row[]; seq: number; more: boolean }> {
+/** Changes after `since`, oldest first, one page of at most `limit` rows and about `maxBytes` of row data (never fewer than one row). `seq` is where to continue:
+ *  the page's last number, or the current position when it is the end. */
+export async function rowsSince(db: Db, table: Table, since: number, limit: number, maxBytes = 1_000_000): Promise<{ rows: Row[]; seq: number; more: boolean }> {
   const top = (await db.all<{ seq: number }>('select seq from counters where user = ?', [USER]))[0]?.seq ?? 0;   // read first: everything up to it is committed
   const got = await db.all<{ data: string; seq: number }>(`select data, seq from ${table} where user = ? and seq > ? and seq <= ? order by seq limit ?`, [USER, since, top, limit + 1]);
-  const page = got.slice(0, limit);
-  return { rows: page.map((r) => parse(r.data)), seq: got.length > limit ? page[page.length - 1]!.seq : top, more: got.length > limit };
+  let size = 0, n = 0;
+  while (n < Math.min(got.length, limit) && (n === 0 || size + got[n]!.data.length <= maxBytes)) size += got[n++]!.data.length;
+  const more = got.length > n;
+  return { rows: got.slice(0, n).map((r) => parse(r.data)), seq: more ? got[n - 1]!.seq : top, more };
 }
 
 /** Every row of every table dated from..to, grouped by date: what the Day view is built from. */

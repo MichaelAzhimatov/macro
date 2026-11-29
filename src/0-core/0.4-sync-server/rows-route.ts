@@ -1,9 +1,9 @@
 // 0.4 sync-server — GET/PUT /api/data/rows/<table>: read changes after a cursor, merge rows in (validated like every other endpoint)
-import { isRow } from '../0.2-storage-sync';
+import { isRow, type Row } from '../0.2-storage-sync';
 import { readBody } from './body';
 import type { Db } from './db';
 import { reply } from './reply';
-import { isTable, MAX_ID, MAX_ROW, MAX_ROWS, putRows, rowsSince } from './rows';
+import { isTable, MAX_ID, MAX_ROW, MAX_ROWS, putRows, rowsSince, type Rejected } from './rows';
 
 const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
 
@@ -23,8 +23,15 @@ export async function rowsRoute(request: Request, url: URL, seg: string[], db: D
   const rows = (body as { rows?: unknown } | null)?.rows;
   if (typeof body !== 'object' || body === null || !Array.isArray(rows)) return reply({ error: 'unreadable', problems: ['expected {rows: [...]}'] }, 422, cors);
   if (rows.length > MAX_ROWS) return reply({ error: 'too many rows in one request' }, 413, cors);
-  const bad = rows.findIndex((r) => !isRow(r) || r.id.length > MAX_ID || (r.deleted !== undefined && r.deleted !== true) || r.rev > 2_000_000_000);
-  if (bad >= 0) return reply({ error: 'unreadable', problems: [`row ${bad + 1} is not a valid row`] }, 422, cors);
-  if (rows.some((r) => bytes(r) > MAX_ROW)) return reply({ error: 'a row is over 20 KB' }, 413, cors);
-  return reply({ seq: await putRows(db, table, rows) }, 200, cors);
+  // only the body itself can make the whole request fail; a bad row is named and skipped, the others are stored
+  const rejected: Rejected[] = [], good: Row[] = [];
+  rows.forEach((r, i) => {
+    const id = typeof r?.id === 'string' ? r.id : `#${i + 1}`;
+    if (!isRow(r)) rejected.push({ id, reason: 'not a row (id, date and rev are required)' });
+    else if (r.id.length > MAX_ID) rejected.push({ id, reason: `id is longer than ${MAX_ID} characters` });
+    else if (bytes(r) > MAX_ROW) rejected.push({ id, reason: 'row over 20 KB' });
+    else good.push(r);
+  });
+  const done = await putRows(db, table, good);
+  return reply({ seq: done.seq, rejected: [...rejected, ...done.rejected] }, 200, cors);
 }

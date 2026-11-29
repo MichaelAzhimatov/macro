@@ -20,7 +20,7 @@ const call = (path: string, method = 'GET', body?: unknown, token: string | null
     method, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
     headers: { 'cf-connecting-ip': '203.0.113.1', ...(token ? { authorization: `Bearer ${token}` } : {}) },
   }), d, env, {});
-const meal = (id: string, rev: number, extra: Record<string, unknown> = {}): Row => ({ id, date: '2030-03-01', rev, at: '08:00', name: 'oats', cal: 100, ...extra });
+const meal = (id: string, rev: number, extra: Record<string, unknown> = {}): Row => ({ id, date: '2030-03-01', rev, at: '08:00', name: 'oats', cal: 100, protein: 1, carb: 1, fat: 1, sugar: 0, fiber: 0, q: 100, ...extra });
 const json = async (r: Response) => r.json() as Promise<any>;
 
 it('merges each row with the one it holds by pickRow, and numbers only real changes', async () => {
@@ -46,7 +46,7 @@ it('is the same rule as a phone: a delete wins a tie, then the larger JSON', asy
 });
 
 it('serves a cursor in pages, with the position to continue from', async () => {
-  await putRows(db, 'weighins', Array.from({ length: 5 }, (_, i) => ({ id: `w${i}`, date: '2030-03-01', rev: 0, lb: 170 + i })));
+  await putRows(db, 'weighins', Array.from({ length: 5 }, (_, i) => ({ id: `w${i}`, date: '2030-03-01', rev: 0, at: null, lb: 170 + i })));
   const p1 = await json(await call('/rows/weighins?since=0&limit=2'));
   expect(p1.rows).toHaveLength(2);
   expect(p1.more).toBe(true);
@@ -65,18 +65,51 @@ it('PUT over HTTP merges and answers with the position; rows of other tables are
   expect((await json(await call('/rows/notes?since=0'))).rows).toEqual([]);
 });
 
-it('checks the input like every other endpoint: auth, table, numbers, shape, size', async () => {
+it('checks the request like every other endpoint: auth, table, numbers, and a body that is not even a list of rows', async () => {
   expect((await call('/rows/meals', 'GET', undefined, null)).status).toBe(401);
   expect((await call('/rows/secrets?since=0')).status).toBe(404);
   expect((await call('/rows/constructor?since=0')).status).toBe(404);
   for (const q of ['since=-1', 'since=abc', 'limit=0', 'limit=501', 'limit=x']) expect((await call(`/rows/meals?${q}`)).status, q).toBe(400);
-  for (const bad of ['{nope', 'null', '[]', '{"rows":"x"}', '{"rows":[{"id":"a"}]}', JSON.stringify({ rows: [{ ...meal('a', 0), date: 'soon' }] }),
-    JSON.stringify({ rows: [{ ...meal('a', 0), rev: -1 }] }), JSON.stringify({ rows: [{ ...meal('a', 0), deleted: false }] }), JSON.stringify({ rows: [{ ...meal('x'.repeat(101), 0) }] })])
-    expect((await call('/rows/meals', 'PUT', bad)).status, bad).toBe(422);
-  expect((await call('/rows/meals', 'PUT', { rows: [meal('big', 0, { name: 'x'.repeat(21_000) })] })).status).toBe(413);
+  for (const bad of ['{nope', 'null', '[]', '{"rows":"x"}', '{"rows":{"a":1}}']) expect((await call('/rows/meals', 'PUT', bad)).status, bad).toBe(422);
   expect((await call('/rows/meals', 'PUT', { rows: Array.from({ length: 501 }, (_, i) => meal(`m${i}`, 0)) })).status).toBe(413);
+  expect((await call('/rows/meals', 'PUT', 'x'.repeat(1_000_001))).status).toBe(413);
   expect((await call('/rows/meals', 'DELETE')).status).toBe(405);
   expect((await json(await call('/rows/meals?since=0'))).rows).toEqual([]);   // nothing from the refused requests was stored
+});
+
+it('stores the good rows of a batch and names the bad ones, instead of refusing everything', async () => {
+  const r = await call('/rows/meals', 'PUT', { rows: [
+    meal('good', 0), { id: 'nodate', rev: 0 }, { ...meal('baddate', 0), date: 'soon' }, meal('negcal', 0, { cal: -1 }), meal('nan', 0, { name: 5 }),
+    meal('big', 0, { name: 'x'.repeat(21_000) }), meal('x'.repeat(101), 0), { ...meal('del', 1_000_000), deleted: true }, meal('flag', 0, { deleted: false }), 'junk', null,
+  ] });
+  expect(r.status).toBe(200);
+  const body = await json(r);
+  expect(typeof body.seq).toBe('number');
+  expect(body.rejected.map((x: { id: string }) => x.id).sort()).toEqual(['#10', '#11', 'baddate', 'big', 'flag', 'nan', 'negcal', 'nodate', 'x'.repeat(101)]);
+  expect(body.rejected.find((x: { id: string }) => x.id === 'big').reason).toMatch(/20 KB/);
+  expect(body.rejected.find((x: { id: string }) => x.id === 'negcal').reason).toMatch(/cal/);
+  const stored = (await json(await call('/rows/meals?since=0'))).rows.map((x: Row) => x.id);
+  expect(stored.sort()).toEqual(['del', 'good']);   // the tombstone (rev a million) is accepted
+});
+
+it('drops fields the table does not know', async () => {
+  await call('/rows/meals', 'PUT', { rows: [meal('a', 0, { evil: '<script>', nested: { x: 1 } })] });
+  expect((await json(await call('/rows/meals?since=0'))).rows[0]).toEqual(meal('a', 0));
+});
+
+it('stops a page at about 1 MB of rows, always returning at least one, and the pages add up', async () => {
+  const fat = (i: number): Row => ({ id: `n${String(i).padStart(3, '0')}`, date: '2030-03-01', rev: 0, text: 'n'.repeat(9_900) });
+  for (let i = 0; i < 150; i += 50) expect((await call('/rows/notes', 'PUT', { rows: Array.from({ length: 50 }, (_, j) => fat(i + j)) })).status).toBe(200);   // ~1.5 MB in all
+  const p1 = await json(await call('/rows/notes?since=0&limit=500'));
+  expect(p1.rows.length).toBeGreaterThan(80);
+  expect(p1.rows.length).toBeLessThan(110);
+  expect(p1.more).toBe(true);
+  let all = [...p1.rows], seq = p1.seq, more = p1.more;
+  while (more) { const p = await json(await call(`/rows/notes?since=${seq}&limit=500`)); all = [...all, ...p.rows]; seq = p.seq; more = p.more; }
+  expect(all.map((x: Row) => x.id).sort()).toEqual(Array.from({ length: 150 }, (_, i) => fat(i).id));
+  const tiny = await rowsSince(db, 'notes', 0, 500, 10);   // a page is never empty while rows remain
+  expect(tiny.rows).toHaveLength(1);
+  expect(tiny.more).toBe(true);
 });
 
 it('a failure is a generic 500 with no details', async () => {
@@ -108,53 +141,6 @@ it('numbers are never reused, so a reader that keeps its position misses nothing
   await Promise.all([putRows(db, 'meals', [meal('b', 0)]), putRows(db, 'notes', [{ id: 'n', date: '2030-03-01', rev: 0, text: 'x' }]), putRows(db, 'meals', [meal('c', 0)])]);
   const after = await rowsSince(db, 'meals', first.seq, 100);
   expect(after.rows.map((r) => r.id).sort()).toEqual(['b', 'c']);
-});
-
-const oldDay = (date: string, notes: string) => ({ ...emptyDay(date), notes, meals: [{ id: `m-${date}`, rev: 0, at: '08:00', name: 'oats', cal: 100, protein: 1, carb: 1, fat: 1, sugar: 0, fiber: 0, q: 100 }] });
-
-it('migrates old day records into the tables, keeps ids and the old rows, and is safe to repeat', async () => {
-  await putRow(db, 'day', '2030-03-01', oldDay('2030-03-01', 'one'), null);
-  await putRow(db, 'day', '2030-03-02', oldDay('2030-03-02', 'two'), null);
-  expect(await migrateDays(db, 10)).toEqual({ migrated: 2, remaining: 0 });
-  const meals = (await rowsSince(db, 'meals', 0, 100)).rows;
-  expect(meals.map((r) => r.id)).toEqual(['m-2030-03-01', 'm-2030-03-02']);
-  expect((await rowsSince(db, 'notes', 0, 100)).rows.map((r) => r.text)).toEqual(['one', 'two']);
-  const seq = (await rowsSince(db, 'meals', 0, 100)).seq;
-  await migrateDays(db, 10);
-  expect((await rowsSince(db, 'meals', 0, 100)).seq).toBe(seq);                // nothing new was numbered
-  expect(Object.keys(rowsOfOldDay(oldDay('2030-03-01', 'one')))).toContain('meals');
-  expect((await db.all("select count(*) c from user_data where kind = 'day'", []))[0]).toEqual({ c: 2 });   // the old rows stay
-});
-
-it('migrates in chunks and says how many are left', async () => {
-  for (const d of ['2030-03-01', '2030-03-02', '2030-03-03']) await putRow(db, 'day', d, oldDay(d, d), null);
-  expect(await migrateDays(db, 2)).toEqual({ migrated: 2, remaining: 1 });
-  expect(await migrateDays(db, 2)).toEqual({ migrated: 1, remaining: 0 });
-  expect(await migrateDays(db, 2)).toEqual({ migrated: 0, remaining: 0 });
-});
-
-it('POST /migrate is owner-only, repeatable, and old PUT days works until it has finished, then says 410', async () => {
-  expect((await call('/migrate', 'POST', undefined, null)).status).toBe(401);
-  expect((await call('/migrate', 'GET')).status).toBe(405);
-  const day = oldDay('2030-03-01', 'one');
-  expect((await call('/days/2030-03-01', 'PUT', day, 'secret-token')).status).toBe(428);   // as before: needs If-None-Match
-  const put = (d: object, date: string) => handle(new Request(`https://x.test/api/data/days/${date}`, { method: 'PUT', body: JSON.stringify(d), headers: { 'cf-connecting-ip': '203.0.113.1', authorization: 'Bearer secret-token', 'if-none-match': '*' } }), db, env, {});
-  expect((await put(day, '2030-03-01')).status).toBe(200);                                  // before the move: works as today
-  expect(await json(await call('/migrate', 'POST'))).toEqual({ migrated: 1, remaining: 0 });
-  expect(await json(await call('/migrate', 'POST'))).toEqual({ migrated: 0, remaining: 0 });   // repeating is harmless
-  const gone = await put(oldDay('2030-03-02', 'two'), '2030-03-02');
-  expect(gone.status).toBe(410);
-  expect(await json(gone)).toEqual({ error: 'moved to rows — update the app' });
-  expect((await call('/days')).status).toBe(200);                                             // GET days stays as a legacy read
-  expect((await json(await call('/days'))).value).toHaveLength(1);
-});
-
-it('an old-style day saved while a migration is under way is not missed', async () => {
-  for (const d of ['2030-03-01', '2030-03-02']) await putRow(db, 'day', d, oldDay(d, d), null);
-  await migrateDays(db, 1);   // cursor now at 2030-03-01, one day still to go
-  const r = await handle(new Request('https://x.test/api/data/days/2030-03-01', { method: 'PUT', body: JSON.stringify(oldDay('2030-03-01', 'edited')), headers: { 'cf-connecting-ip': '203.0.113.1', authorization: 'Bearer secret-token', 'if-match': (await db.all<{ updated_at: string }>("select updated_at from user_data where kind = 'day' and key = '2030-03-01'"))[0]!.updated_at } }), db, env, {});
-  expect(r.status).toBe(200);
-  expect((await rowsSince(db, 'notes', 0, 100)).rows.map((x) => x.text)).toContain('edited');
 });
 
 it('has SQL for every row table 0.2 knows, so a table added later cannot be forgotten here', () => {

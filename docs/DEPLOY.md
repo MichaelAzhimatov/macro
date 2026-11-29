@@ -55,3 +55,23 @@ Notes: the connector is stateless and has no UI; a meal logged here appears on t
 ## Moving an existing log to row tables (storage v2)
 After deploying the new Worker, run the one-off move once per database, repeating until `remaining` is 0:
 `curl -X POST -H "Authorization: Bearer <token>" https://<worker>/api/data/migrate` returns `{"migrated":N,"remaining":M}`. It is safe to repeat; the old day records are kept. When it reports 0 remaining, old apps that still PUT whole days get `410 moved to rows — update the app`.
+
+## Verify on real D1 once, before trusting the row tables
+The row merge relies on four D1 behaviours. They hold on node:sqlite (the tests), but check them on the real database with throw-away `probe_*` tables.
+Run each from the repo root; `DB` is your user-data database name. Clean up at the end.
+
+1. **A batch is one transaction and rolls back as a whole.**
+   `npx wrangler d1 execute DB --remote --command "create table probe_a (id text primary key)"`, then
+   `npx wrangler d1 execute DB --remote --command "insert into probe_a values ('x'); insert into probe_a values ('x');"` (the second must fail), then
+   `npx wrangler d1 execute DB --remote --command "select count(*) c from probe_a"`. Expect **0**. A 1 means statements commit one by one: do not deploy.
+2. **RETURNING in a batch is empty on a conflict or when nothing matched** (the compare-and-swap relies on it).
+   `npx wrangler d1 execute DB --remote --json --command "create table probe_b (id text primary key, v int); insert into probe_b values ('a', 1); insert into probe_b values ('a', 2) on conflict (id) do nothing returning id; update probe_b set v = 9 where id = 'zzz' returning id;"`
+   Expect the last two statements' `results` to be `[]`.
+3. **The scalar subquery sees the counter bump made earlier in the same batch.**
+   `npx wrangler d1 execute DB --remote --command "create table probe_c (user text primary key, seq int); create table probe_w (id text primary key, seq int)"`, then run twice, changing `'a'` to `'b'` the second time:
+   `npx wrangler d1 execute DB --remote --command "insert into probe_c (user, seq) values ('u', 1) on conflict (user) do update set seq = seq + 1; insert into probe_w values ('a', (select seq from probe_c where user = 'u'));"`
+   then `select * from probe_w`. Expect seq **1** for `a` and **2** for `b`.
+4. **No read replicas for this database** (a replica could serve an older counter than the rows). `npx wrangler d1 info DB --json`: read replication must be off or absent (also check the dashboard setting).
+
+Clean up: `npx wrangler d1 execute DB --remote --command "drop table probe_a; drop table probe_b; drop table probe_c; drop table probe_w"`.
+
