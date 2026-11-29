@@ -8,8 +8,9 @@ import { getDays, getRow, putRow, TooLargeError } from './repo';
 import { migrateDays, migrationStarted, moveDay, daysMoved } from './migrate';
 import { reply } from './reply';
 import { rowsRoute } from './rows-route';
+import { runProbe } from './probe';
 
-export interface DataEnv { OWNER_TOKEN?: string; APP_ORIGIN?: string; RL_AUTH?: RateLimiter; OAUTH_KV?: Kv }
+export interface DataEnv { OWNER_TOKEN?: string; APP_ORIGIN?: string; RL_AUTH?: RateLimiter; OAUTH_KV?: Kv; PROBE?: string }
 /** One validator per list name, injected so core never imports feature blocks. */
 export type ListValidators = Record<string, (raw: unknown) => { items: unknown[]; errors: string[] }>;
 /** Reads one parsed PUT body into a clean value; `value: null` means "refuse". */
@@ -74,6 +75,9 @@ async function route(request: Request, db: Db, env: DataEnv, lists: ListValidato
   if (!url.pathname.startsWith('/api/data')) return reply({ error: 'not found' }, 404, cors);
 
   if (seg[0] === 'rows') return rowsRoute(request, url, seg, db, cors);
+  if (seg[0] === '_probe' && seg.length === 1 && env.PROBE === '1') {   // throw-away: after the token and rate limit above; off unless PROBE=1 is set
+    return request.method === 'POST' ? reply(await runProbe(db), 200, cors) : reply({ error: 'method not allowed' }, 405, { ...cors, allow: 'POST' });
+  }
   if (seg[0] === 'migrate' && seg.length === 1) {   // one-off: old day records into the row tables, in chunks; repeat until remaining is 0
     return request.method === 'POST' ? reply(await migrateDays(db, 100), 200, cors) : reply({ error: 'method not allowed' }, 405, { ...cors, allow: 'POST' });
   }
