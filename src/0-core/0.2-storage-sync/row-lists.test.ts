@@ -69,7 +69,10 @@ describe('edits are per item: stamped, tombstoned, mergeable', () => {
     expect(s.dirty()).toEqual({});
     const r = routine('r1', 2); r.exercises[1]!.sets = 5;
     s.saveList('routines', [r], pass);
-    expect(Object.keys(s.dirty())).toEqual([`routine_exercises:r1#2@${OWNED_DATE}`]);
+    const [key] = Object.keys(s.dirty());
+    expect(Object.keys(s.dirty())).toHaveLength(1);
+    expect(key).toMatch(/^routine_exercises:r1#.+@2000-01-01$/);
+    expect(s.getRow('routine_exercises', OWNED_DATE, key!.slice('routine_exercises:'.length, -'@2000-01-01'.length))).toMatchObject({ sets: 5 });
   });
   it('two phones editing different items of one list both keep their edit; a delete on one wins over no edit on the other', () => {
     const [, a] = pair(), [, c] = pair();

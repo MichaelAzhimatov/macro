@@ -54,3 +54,72 @@ describe('order is kept where it matters, without touching the others', () => {
   });
 });
 
+
+const h = (id: string, over: Record<string, unknown> = {}) => ({ id, kind: 'injury', title: id, status: 'active', start: '2030-01-01', notes: '', ...over });
+const ids = (s: ReturnType<typeof localStore>, name = 'health') => s.loadList(name, pass).map((x) => (x as { id: string }).id).join();
+
+describe('the protection lasts as long as the copy does', () => {
+  it('saving the same old copy again still neither brings back the deleted row nor deletes the one added elsewhere', () => {
+    const b = memoryBackend(), A = localStore(b), B = localStore(b);
+    A.saveList('health', [h('x'), h('y')], pass);
+    const old = A.loadList('health', pass); B.loadList('health', pass);
+    B.saveList('health', [h('y'), h('z')], pass);                 // B deletes x, adds z
+    A.saveList('health', [...old, h('w')], pass);
+    expect(ids(localStore(b))).toBe('w,y,z');
+    A.saveList('health', [...old, h('w'), h('v')], pass);         // the same old copy, once more
+    expect(ids(localStore(b))).toBe('v,w,y,z');
+    A.saveList('health', [...old, h('w'), h('v'), h('u')], pass);
+    expect(ids(localStore(b))).toBe('u,v,w,y,z');
+  });
+  it('a copy that never loaded the list only adds and changes: nothing is deleted', () => {
+    const b = memoryBackend();
+    localStore(b).saveList('health', [h('x'), h('y')], pass);
+    const fresh = localStore(b);
+    fresh.saveList('health', [h('n'), h('x', { title: 'changed' })], pass);
+    expect(ids(localStore(b))).toBe('n,x,y');
+    expect(localStore(b).loadList('health', pass)).toContainEqual(h('x', { title: 'changed' }));
+    fresh.saveList('health', [h('n')], pass);                      // x was sent last time, so now it is the copy's to delete; y never was
+    expect(ids(localStore(b))).toBe('n,y');
+  });
+});
+
+describe('what was never shown is never deleted', () => {
+  it('a routine whose exercise rows have not arrived yet is not deleted by saving the list', () => {
+    const [, s] = pair();
+    s.absorbRows('routines', [{ id: 'R', date: OWNED_DATE, rev: 0, name: 'Push', pos: 1 }]);   // the routine row came first, its exercises are still on the way
+    s.saveList('routines', [routine('Q', 1)], pass);                                          // (the list shows only Q)
+    expect(s.getRow('routines', OWNED_DATE, 'R')).not.toHaveProperty('deleted');
+    s.loadList('routines', pass);
+    s.saveList('routines', [routine('Q', 1), routine('P', 1)], pass);
+    expect(s.getRow('routines', OWNED_DATE, 'R')).not.toHaveProperty('deleted');
+  });
+});
+
+describe('two phones changing different exercises of one routine keep both changes', () => {
+  const rowsOf = (b: ReturnType<typeof memoryBackend>) => b.keys!().flatMap((k) => { const m = /^macro\.v2\.([a-z_]+)\.\d{4}-\d{2}-\d{2}$/.exec(k); return m ? [[m[1]!, JSON.parse(b.getItem(k)!)] as const] : []; });
+  const exchange = (x: [ReturnType<typeof localStore>, ReturnType<typeof memoryBackend>], y: [ReturnType<typeof localStore>, ReturnType<typeof memoryBackend>]) => {
+    const rx = rowsOf(x[1]), ry = rowsOf(y[1]);
+    for (const [t, rows] of ry) x[0].absorbRows(t as never, rows); for (const [t, rows] of rx) y[0].absorbRows(t as never, rows);
+  };
+  it('one removes the first exercise, the other changes the last: neither is lost', () => {
+    const ab = memoryBackend(), bb = memoryBackend(), A = localStore(ab), B = localStore(bb);
+    const ex = (name: string, sets = 3) => ({ exerciseId: name, sets, reps: 5, restSec: 60 });
+    A.saveList('routines', [{ id: 'R', name: 'A', exercises: [ex('squat'), ex('bench'), ex('row')] }], pass);
+    exchange([A, ab], [B, bb]);
+    const ra = A.loadList('routines', pass)[0] as { exercises: ReturnType<typeof ex>[] };
+    A.saveList('routines', [{ id: 'R', name: 'A', exercises: ra.exercises.slice(1) }], pass);                                   // A removes squat
+    const rb = B.loadList('routines', pass)[0] as { exercises: ReturnType<typeof ex>[] };
+    B.saveList('routines', [{ id: 'R', name: 'A', exercises: rb.exercises.map((e) => (e.exerciseId === 'row' ? ex('row', 5) : e)) }], pass);   // B: row to 5 sets
+    exchange([A, ab], [B, bb]);
+    for (const s of [A, B]) expect((s.loadList('routines', pass)[0] as { exercises: { exerciseId: string; sets: number }[] }).exercises.map((e) => `${e.exerciseId}x${e.sets}`)).toEqual(['benchx3', 'rowx5']);
+  });
+  it('the one-off move gives the same row ids on every phone, so two phones moving one old blob do not double the exercises', () => {
+    const blob = JSON.stringify([{ id: 'R', name: 'A', exercises: [{ exerciseId: 'a', sets: 1, reps: 5, restSec: 60 }, { exerciseId: 'b', sets: 1, reps: 5, restSec: 60 }] }]);
+    const ab = memoryBackend(), bb = memoryBackend();
+    ab.setItem('macro.v1.routines', blob); bb.setItem('macro.v1.routines', blob);
+    const A = localStore(ab), B = localStore(bb);
+    A.loadList('routines', pass); B.loadList('routines', pass);
+    exchange([A, ab], [B, bb]);
+    for (const s of [A, B]) expect((s.loadList('routines', pass)[0] as { exercises: unknown[] }).exercises).toHaveLength(2);
+  });
+});
