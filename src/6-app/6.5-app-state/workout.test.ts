@@ -108,6 +108,17 @@ describe('6.5 merging workouts and validating a stored session', () => {
     expect(r.day.training.map((t) => t.exercise)).toEqual(['Row', 'Squat']);
   });
 
+  it('reads an older stored warm-up flag as type w, and drops a bad type or RPE but keeps the set', () => {
+    const base = { name: 'x', startedAt: '2026-01-05T18:00:00.000Z', exercises: [{ exerciseId: 'a', name: 'A', target: { sets: 1, reps: 5, restSec: 60 },
+      sets: [{ weight: 45, reps: 5, done: true, warmup: true }, { weight: 1, reps: 1, done: false, t: 'x', rpe: 4 }, { weight: 1, reps: 1, done: false, t: 'd', rpe: 8 }] }] };
+    const r = validateSession([base]);
+    const sets = r.items[0]!.exercises[0]!.sets;
+    expect(sets[0]).toEqual({ weight: 45, reps: 5, done: true, t: 'w' });
+    expect(sets[1]).toEqual({ weight: 1, reps: 1, done: false });
+    expect(sets[2]).toMatchObject({ t: 'd', rpe: 8 });
+    expect(r.errors).toHaveLength(2);
+  });
+
   it('rejects malformed stored sessions', () => {
     expect(validateSession([{ name: 'x' }]).items).toEqual([]);
     expect(validateSession([{ name: 'x', startedAt: 'nope', exercises: [] }]).errors).toHaveLength(1);

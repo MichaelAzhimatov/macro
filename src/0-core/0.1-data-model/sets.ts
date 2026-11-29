@@ -10,5 +10,5 @@ export const isWarmup = (s: SetEntry): boolean => s[3]?.t === 'w';
 /** The sets that count toward volume, records, hints and charts: warm-ups never do. Drop and failure sets are real work and stay. */
 export const workingSets = (sets: SetEntry[]): SetEntry[] => sets.filter((s) => !isWarmup(s));
 
-/** A set tuple; the 4th item only when there is a type or RPE to carry. */
-export const makeSet = (weight: number, reps: number, id?: string, extra?: SetExtra): SetEntry => (extra && (extra.t || extra.rpe !== undefined) ? [weight, reps, id, extra] : [weight, reps, id]);
+/** A set tuple; the id and the 4th item only when there is something to carry. */
+export const makeSet = (weight: number, reps: number, id?: string, extra?: SetExtra): SetEntry => (extra && (extra.t || extra.rpe !== undefined) ? [weight, reps, id, extra] : id !== undefined ? [weight, reps, id] : [weight, reps]);

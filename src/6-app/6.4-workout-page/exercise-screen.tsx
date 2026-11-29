@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Library } from '../../2-training/2.1-exercise-library/index';
 import {
-  addSet, completeSet, currentPosition, editSet, moveExercise, restFor, skipExercise, supersetNext, uncompleteSet, type Session,
+  addSet, completeSet, currentPosition, editSet, moveExercise, nextSetType, restFor, setRpe, setType, skipExercise, supersetNext, uncompleteSet, type Session,
 } from '../../2-training/2.3-live-session/index';
 import { unlockAudio } from '../../2-training/2.4-rest-timer/index';
 import type { Day } from '../../0-core/0.1-data-model/index';
@@ -59,8 +59,8 @@ export function ExerciseScreen({ session, lib, days, at, setAt, act, addAfter, o
         {e?.skipped && <div><Label>Skipped</Label> <Button ghost onTap={() => act((s) => skipExercise(s, at, false))}>Undo skip</Button></div>}
         {e && e.group !== undefined && <div><Label>Superset {e.group}</Label></div>}
         {e && e.sets.map((s, j) => (e.skipped && !s.done ? null : (
-          <SetLine key={j} n={j} label={setLabel(e.sets, j)} hint={j === e.sets.findIndex((r) => !r.warmup) ? hintLine(days, lib, e) : null} set={s} bodyweight={!!e.bodyweight} plates={!!e.barbell}
-            onChange={(v) => act((x) => editSet(x, at, j, v))} onDone={() => done(j)} />
+          <SetLine key={j} n={j} label={setLabel(e.sets, j)} hint={j === e.sets.findIndex((r) => r.t !== 'w') ? hintLine(days, lib, e) : null} set={s} bodyweight={!!e.bodyweight} plates={!!e.barbell}
+            onChange={(v) => act((x) => editSet(x, at, j, v))} onType={() => act((x) => setType(x, at, j, nextSetType(s.t)))} onRpe={(v) => act((x) => setRpe(x, at, j, v))} onDone={() => done(j)} />
         )))}
         {e && !e.skipped && <Button ghost onTap={() => act((s) => addSet(s, at))}>+ Add set</Button>}
         {e && <ExerciseExtras session={session} at={at} act={act} />}

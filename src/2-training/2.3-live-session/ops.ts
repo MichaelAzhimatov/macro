@@ -1,4 +1,5 @@
 // 2.3 live-session — the taps during a workout; each returns a new session (an out-of-range index changes nothing)
+import { validRpe } from '../../0-core/0.1-data-model/index';
 import type { Session, SessionExercise, SessionSet } from './session';
 
 const onExercise = (s: Session, i: number, f: (e: SessionExercise) => SessionExercise): Session =>
@@ -19,6 +20,15 @@ export const uncompleteSet = (s: Session, i: number, j: number): Session =>
 /** Change a row's numbers; whether it is done stays as it was. */
 export const editSet = (s: Session, i: number, j: number, v: Partial<Values>): Session =>
   onSet(s, i, j, (r) => ({ ...r, ...v }));
+
+/** The next set type when the label is tapped: working, warm-up, drop, failure, and round to working again. */
+export const nextSetType = (t: SessionSet['t']): SessionSet['t'] => ({ undefined: 'w', w: 'd', d: 'f', f: undefined } as const)[String(t) as 'w'];
+export const setType = (s: Session, i: number, j: number, t: SessionSet['t']): Session =>
+  onSet(s, i, j, ({ t: _old, ...r }) => (t ? { ...r, t } : r));
+
+/** Set a row's RPE (5-10 in halves); undefined clears it, and anything else changes nothing. */
+export const setRpe = (s: Session, i: number, j: number, rpe: number | undefined): Session =>
+  rpe === undefined || validRpe(rpe) ? onSet(s, i, j, ({ rpe: _old, ...r }) => (rpe === undefined ? r : { ...r, rpe })) : s;
 
 /** Add a set after the last one, copying its numbers (not done). */
 export const addSet = (s: Session, i: number): Session =>
