@@ -27,6 +27,7 @@ export interface ExerciseInfo {
   rack?: boolean;         // needs a rack or a spotter
   swap?: string;          // name of a safer exercise with the same job
   pattern?: Pattern;      // hand-tagged exercises only
+  note?: string;          // shown wherever the exercise appears in a plan (e.g. what it needs)
   tagSource?: 'hand' | 'derived';   // only hand tags can certify an exercise as safe
 }
 

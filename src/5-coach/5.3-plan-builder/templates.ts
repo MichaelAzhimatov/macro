@@ -112,6 +112,8 @@ export const LOST: Record<'limits' | 'equipment' | 'level', (label: string, wher
 };
 export const BELOW: Record<'limits' | 'equipment' | 'level', string> = { limits: 'your limits', equipment: 'no exercise fits your equipment', level: 'too advanced for a new lifter' };
 export const NEEDS_EQUIPMENT = 'A resistance band or a doorway pull-up bar would add vertical pulls, shoulder and arm work.';
+/** Said when a pull slot is filled by an exercise of another pattern (no bar, so no vertical pull). */
+export const STAND_IN = 'No vertical pull without a bar; inverted rows stand in.';
 export const EQUIPMENT_SLOTS = ['vpull', 'vpush', 'raise', 'curl', 'triceps'];
 /** One message per reason no option could be offered. */
 export const MESSAGE = {

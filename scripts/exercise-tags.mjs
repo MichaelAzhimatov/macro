@@ -82,12 +82,12 @@ export const STAPLES = {
   'Leverage Chest Press': [['shoulder', 'elbow'], 1, false, 'h-push'],
   'Leverage Incline Chest Press': [['shoulder', 'elbow'], 1, false, 'h-push'],
   'Cable Chest Press': [['shoulder', 'elbow'], 1, false, 'h-push'],
-  'Incline Push-Up': [['wrist', 'elbow', 'shoulder'], 1, false, 'h-push', 'Machine Bench Press'],
+  'Incline Push-Up': [['wrist', 'elbow', 'shoulder'], 1, false, 'h-push'],
   'Dumbbell Incline Row': [['shoulder', 'elbow'], 1, false, 'h-pull'],
-  'Bent Over Two-Dumbbell Row': [['spine-load', 'hip', 'shoulder', 'elbow'], 2, false, 'h-pull', 'Seated Cable Rows'],
+  'Bent Over Two-Dumbbell Row': [['spine-load', 'hip', 'shoulder', 'elbow'], 2, false, 'h-pull', 'One-Arm Dumbbell Row'],
   'Seated One-arm Cable Pulley Rows': [['shoulder', 'elbow'], 1, false, 'h-pull'],
-  'Chin-Up': [['shoulder-overhead', 'shoulder', 'elbow'], 2, false, 'v-pull', 'Assisted Pull-Up Machine'],
-  'Machine Shoulder (Military) Press': [['shoulder-overhead', 'shoulder', 'elbow', 'wrist'], 1, false, 'v-push', 'Side Lateral Raise'],
+  'Chin-Up': [['shoulder-overhead', 'shoulder', 'elbow'], 2, false, 'v-pull', 'Band Assisted Pull-Up'],
+  'Machine Shoulder (Military) Press': [['shoulder-overhead', 'shoulder', 'elbow', 'wrist'], 1, false, 'v-push'],
   'Seated Side Lateral Raise': [['shoulder'], 1, false, 'raise'],
   'Lateral Raise - With Bands': [['shoulder'], 1, false, 'raise'],
   'Hammer Curls': [['elbow', 'wrist'], 1, false, 'curl', 'Dumbbell Bicep Curl'],
@@ -95,18 +95,22 @@ export const STAPLES = {
   'Machine Triceps Extension': [['elbow'], 1, false, 'tri-ext'],
   'Hack Squat': [['spine-load', 'knee', 'hip', 'ankle'], 2, false, 'squat', 'Leg Press'],
   'Smith Machine Squat': [['spine-load', 'knee', 'hip', 'ankle'], 2, false, 'squat', 'Leg Press'],
-  'Split Squat with Dumbbells': [['spine-load', 'knee', 'hip', 'ankle'], 2, false, 'lunge', 'Leg Press'],
-  'Dumbbell Step Ups': [['spine-load', 'knee', 'hip', 'ankle'], 1, false, 'lunge', 'Leg Press'],
+  'Split Squat with Dumbbells': [['spine-load', 'knee', 'hip', 'ankle'], 2, false, 'lunge', 'Dumbbell Rear Lunge'],
+  'Dumbbell Step Ups': [['spine-load', 'knee', 'hip', 'ankle'], 1, false, 'lunge', 'Dumbbell Rear Lunge'],
   'Seated Leg Curl': [['knee'], 1, false, 'leg-curl'],
   'Seated Calf Raise': [['ankle'], 1, false, 'calf'],
   'Calf Press': [['ankle'], 1, false, 'calf'],
   'Dumbbell Seated One-Leg Calf Raise': [['ankle'], 1, false, 'calf'],
   'Calf Raises - With Bands': [['ankle'], 1, false, 'calf'],
   'Dead Bug': [['spine-load'], 1, false, 'core'],
-  'Reverse Crunch': [['spine-load'], 1, false, 'core'],
+  'Reverse Crunch': [['spine-load', 'hip'], 1, false, 'core'],
 };
 
 /** Exercises that need a pull-up bar: not for bodyweight-only users, who are not assumed to have one (they count as `other` equipment). */
+/** Exercises the dataset calls compound that we treat as isolation (they work one muscle group). */
+export const ISOLATION = new Set(['Dead Bug']);
+/** A note shown wherever the exercise appears in a plan. */
+export const NOTES = { 'Inverted Row': 'needs a sturdy bar or a low, solid table — never a chair' };
 export const NEEDS_BAR = new Set(['Pullups', 'Chin-Up', 'Hanging Leg Raise']);
 
 /** For everything else: a joint is tagged when its pattern matches the name (plurals and spellings tolerated, whole words only). */

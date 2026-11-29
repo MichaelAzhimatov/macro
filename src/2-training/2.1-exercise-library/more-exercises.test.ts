@@ -28,16 +28,25 @@ describe('2.1 more exercises', () => {
     }
   });
 
-  it('resolves every swap to a hand-tagged exercise of the same pattern that stresses no new joint', () => {
+  it('resolves every swap to a hand-tagged exercise of the SAME pattern (or has none) that stresses no new joint', () => {
     for (const n of NEW) {
       const e = get(n);
       if (!e.swap) continue;
       const s = get(e.swap);
       expect(s, `${n} -> ${e.swap}`).toBeDefined();
       expect(s.tagSource, e.swap).toBe('hand');
+      expect(s.pattern, `${n} -> ${s.name}: same pattern`).toBe(e.pattern);
       expect(s.joints!.every((j) => e.joints!.includes(j)), `${n} -> ${s.name}`).toBe(true);
       expect(s.swap === e.name, 'no swap loops').toBe(false);
     }
+  });
+
+  it('keeps tags consistent: isolation work is not compound, neck and hip are tagged where they load', () => {
+    for (const n of ['Dead Bug', 'Bodyweight Glute Bridge']) expect(get(n).compound, n).toBe(false);
+    expect(get('Side Plank').level).toBe(1);
+    expect(get('Pike Push-Up').joints).toContain('neck');
+    expect(get('Reverse Crunch').joints).toContain('hip');
+    expect(get('Inverted Row').note).toMatch(/never a chair/);
   });
 
   it('tags the stressful ones conservatively', () => {
