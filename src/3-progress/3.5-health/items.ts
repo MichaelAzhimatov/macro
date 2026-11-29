@@ -1,5 +1,6 @@
 // 3.5 health — injuries, illnesses and protocols written by the coach: type, validation, filtering
 import { validateList, asObj, text, optText, isoDate, oneOf } from '../../0-core/0.3-import-export';
+import { JOINTS, type Joint } from '../../2-training/2.1-exercise-library';
 
 export interface HealthEntry {
   id: string;
@@ -9,6 +10,7 @@ export interface HealthEntry {
   start: string;
   end?: string;
   notes: string;
+  joint?: Joint;   // injuries only: the joint it affects, picked by the user (feeds the safety rules)
 }
 
 export const validateHealth = (raw: unknown) =>
@@ -17,10 +19,13 @@ export const validateHealth = (raw: unknown) =>
     const end = isoDate(o, 'end', true);
     const start = isoDate(o, 'start')!;
     if (end !== undefined && end < start) throw new Error('end is before start');
+    const kind = oneOf(o, 'kind', ['injury', 'illness', 'protocol']);
+    const joint = o.joint === undefined ? undefined : oneOf(o, 'joint', JOINTS as readonly Joint[]);
+    if (joint !== undefined && kind !== 'injury') throw new Error('only an injury has a joint');
     return {
-      id: text(o, 'id'), kind: oneOf(o, 'kind', ['injury', 'illness', 'protocol']), title: text(o, 'title'),
+      id: text(o, 'id'), kind, title: text(o, 'title'),
       status: oneOf(o, 'status', ['active', 'closed']), start,
-      ...(end === undefined ? {} : { end }), notes: optText(o, 'notes', ''),
+      ...(end === undefined ? {} : { end }), notes: optText(o, 'notes', ''), ...(joint === undefined ? {} : { joint }),
     };
   });
 
