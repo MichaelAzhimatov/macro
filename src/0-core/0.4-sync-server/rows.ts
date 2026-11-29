@@ -1,5 +1,5 @@
 // 0.4 sync-server — row tables: the server merges every row it is sent with the one it holds (0.2's pickRow) and numbers each change
-import { dayOfRows, emptyRows, pickRow, TABLES, validateRow, type Row, type Rows, type Table } from '../0.2-storage-sync';
+import { dayOfRows, DAY_TABLES, emptyRows, pickRow, TABLES, validateRow, type Row, type Rows, type Table } from '../0.2-storage-sync';
 import { canon } from '../0.2-storage-sync';
 import type { Day } from '../0.1-data-model';
 import type { Db, Statement } from './db';
@@ -75,10 +75,17 @@ export async function rowsSince(db: Db, table: Table, since: number, limit: numb
   return { rows: got.slice(0, n).map((r) => parse(r.data)), seq: more ? got[n - 1]!.seq : top, more };
 }
 
+/** Every row of one table, deleted ones too, oldest change first. */
+export async function allRows(db: Db, table: Table): Promise<Row[]> {
+  const out: Row[] = [];
+  for (let since = 0, more = true; more;) { const page = await rowsSince(db, table, since, 500); out.push(...page.rows); since = page.seq; more = page.more; }
+  return out;
+}
+
 /** Every row of every table dated from..to, grouped by date: what the Day view is built from. */
 export async function rowsOfDates(db: Db, from: string, to: string): Promise<Map<string, Rows>> {
   const out = new Map<string, Rows>();
-  for (const t of TABLES) {
+  for (const t of DAY_TABLES) {
     for (const r of await db.all<{ data: string }>(`select data from ${t} where user = ? and date >= ? and date <= ? order by date, id`, [USER, from, to])) {
       const row = parse(r.data);
       (out.get(row.date) ?? out.set(row.date, emptyRows()).get(row.date)!)[t].push(row);

@@ -1,11 +1,11 @@
 // 0.2 storage-sync — a Day is only a view: built from the rows of one date, and turned back into the rows an edit changed
 import { emptyDay, makeSet, type Day, type Exercise, type Meal, type SetEntry, type SetExtra } from '../0.1-data-model';
 import { canon } from './merge';
-import { TABLES, stampRow, tombstone, type Row, type Table } from './rows';
+import { DAY_TABLES, stampRow, tombstone, type DayTable, type Row } from './rows';
 
-export type Rows = Record<Table, Row[]>;
+export type Rows = Record<DayTable, Row[]>;
 /** Every table's rows for one date. */
-export const emptyRows = (): Rows => Object.fromEntries(TABLES.map((t) => [t, []])) as unknown as Rows;
+export const emptyRows = (): Rows => Object.fromEntries(DAY_TABLES.map((t) => [t, []])) as unknown as Rows;
 
 const MACROS = ['cal', 'protein', 'carb', 'fat', 'sugar', 'fiber'] as const;
 const byTime = <T extends { at: string | null; id?: string }>(a: T, b: T) => (a.at ?? '99:99').localeCompare(b.at ?? '99:99') || (a.id ?? '').localeCompare(b.id ?? '');
@@ -43,7 +43,7 @@ export function dayOfRows(date: string, rows: Rows): Day {
   }
   day.training.sort(byTime);
   day.deleted = [...new Set([...rows.meals, ...rows.workout_entries, ...rows.workout_sets].filter((r) => r.deleted).map((r) => r.id))].sort();
-  const one = (t: Table, id: string) => rows[t].find((r) => r.id === id);
+  const one = (t: DayTable, id: string) => rows[t].find((r) => r.id === id);
   const s = one('sessions', `session-${date}`), w = one('weighins', `weight-${date}`), sl = one('sleep', `sleep-${date}`), n = one('notes', `notes-${date}`);
   if (s && !s.deleted) day.session = { name: s.name as string, start: s.start as string | null, end: s.end as string | null, minutes: s.minutes as number | null };
   if (w && !w.deleted) day.weight = { lb: w.lb as number | null, at: w.at as string | null };
@@ -57,7 +57,7 @@ export function dayOfRows(date: string, rows: Rows): Day {
 }
 
 /** The single fields of a day that `cleared` can name: 'weight', 'sleep', 'session', 'notes', and 'body:<site>'. */
-const FIELD_ROW: Record<string, [Table, string]> = { weight: ['weighins', 'weight-'], sleep: ['sleep', 'sleep-'], session: ['sessions', 'session-'], notes: ['notes', 'notes-'] };
+const FIELD_ROW: Record<string, [DayTable, string]> = { weight: ['weighins', 'weight-'], sleep: ['sleep', 'sleep-'], session: ['sessions', 'session-'], notes: ['notes', 'notes-'] };
 
 /** A set keeps the place (`n`) it already has while the order is unchanged, so deleting or adding a sibling does not re-stamp the others (two phones editing different sets must not collide). */
 function keepPlaces(sets: Row[], stored: Row[]) {
@@ -76,8 +76,8 @@ function keepPlaces(sets: Row[], stored: Row[]) {
 export function diffDay(day: Day, stored: Rows, cleared: string[] = []): Rows {
   const next = rowsOfDay(day), out = emptyRows(), dead = new Set(day.deleted);
   keepPlaces(next.workout_sets, stored.workout_sets);
-  const hard = new Set<Table>(['meals', 'workout_entries', 'workout_sets']);
-  for (const t of TABLES) {
+  const hard = new Set<DayTable>(['meals', 'workout_entries', 'workout_sets']);
+  for (const t of DAY_TABLES) {
     const have = new Map(stored[t].map((r) => [r.id, r]));
     for (const r of next[t]) {
       const was = have.get(r.id);

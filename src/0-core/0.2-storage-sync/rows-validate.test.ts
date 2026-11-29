@@ -83,3 +83,32 @@ describe('weighins, sleep, body, notes, sessions', () => {
     expect(why('sessions', { ...base, name: 'A', start: null, end: null, minutes: -3 })).toMatch(/minutes/);
   });
 });
+
+describe('the user-owned tables (DATA.md §9)', () => {
+  const o = { id: 'x1', date: '2000-01-01', rev: 0 };
+  const h = { ...o, kind: 'injury', title: 'knee', status: 'active', start: '2030-01-01', notes: '' };
+  it('accept a good row and drop unknown fields', () => {
+    expect(ok('health_entries', { ...h, joint: 'knee', evil: 1 } as Row)).toEqual({ ...h, joint: 'knee' });
+    expect(ok('labs', { ...o, test: 'ferritin', value: 40, unit: 'ng/mL', on: '2030-02-01', note: '' } as Row)).toMatchObject({ on: '2030-02-01' });
+    expect(ok('routine_exercises', { ...o, routine: 'r', n: 1, exerciseId: 'e', sets: 3, reps: '8-12', restSec: 60 } as Row)).toMatchObject({ reps: '8-12' });
+    expect(ok('routine_exercises', { ...o, routine: 'r', n: 1, exerciseId: 'e', sets: 3, reps: 10, restSec: 60, load: 20 } as Row)).toMatchObject({ reps: 10, load: 20 });
+    for (const t of ['context', 'profile', 'plan', 'food_prefs'] as const) expect(ok(t, { ...o, v: { a: 1 } } as Row)).toMatchObject({ v: { a: 1 } });
+    expect(ok('favourites', { ...o, junk: 1 } as Row)).toEqual(o);
+    expect(ok('routines', { ...o, name: 'push' } as Row)).toMatchObject({ name: 'push' });
+  });
+  it('refuse what the app could not read', () => {
+    expect(why('health_entries', { ...h, kind: 'cold' } as Row)).toMatch(/kind/);
+    expect(why('health_entries', { ...h, start: '2030-13-01' } as Row)).toMatch(/start/);
+    expect(why('labs', { ...o, test: 't', value: -1, unit: 'u', on: '2030-02-01', note: '' } as Row)).toMatch(/value/);
+    expect(why('plan', { ...o, v: 'text' } as Row)).toMatch(/v/);
+    expect(why('plan', { ...o, v: { big: 'x'.repeat(15_001) } } as Row)).toMatch(/v/);
+    expect(why('routine_exercises', { ...o, routine: 'r', n: 1, exerciseId: 'e', sets: 99, reps: 10, restSec: 60 } as Row)).toMatch(/sets/);
+    expect(why('exercise_names', { ...o, kind: 'alias', name: 'a' } as Row)).toMatch(/alias needs/);
+    expect(why('exercise_names', { ...o, kind: 'custom' } as Row)).toMatch(/custom exercise needs/);
+    expect(ok('exercise_names', { ...o, kind: 'alias', name: 'a', exerciseId: 'squat' } as Row)).toMatchObject({ name: 'a' });
+  });
+  it('a bare tombstone is fine for each', () => {
+    for (const t of ['health_entries', 'labs', 'context', 'routines', 'routine_exercises', 'exercise_names', 'profile', 'plan', 'food_prefs', 'favourites'] as const)
+      expect(ok(t, { ...o, rev: 1, deleted: true } as Row), t).toEqual({ ...o, rev: 1, deleted: true });
+  });
+});

@@ -1,7 +1,7 @@
 // 5.1 integration — the connector's real write path (5.1 tools over the real 0.4 repo), as random simulation operations
 import { TOOLS } from '../../src/5-coach/5.1-connector';
-import { dayView, getRow, type Db } from '../../src/0-core/0.4-sync-server';
-import { normKey } from '../../src/0-core/0.2-storage-sync';
+import { allRows, dayView, getRow, type Db } from '../../src/0-core/0.4-sync-server';
+import { itemsOfRows, normKey } from '../../src/0-core/0.2-storage-sync';
 import { DATES } from '../../src/0-core/0.5-sync-client/sim/ops';
 import type { Rng } from '../../src/0-core/0.5-sync-client/sim/prng';
 import type { Oracle } from '../../src/0-core/0.5-sync-client/sim/oracle';
@@ -39,6 +39,16 @@ export function connectorOps(rand: Rng, o: Oracle, server: ReturnType<typeof rea
       const food = rand.pick(await foods()); if (!food) return;
       const cal = value();
       if (await call('add_food', { food: { key: food.key.toUpperCase(), per: 'g', macros: macros(cal), source: 'label' } }, DATES[0]!)) o.write(`food:${normKey(food.key)}`, food.macros.cal, cal);
+    },
+    /** Claude writes a health entry as a row, and edits one the phones may also be editing: the table merges by the one rule. */
+    cHealth: async () => {
+      const id = `ch${nextId()}`, v = value();
+      if (await call('save_item', { kind: 'health', item: { id, kind: 'protocol', title: `p ${v}`, status: 'active', start: '2030-01-01', notes: '' } }, DATES[0]!)) o.write(`own:health:${id}`, undefined, v);
+    },
+    cHealthEdit: async () => {
+      const item = rand.pick(itemsOfRows('health', { health_entries: await allRows(db, 'health_entries') })); if (!item) return;
+      const v = value();
+      if (await call('save_item', { kind: 'health', item: { ...item, title: `p ${v}` } }, DATES[0]!)) o.write(`own:health:${item.id}`, Number(/(\d+)$/.exec(String(item.title))![1]), v);
     },
     cReview: async () => {
       const id = `r${nextId()}`;

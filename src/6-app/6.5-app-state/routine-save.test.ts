@@ -3,13 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { localStore, memoryBackend } from '../../0-core/0.2-storage-sync/index';
 import { resolveWithVariant } from '../../2-training/2.1-exercise-library/index';
 import { completeSet } from '../../2-training/2.3-live-session/index';
+import { validateRoutines } from '../../2-training/2.2-routines/index';
 import { createApp } from './index';
 
 const at = (iso: string) => () => new Date(iso);
 const routine = (id: string, name: string, exerciseId = 'x:custom') =>
   ({ id, name, exercises: [{ exerciseId, sets: 3, reps: '8-12', restSec: 90 }] });
 const fresh = () => { const backend = memoryBackend(); return { backend, app: createApp(localStore(backend), at('2026-01-05T18:00:00')) }; };
-const stored = (b: ReturnType<typeof memoryBackend>) => JSON.parse(b.getItem('macro.v1.routines') ?? '[]') as { id: string }[];
+const stored = (b: ReturnType<typeof memoryBackend>) => localStore(b).loadList('routines', validateRoutines);
 
 describe('6.5 saveRoutine / deleteRoutine', () => {
   it('adds a routine, replaces one by id, and shows it in the snapshot', () => {

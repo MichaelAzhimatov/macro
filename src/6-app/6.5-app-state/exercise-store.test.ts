@@ -52,7 +52,7 @@ describe('6.5 exercise names in the app', () => {
     expect(backend.getItem('macro.v1.aliases')).toBeNull();
     expect(app.confirmAlias('my squat', squat).error).toBeNull();
     expect(app.confirmAlias('my squat', bike).error).toMatch(/already names/);   // now another alias
-    expect(JSON.parse(backend.getItem('macro.v1.aliases')!)).toEqual([{ name: 'my squat', id: squat }]);
+    expect(localStore(backend).loadList('aliases', validateAliases)).toEqual([{ name: 'my squat', id: squat }]);
   });
 
   it('refuses a custom exercise whose name is taken, or empty; saves nothing', () => {

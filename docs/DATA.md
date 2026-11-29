@@ -239,5 +239,7 @@ Coach lists (review items, action items) are written by the coach and only pulle
 phones. Everything the **user** enters on the phone must sync both ways as row tables
 (id, rev, deleted, same merge rule): `health_entries` (injuries, illnesses, protocols — the
 coach can add rows too), `labs`, `context` (one row), `routines` + `routine_exercises`,
-`exercise_names` (aliases and custom exercises), `profile` (one row). Until storage v2
-carries them, these stay on the phone only. **Deploy is blocked until they do.**
+`exercise_names` (aliases and custom exercises), `profile` (one row), `plan` (one row), `food_prefs`
+(one row), `favourites`. They are row tables in 0.2's `TABLES` like the log, with every row dated
+2000-01-01 (they belong to no day); 6.x code keeps calling `loadList`/`saveList`, which 0.2 maps to
+rows. The old blobs are moved once and kept. The coach writes `health_entries` rows through the same merge rule.

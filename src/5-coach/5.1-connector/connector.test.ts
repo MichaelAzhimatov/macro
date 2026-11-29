@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, expect, it } from 'vitest';
 import { emptyDay } from '../../0-core/0.1-data-model';
-import { dayView, getRow, nodeDb, putRow, putRows, rowsSince, type Db } from '../../0-core/0.4-sync-server';
+import { dayView, getRow, getRows, nodeDb, putRow, putRows, rowsSince, type Db } from '../../0-core/0.4-sync-server';
 import { handleMcp, TOOLS } from './index';
 
 const schema = readFileSync(join(__dirname, '../../0-core/0.4-sync-server/schema.sql'), 'utf8');
@@ -147,15 +147,17 @@ it('keeps a valid fdc_id and barcode on an added food', async () => {
   expect((await tool('add_food', { food: { ...food('bad', 1, 1), barcode: 'xx' } })).isError).toBe(true);
 });
 
-it('stops a list from growing past 1 MB, keeping what was saved', async () => {
-  let refused = false;
-  for (let i = 0; i < 14 && !refused; i++) {
-    const r = await tool('save_item', { kind: 'health', item: { id: `h${i}`, kind: 'protocol', title: 't', status: 'active', start: '2026-11-01', notes: 'n'.repeat(90_000) } });
-    refused = r.isError;
-    if (refused) expect(r.data.error).toMatch(/too large/i);
-  }
-  expect(refused).toBe(true);
-  expect(((await getRow(db, 'list', 'health'))!.value as unknown[]).length).toBeGreaterThan(5);
+it('writes a health entry as a row, stamped like a phone edit, and refuses what the table would refuse', async () => {
+  const entry = { id: 'h1', kind: 'protocol', title: 'creatine', status: 'active', start: '2026-11-01', notes: 'n' };
+  expect((await tool('save_item', { kind: 'health', item: entry })).data).toMatchObject({ saved: 'h1', count: 1 });
+  expect((await getRows(db, 'health_entries', ['h1'])).get('h1')).toMatchObject({ rev: 0, title: 'creatine' });
+  await tool('save_item', { kind: 'health', item: entry });   // the same again: nothing changes
+  expect((await getRows(db, 'health_entries', ['h1'])).get('h1')!.rev).toBe(0);
+  await tool('save_item', { kind: 'health', item: { ...entry, status: 'closed' } });
+  expect((await getRows(db, 'health_entries', ['h1'])).get('h1')).toMatchObject({ rev: 1, status: 'closed' });
+  const big = await tool('save_item', { kind: 'health', item: { ...entry, id: 'h2', notes: 'n'.repeat(11_000) } });
+  expect(big.isError).toBe(true);
+  expect((await tool('get_lists')).data.health).toHaveLength(1);
 });
 
 it('counts the /mcp body in bytes and caps batches at 20', async () => {

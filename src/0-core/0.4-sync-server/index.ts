@@ -3,7 +3,7 @@ export { handle } from './handle';
 export type { DataEnv, ListValidators } from './handle';
 export { nodeDb, d1Db } from './db';
 export type { Db, D1Like, Statement } from './db';
-export { putRows, getRows, MergeConflictError, rowsSince, rowsOfDates, dayView, daysView, isTable } from './rows';
+export { putRows, getRows, MergeConflictError, rowsSince, allRows, rowsOfDates, dayView, daysView, isTable } from './rows';
 export { migrateDays, daysMoved } from './migrate';
 export type { Rejected } from './rows';
 export { getRow, putRow, getDays } from './repo';

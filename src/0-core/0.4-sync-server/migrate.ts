@@ -1,5 +1,5 @@
 // 0.4 sync-server — the one-off move of old day records into the row tables (ids kept, old records kept, safe to repeat)
-import { daysReader, rowsOfOldDay, TABLES } from '../0.2-storage-sync';
+import { daysReader, rowsOfOldDay, DAY_TABLES } from '../0.2-storage-sync';
 import type { Day } from '../0.1-data-model';
 import type { Db } from './db';
 import { getRow, putRow } from './repo';
@@ -16,7 +16,7 @@ export const migrationStarted = async (db: Db) => (await getRow(db, ...MIGRATING
 export async function moveDay(db: Db, day: Day): Promise<boolean> {
   const rows = rowsOfOldDay(day);
   let clean = true;
-  for (const t of TABLES) if (rows[t].length) clean = (await putRows(db, t, rows[t])).rejected.length === 0 && clean;
+  for (const t of DAY_TABLES) if (rows[t].length) clean = (await putRows(db, t, rows[t])).rejected.length === 0 && clean;
   return clean;
 }
 

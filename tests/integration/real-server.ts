@@ -5,13 +5,12 @@ import { join } from 'node:path';
 import { handle, nodeDb, getRow, putRow, rowsSince, type Db } from '../../src/0-core/0.4-sync-server';
 import { TABLES } from '../../src/0-core/0.2-storage-sync';
 import { validateReviewItems } from '../../src/3-progress/3.4-review-items';
-import { validateHealth } from '../../src/3-progress/3.5-health';
 import { validateActions } from '../../src/3-progress/3.6-action-items';
 import { TOKEN } from '../../src/0-core/0.5-sync-client/sim/fake-server';
 import type { SimServer } from '../../src/0-core/0.5-sync-client/sim/servers';
 
 const schema = readFileSync(join(__dirname, '../../src/0-core/0.4-sync-server/schema.sql'), 'utf8');
-const lists = { review: validateReviewItems, health: validateHealth, actions: validateActions };
+const lists = { review: validateReviewItems, actions: validateActions };
 
 /** The real 0.4 handler over node:sqlite, with the rate limit shimmed wide open. */
 export function realServer(): SimServer & { db: Db; close: () => void } {

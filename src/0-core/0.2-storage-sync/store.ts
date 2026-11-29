@@ -29,6 +29,8 @@ export interface Store {
   saveTargets(t: Targets): void;
   /** Generic list under `macro.v1.<name>`; the caller supplies the validator for untrusted data. */
   loadList<T>(name: string, validate: (raw: unknown) => { items: T[]; errors: string[] }): T[];
+  /** Ids of the items of an owned list (health, labs, routines, aliases ...) that have a stored tombstone. Saving a list may still put one back on purpose; a backup restore must not. */
+  deletedIds(name: string): string[];
   /** Same validator as loadList: it decides whether the stored blob is clean before it is overwritten. */
   saveList<T>(name: string, items: T[], validate: (raw: unknown) => { items: T[]; errors: string[] }): void;
   /** Copy the blob stored under `name` (days, foods, targets or a list name) aside, so a save that drops entries loses nothing. */

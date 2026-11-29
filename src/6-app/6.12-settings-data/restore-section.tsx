@@ -13,7 +13,7 @@ export function RestoreSection({ app, today, onChange }: { app: App; today: stri
     setMsg('');
     const r = readBackup(text);
     if ('error' in r) { setPlan(null); setFile(null); setMsg(r.error); return; }
-    setFile(r.backup); setPlan(planRestore(JSON.parse(app.exportAll()), r.backup));
+    setFile(r.backup); setPlan(planRestore(JSON.parse(app.exportAll()), r.backup, { deleted: app.deletedIds }));
   };
   return (
     <Card>
@@ -26,7 +26,7 @@ export function RestoreSection({ app, today, onChange }: { app: App; today: stri
           <div><Label>New here: {plan.news.join(' · ')}</Label></div>
           {plan.kept.map((k) => <div key={k}><Label>{k}</Label></div>)}
           {plan.notRestored.map((n) => <Flag key={n}>{n.startsWith('not restored') ? n : `Not restored: ${n}`}</Flag>)}
-          {plan.targetsDiffer && file && <Button ghost onTap={() => setPlan(planRestore(JSON.parse(app.exportAll()), file, { backupTargets: true }))}>Use the backup's targets</Button>}
+          {plan.targetsDiffer && file && <Button ghost onTap={() => setPlan(planRestore(JSON.parse(app.exportAll()), file, { backupTargets: true, deleted: app.deletedIds }))}>Use the backup's targets</Button>}
           {[...plan.conflicts, ...plan.warnings].map((c) => <Flag key={c}>{c}</Flag>)}
           <Button ghost onTap={() => downloadText(`macro-backup-${today}.json`, app.exportAll())}>Download a backup first</Button>
           <Button onTap={() => { setMsg(applyRestore(app, plan)); setPlan(null); setFile(null); onChange(); }}>Restore — merges into this phone</Button>

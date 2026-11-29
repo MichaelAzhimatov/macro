@@ -35,3 +35,35 @@ create index if not exists notes_seq on notes (user, seq);
 create index if not exists notes_date on notes (user, date);
 -- one change counter per user: numbering and the write commit together, so a reader's cursor never passes a row that is not visible yet
 create table if not exists counters (user text primary key, seq integer not null);
+
+-- Rows the user owns outside any day (DATA.md §9): the same table shape, every row dated 2000-01-01.
+create table if not exists health_entries (user text not null, id text not null, date text not null, rev integer not null, deleted integer not null default 0, data text not null, seq integer not null, primary key (user, id));
+create index if not exists health_entries_seq on health_entries (user, seq);
+create index if not exists health_entries_date on health_entries (user, date);
+create table if not exists labs (user text not null, id text not null, date text not null, rev integer not null, deleted integer not null default 0, data text not null, seq integer not null, primary key (user, id));
+create index if not exists labs_seq on labs (user, seq);
+create index if not exists labs_date on labs (user, date);
+create table if not exists context (user text not null, id text not null, date text not null, rev integer not null, deleted integer not null default 0, data text not null, seq integer not null, primary key (user, id));
+create index if not exists context_seq on context (user, seq);
+create index if not exists context_date on context (user, date);
+create table if not exists routines (user text not null, id text not null, date text not null, rev integer not null, deleted integer not null default 0, data text not null, seq integer not null, primary key (user, id));
+create index if not exists routines_seq on routines (user, seq);
+create index if not exists routines_date on routines (user, date);
+create table if not exists routine_exercises (user text not null, id text not null, date text not null, rev integer not null, deleted integer not null default 0, data text not null, seq integer not null, primary key (user, id));
+create index if not exists routine_exercises_seq on routine_exercises (user, seq);
+create index if not exists routine_exercises_date on routine_exercises (user, date);
+create table if not exists exercise_names (user text not null, id text not null, date text not null, rev integer not null, deleted integer not null default 0, data text not null, seq integer not null, primary key (user, id));
+create index if not exists exercise_names_seq on exercise_names (user, seq);
+create index if not exists exercise_names_date on exercise_names (user, date);
+create table if not exists profile (user text not null, id text not null, date text not null, rev integer not null, deleted integer not null default 0, data text not null, seq integer not null, primary key (user, id));
+create index if not exists profile_seq on profile (user, seq);
+create index if not exists profile_date on profile (user, date);
+create table if not exists plan (user text not null, id text not null, date text not null, rev integer not null, deleted integer not null default 0, data text not null, seq integer not null, primary key (user, id));
+create index if not exists plan_seq on plan (user, seq);
+create index if not exists plan_date on plan (user, date);
+create table if not exists food_prefs (user text not null, id text not null, date text not null, rev integer not null, deleted integer not null default 0, data text not null, seq integer not null, primary key (user, id));
+create index if not exists food_prefs_seq on food_prefs (user, seq);
+create index if not exists food_prefs_date on food_prefs (user, date);
+create table if not exists favourites (user text not null, id text not null, date text not null, rev integer not null, deleted integer not null default 0, data text not null, seq integer not null, primary key (user, id));
+create index if not exists favourites_seq on favourites (user, seq);
+create index if not exists favourites_date on favourites (user, date);

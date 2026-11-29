@@ -1,6 +1,6 @@
 // 6.12 settings-data — which days of a backup are safe to restore: the store's own row checks, plus sane caps; a bad day is refused whole and named
 import type { Day } from '../../0-core/0.1-data-model/index';
-import { rowsOfDay, TABLES, validateRow } from '../../0-core/0.2-storage-sync/index';
+import { DAY_TABLES, rowsOfDay, validateRow } from '../../0-core/0.2-storage-sync/index';
 import { normalizeDay } from '../../0-core/0.3-import-export/index';
 
 export const MAX_MEAL_CAL = 20_000;   // per meal
@@ -12,7 +12,7 @@ function problemOf(day: Day): string | null {
   const m = day.meals.findIndex((x) => !(x.cal <= MAX_MEAL_CAL) || [x.protein, x.carb, x.fat, x.sugar, x.fiber].some((g) => !(g <= MAX_MEAL_GRAMS)));
   if (m >= 0) return `meal ${m + 1} is above ${MAX_MEAL_CAL} cal or ${MAX_MEAL_GRAMS} g`;
   const rows = rowsOfDay(day);
-  for (const t of TABLES) {
+  for (const t of DAY_TABLES) {
     for (const [i, row] of rows[t].entries()) {
       const r = validateRow(t, row);
       if ('reason' in r) return `${TABLE_NAME[t] ?? t} ${i + 1}: ${r.reason}`;
