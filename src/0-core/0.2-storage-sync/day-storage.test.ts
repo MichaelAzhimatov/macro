@@ -157,6 +157,7 @@ describe('odd shapes and damaged keys', () => {
     const s = localStore(memoryBackend());
     const odd = (training: unknown) => ({ ...emptyDay('2030-01-03'), training } as unknown as Day);
     expect(() => s.saveDay(odd([null, 7, { exercise: 'row', sets: null }, { exercise: 'squat', sets: [null, [50, 5]] }]))).not.toThrow();
+    expect(() => s.saveDay(odd('nope'))).not.toThrow();   // a training that is no list is treated as empty
     expect(s.loadDays().length).toBeGreaterThan(0);
   });
   it('kept() lists a damaged table-day still in place, not only the copies', () => {
