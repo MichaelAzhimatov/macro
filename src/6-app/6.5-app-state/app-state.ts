@@ -96,7 +96,7 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
   }, null, 2);
   /** Put rows from a backup file into the stored lists (see restore.ts), then show them. */
   const restoreLists = (input: RestoreInput) => { const r = restoreRows(store, input, saveTargets); reload(); names.reloadFavourites(); return r; };
-  return { snapshot, restoreLists, logMeal, deleteMeal, logWeight, saveFood, deleteFood, saveTargets, reload, syncNow, workout: w, health: hl, importDays, importFoods, exportAll, confirmAlias: names.confirmAlias, removeAlias: names.removeAlias, addCustomExercise: names.addCustomExercise, toggleFavourite: names.toggleFavourite };
+  return { snapshot, restoreLists, deletedIds: (name: string) => store.deletedIds(name), logMeal, deleteMeal, logWeight, saveFood, deleteFood, saveTargets, reload, syncNow, workout: w, health: hl, importDays, importFoods, exportAll, confirmAlias: names.confirmAlias, removeAlias: names.removeAlias, addCustomExercise: names.addCustomExercise, toggleFavourite: names.toggleFavourite };
 }
 
 export type App = ReturnType<typeof createApp>;

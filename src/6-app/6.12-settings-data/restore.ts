@@ -8,6 +8,7 @@ import { checkDays } from './restore-days';
 type Obj = Record<string, unknown>;
 type Item = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+const STORED: Record<string, string> = { customExercises: 'exercises' };   // backup list name -> the phone's stored list name, where they differ
 const LISTS = ['routines', 'review', 'health', 'actions', 'labs', 'aliases', 'customExercises'] as const;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const norm = (s: unknown) => String(s ?? '').trim().toLowerCase();
@@ -64,7 +65,7 @@ function mergeFavourites(phone: unknown, file: unknown) {
 const cal = (f: Food) => `${f.macros.cal} cal/${f.per === 'g' ? 'g' : 'unit'}`;
 
 /** What restoring `file` into `phone` (this phone's own export) would do. `apply` is what to hand to the app's own importers. */
-export function planRestore(phone: Obj, file: Obj, opts: { backupTargets?: boolean } = {}) {
+export function planRestore(phone: Obj, file: Obj, opts: { backupTargets?: boolean; deleted?: (storedList: string) => string[] } = {}) {
   const checked = checkDays(file.days as unknown[]);
   const phoneDays = (phone.days as Day[]) ?? [], clean = cleanWeights(checked.days);
   const m = mergeDays(phoneDays, clean.days);
@@ -86,8 +87,17 @@ export function planRestore(phone: Obj, file: Obj, opts: { backupTargets?: boole
   });
   news.push(`${foods.length} new foods`, `${composites.length} new standard meals`);
   const lists: Record<string, Item[]> = {};
+  /** What the owner deleted on this phone since the backup stays deleted: those items are left out and named. */
+  const dropDeleted = (name: string, items: Item[]): Item[] => {
+    const gone = new Set((opts.deleted?.(STORED[name] ?? name) ?? []).map(norm));
+    return items.filter((it) => {
+      if (!gone.has(norm(name === 'aliases' ? it.name : it.id))) return true;
+      notRestored.push(`not restored: ${nameOf(it)} (${name}: deleted on this phone since the backup)`);
+      return false;
+    });
+  };
   for (const name of LISTS) {
-    const f = (file[name] as Item[] | null) ?? [];
+    const f = dropDeleted(name, (file[name] as Item[] | null) ?? []);
     if (!f.length) continue;
     const r = mergeList(name, (phone[name] as Item[]) ?? [], f);
     lines.push(`${name}: ${f.length} in the file`);
@@ -95,7 +105,7 @@ export function planRestore(phone: Obj, file: Obj, opts: { backupTargets?: boole
     conflicts.push(...r.conflicts);
     if (r.added || r.updated) lists[name] = r.out;
   }
-  const favs = mergeFavourites(phone.favourites, file.favourites);
+  const favs = mergeFavourites(phone.favourites, dropDeleted('favourites', ids(file.favourites).map((id) => ({ id }))).map((x) => x.id));
   if (favs.added) { lists.favourites = favs.rows; news.push(`${favs.added} new favourites`); }
   const singles: Obj = {};
   const phoneHasTargets = !empty(phone.targets) && !isDefaultTargets(phone.targets);
