@@ -95,7 +95,7 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
     kept: store.kept(['days', 'foods', 'targets', 'profile', 'routines', 'session', 'review', 'health', 'actions', 'labs', 'context', 'aliases', 'exercises', 'plan', 'foodPrefs', 'favourites']),
   }, null, 2);
   /** Put rows from a backup file into the stored lists (see restore.ts), then show them. */
-  const restoreLists = (input: RestoreInput) => { const r = restoreRows(store, input, saveTargets); reload(); return r; };
+  const restoreLists = (input: RestoreInput) => { const r = restoreRows(store, input, saveTargets); reload(); names.reloadFavourites(); return r; };
   return { snapshot, restoreLists, logMeal, deleteMeal, logWeight, saveFood, deleteFood, saveTargets, reload, syncNow, workout: w, health: hl, importDays, importFoods, exportAll, confirmAlias: names.confirmAlias, removeAlias: names.removeAlias, addCustomExercise: names.addCustomExercise, toggleFavourite: names.toggleFavourite };
 }
 
