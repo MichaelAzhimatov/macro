@@ -124,3 +124,20 @@ describe('1.2 micros (vitamins and minerals)', () => {
   });
 });
 
+describe('1.2 ref (the confirmed USDA look-alike)', () => {
+  const base = { key: 'x', per: 'g', source: 'label', macros: { cal: 1, protein: 0, carb: 0, fat: 0, sugar: 0, fiber: 0 } } as const;
+  const check = (ref: unknown) => validateFoods([{ ...base, ref } as never], []);
+  it('accepts a ref with an fdc id, a name and valid micros', () => {
+    expect(check({ fdcId: 2345678, name: 'Yogurt, Greek, plain', micros: { calcium: 1.1 } }).errors).toEqual([]);
+    expect(check(undefined).errors).toEqual([]);
+  });
+  it('refuses a malformed ref, with a reason', () => {
+    expect(check({ name: 'Yogurt', micros: {} }).errors[0]).toMatch(/ref needs an fdcId and a name/);
+    expect(check({ fdcId: 0, name: 'Yogurt', micros: {} }).errors[0]).toMatch(/ref needs an fdcId/);
+    expect(check({ fdcId: 1, name: '', micros: {} }).errors[0]).toMatch(/ref needs an fdcId/);
+    expect(check({ fdcId: 1, name: 'Y', micros: { iron: -1 } }).errors[0]).toMatch(/ref has invalid iron/);
+    expect(check({ fdcId: 1, name: 'Y' }).errors[0]).toMatch(/ref micros must be an object/);
+    expect(check('x').errors[0]).toMatch(/ref needs an fdcId/);
+  });
+});
+
