@@ -104,3 +104,11 @@ label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; 
 .split .f, .split-key .f::before { background: var(--over); }
 .split-key { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-1); font-size: var(--t-xs); color: var(--ink-2); }
 .split-key span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: var(--s-1); }
+
+/* notes and badges */
+.note  { margin: 0; font-size: var(--t-xs); line-height: 1.45; color: var(--ink-2); }
+.badge { display: inline-block; padding: 1px var(--s-2); border-radius: 999px; font-size: var(--t-xs); font-weight: 600; white-space: nowrap; }
+.badge.good  { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.badge.low   { background: color-mix(in srgb, var(--low) 15%, transparent); color: var(--low); }
+.badge.high  { background: var(--over-tint); color: var(--over); }
+.badge.muted { background: var(--rule); color: var(--ink-2); }
