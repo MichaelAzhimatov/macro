@@ -4,13 +4,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { handle, nodeDb, getDays, getRow, putRow, type Db } from '../../src/0-core/0.4-sync-server';
 import { validateReviewItems } from '../../src/3-progress/3.4-review-items';
-import { validateContext, validateHealth, validateLabs } from '../../src/3-progress/3.5-health';
+import { validateHealth } from '../../src/3-progress/3.5-health';
 import { validateActions } from '../../src/3-progress/3.6-action-items';
 import { TOKEN } from '../../src/0-core/0.5-sync-client/sim/fake-server';
 import type { SimServer } from '../../src/0-core/0.5-sync-client/sim/servers';
 
 const schema = readFileSync(join(__dirname, '../../src/0-core/0.4-sync-server/schema.sql'), 'utf8');
-const lists = { review: validateReviewItems, health: validateHealth, actions: validateActions, labs: validateLabs, context: validateContext };   // the same lists the Worker serves (src/worker.ts)
+const lists = { review: validateReviewItems, health: validateHealth, actions: validateActions };
 
 /** The real 0.4 handler over node:sqlite, with the rate limit shimmed wide open. */
 export function realServer(): SimServer & { db: Db } {
