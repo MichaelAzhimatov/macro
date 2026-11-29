@@ -1,7 +1,10 @@
 // 0.2 storage-sync — public door
 export type { Store, Backend, FoodsRecord } from './store';
 export { canon, normKey } from './merge';
-export { stampDay, stampFoods } from './stamp';
+export { stampFoods } from './stamp';
+export { rowsOfOldDay } from './migrate-rows';
+export { TABLES, pickRow, mergeRows, stampRow, tombstone, isRow, type Row, type Table } from './rows';
+export { rowsOfDay, dayOfRows, diffDay, emptyRows, type Rows } from './day-view';
 export { memoryBackend } from './store';
 export { localStore } from './local-store';
 export { daysReader, foodsReader, targetsReader, listReader } from './readers';

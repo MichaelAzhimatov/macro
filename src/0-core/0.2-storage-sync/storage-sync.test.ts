@@ -12,8 +12,8 @@ describe('localStore days', () => {
   it('starts empty, inserts, replaces by date, sorts, deletes', () => {
     const s = localStore(memoryBackend());
     expect(s.loadDays()).toEqual([]);
-    s.saveDay(emptyDay('2030-01-02'));
-    s.saveDay(emptyDay('2030-01-01'));
+    s.saveDay({ ...emptyDay('2030-01-02'), notes: 'v1' });
+    s.saveDay({ ...emptyDay('2030-01-01'), notes: 'x' });
     const d = { ...emptyDay('2030-01-02'), notes: 'v2' };
     s.saveDay(d);
     expect(s.loadDays().map((x) => x.date)).toEqual(['2030-01-01', '2030-01-02']);
@@ -23,8 +23,8 @@ describe('localStore days', () => {
   });
   it('persists across store instances on one backend, under versioned keys', () => {
     const b = memoryBackend();
-    localStore(b).saveDay(emptyDay('2030-01-01'));
-    expect(b.getItem('macro.v1.day.2030-01-01')).not.toBeNull();
+    localStore(b).saveDay({ ...emptyDay('2030-01-01'), notes: 'x' });
+    expect(b.getItem('macro.v2.notes.2030-01-01')).not.toBeNull();
     expect(localStore(b).loadDays()).toHaveLength(1);
   });
   it('reports a corrupt blob, survives, and keeps a copy instead of overwriting', () => {
@@ -52,7 +52,7 @@ describe('localStore days', () => {
   });
   it('keeps good days when one record is bad, and reports it', () => {
     const b = memoryBackend();
-    b.setItem('macro.v1.days', JSON.stringify([{ date: '2030-01-01' }, { date: 'bad' }]));
+    b.setItem('macro.v1.days', JSON.stringify([{ date: '2030-01-01', notes: 'kept' }, { date: 'bad' }]));
     const s = localStore(b);
     expect(s.loadDays()).toHaveLength(1);
     expect(s.problems()).toHaveLength(1);
@@ -64,7 +64,7 @@ describe('localStore keeps the body measurement time', () => {
     const s = localStore(memoryBackend());
     const d = { ...emptyDay('2030-01-01'), body: { waist: 32 }, bodyAt: '13:30' };
     s.saveDay(d);
-    expect(s.loadDays()).toEqual([{ ...d, revs: { ...d.revs, body: 1 } }]);
+    expect(s.loadDays()).toEqual([d]);
     expect(s.problems()).toEqual([]);
   });
 });
@@ -148,7 +148,7 @@ describe('generic lists', () => {
 
 describe('preserving unreadable blobs on a fresh store (no load first)', () => {
   const cases: [string, (s: ReturnType<typeof localStore>) => void][] = [
-    ['macro.v1.day.2030-01-01', (s) => s.saveDay(emptyDay('2030-01-01'))],
+    ['macro.v2.notes.2030-01-01', (s) => s.saveDay({ ...emptyDay('2030-01-01'), notes: 'x' })],
     ['macro.v1.foods', (s) => s.saveFoods({ foods: [], composites: [] })],
     ['macro.v1.targets', (s) => s.saveTargets(targets)],
     ['macro.v1.review', (s) => s.saveList('review', [], () => ({ items: [], errors: [] }))],
