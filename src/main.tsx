@@ -20,14 +20,14 @@ import { createApp, DEFAULT_TARGETS } from './6-app/6.5-app-state/index';
 import { syncClient } from './0-core/0.5-sync-client/index';
 import { createSyncController, loadConfig } from './6-app/6.14-sync-settings/index';
 import { validateActions } from './3-progress/3.6-action-items/index';
-import { validateHealth } from './3-progress/3.5-health/index';
+import { validateContext, validateHealth, validateLabs } from './3-progress/3.5-health/index';
 import { validateReviewItems } from './3-progress/3.4-review-items/index';
 
 const store = localStore();
 const app = createApp(store);
 const sync = createSyncController({   // auto-sync after changes, once at start and when the app returns to the front; only when a URL and key are set
   app, store, load: () => loadConfig(localStorage),
-  make: (cfg) => syncClient({ baseUrl: cfg.url, token: cfg.key, store, lists: { review: validateReviewItems, health: validateHealth, actions: validateActions } }),
+  make: (cfg) => syncClient({ baseUrl: cfg.url, token: cfg.key, store, lists: { review: validateReviewItems, health: validateHealth, actions: validateActions, labs: validateLabs, context: validateContext } }),
 });
 let goTo: (page: number) => void = () => {};
 const listeners = new Set<() => void>();   // both pages re-read the snapshot when either changes data

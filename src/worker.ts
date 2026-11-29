@@ -4,12 +4,12 @@ import { usdaHandle } from './4-food-data/4.1-usda';
 import { connectorWorker, type ConnectorEnv } from './5-coach/5.1-connector';
 import { validatePrices } from './1-nutrition/1.7-prices';
 import { validateReviewItems } from './3-progress/3.4-review-items';
-import { validateHealth } from './3-progress/3.5-health';
+import { validateContext, validateHealth, validateLabs } from './3-progress/3.5-health';
 import { validateActions } from './3-progress/3.6-action-items';
 
 interface Env extends ConnectorEnv { USDA: D1Like; RL_AUTH?: RateLimiter }
 
-const lists = { review: validateReviewItems, health: validateHealth, actions: validateActions, prices: validatePrices };
+const lists = { review: validateReviewItems, health: validateHealth, actions: validateActions, labs: validateLabs, context: validateContext, prices: validatePrices };
 
 const others = {
   async fetch(request: Request, env: Env): Promise<Response> {
