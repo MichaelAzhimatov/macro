@@ -17,6 +17,8 @@ interface Adapter {
   fromRows(get: (t: OwnedTable) => Row[]): Obj[];
   /** Of the stored rows, those this list owns (two lists share exercise_names). */
   owns?(r: Row): boolean;
+  /** The item id (or alias name) a row of the list's first table stands for; the row id unless the row id has a prefix. */
+  itemId?(r: Row): string;
 }
 
 const row = (id: string, fields: Obj): Row => ({ id: id.slice(0, 100), date: OWNED_DATE, rev: 0, ...fields });
@@ -42,7 +44,7 @@ const single = (table: OwnedTable): Adapter => ({
   fromRows: (get) => get(table).map((r) => r.v as Obj),
 });
 const exercise = (kind: 'alias' | 'custom', toRow: (i: Obj) => Row, fromRow: (r: Row) => Obj): Adapter => ({
-  tables: ['exercise_names'], owns: (r) => r.kind === kind,
+  tables: ['exercise_names'], owns: (r) => r.kind === kind, itemId: (r) => r.id.slice(kind === 'alias' ? 'alias:'.length : 'custom:'.length),
   toRows: (items) => items.map((i, n) => ['exercise_names', { ...toRow(i), pos: n + 1 }]),
   fromRows: (get) => get('exercise_names').sort(byPos).map(fromRow),
 });
@@ -145,6 +147,8 @@ export function ownedLists(backend: Backend, io: Io, rs: RowIo, mark: (keys: str
       write(a.tables.flatMap((t) => diffOwned(next.filter(([x]) => x === t).map(([, r]) => r), stored(a, t), saw(t)).map((r): [OwnedTable, Row] => [t, r])));
       hold(name, next);   // what this copy holds now is what it sent: never refreshed from storage, so saving an old copy twice stays safe
     },
+    /** The item ids of a list that have a stored tombstone (deleted on this phone or elsewhere): a backup restore must not bring these back. */
+    deletedIds: (name: string): string[] => { const a = ADAPTERS[name]; return a ? stored(a, a.tables[0]!).filter((r) => r.deleted).map((r) => a.itemId?.(r) ?? r.id) : []; },
     /** Blobs of the lists that moved: kept, never deleted by us. */
     oldCopies: () => listKeys(backend).filter((k) => /^macro\.v2\.moved\./.test(k)).map((k) => BLOB(k.slice('macro.v2.moved.'.length))).filter((k) => backend.getItem(k) !== null),
   };

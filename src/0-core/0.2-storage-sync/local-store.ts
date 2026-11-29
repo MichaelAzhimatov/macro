@@ -79,6 +79,7 @@ export function localStore(backend: Backend = globalThis.localStorage): Store {
     absorbTargets: (t) => writeTargets(mergeTargets(loadTargets(), t)),
     loadList: (name, validate) => isAdapted(name) ? owned.load(name, validate) : io.load(`macro.v1.${name}`, listReader(validate), []),
     saveList: (name, items, validate) => (isAdapted(name) ? owned.save(name, items, validate) : io.save(`macro.v1.${name}`, listReader(validate), JSON.stringify(items))),
+    deletedIds: (name) => owned.deletedIds(name),
     preserve: (name) => copyAside(backend, `macro.v1.${name}`),
     kept: (names) => {
       const out: Record<string, string> = {};
