@@ -15,9 +15,9 @@ const DENSE: [RegExp, number][] = [[/\boils?\b/, 15], [/butter\b/, 32], [/./, 30
 /** Most grams of a food in one meal: its kcal cap, and the dense-food cap. */
 const maxGrams = (f: Food, role: Role) =>
   Math.min(MAX_KCAL[role] / Math.max(f.macros.cal, 0.01), f.macros.cal > 4 ? DENSE.find(([re]) => re.test(f.key))![1] : Infinity);
-/** Gram steps for a per-gram food: up to 4 even steps (8 when `fine`, for the meal that closes the day) of 5 g (2.5 g) multiples, never past the cap. */
+/** Gram steps for a per-gram food: up to 4 even steps (9 when `fine`, for the meal that closes the day) of 5 g multiples (2.5 g for fats in the fine grid), never past the cap. */
 export function gramSteps(f: Food, role: Role, fine: boolean): number[] {
-  const n = fine ? 8 : 4, unit = fine ? 2.5 : 5, max = maxGrams(f, role);
+  const n = fine ? 9 : 4, unit = fine && role === 'fat' ? 2.5 : 5, max = maxGrams(f, role);
   const step = Math.max(unit, Math.floor(max / n / unit) * unit);
   return Array.from({ length: n + 1 }, (_, i) => i * step).filter((g) => g <= max);
 }

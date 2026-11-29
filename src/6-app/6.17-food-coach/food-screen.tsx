@@ -14,6 +14,8 @@ export interface FoodScreenProps {
   onLog: (meal: Meal) => boolean | void; onApply: (t: Targets) => void; onTargets: () => void; onBack: () => void;
 }
 const TABS = ["Today's plan", 'Weekly check-in'];
+/** Meals logged from the plan while the app is open, by day: a second tap never logs twice. Undo is on the Log screen. */
+const loggedThisSession = new Map<string, Set<string>>();
 
 function PrefsForm({ prefs, onPrefs }: { prefs: FoodPrefs; onPrefs: (p: FoodPrefs) => void }) {
   const [allergies, setAllergies] = useState(prefs.allergies.join(', '));
@@ -31,17 +33,22 @@ function PrefsForm({ prefs, onPrefs }: { prefs: FoodPrefs; onPrefs: (p: FoodPref
 
 function TodayPlan({ snapshot: s, prefs, onLog }: Pick<FoodScreenProps, 'snapshot' | 'prefs' | 'onLog'>) {
   const [error, setError] = useState('');
+  const [, setTick] = useState(0);
+  const logged = loggedThisSession.get(s.today) ?? new Set<string>();
   const profile = s.profile ? { sex: s.profile.sex, ageYears: s.profile.ageYears } : undefined;
-  const v = useMemo(() => planView(dayPlan(s.targets, s.table, { meals: prefs.meals, allergies: prefs.allergies, avoid: prefs.avoid, ...(profile && { profile }) }), s.targets),
+  const plan = useMemo(() => dayPlan(s.targets, s.table, { meals: prefs.meals, allergies: prefs.allergies, avoid: prefs.avoid, ...(profile && { profile }) }),
     [s.targets, s.table, prefs, s.profile]);   // the search takes a few hundred ms: once per change, not per tap
+  const v = planView(plan, s.targets, logged);
   const log = (text: string) => {
     const p = prepareMeal(text, s.table, new Date());
     if (!('meal' in p)) return setError(`Couldn't log "${text}": ${p.unmatched.join(', ')} not priced.`);
-    setError(onLog(p.meal) === false ? 'Not saved — the phone is full.' : '');
+    if (onLog(p.meal) === false) return setError('Not saved — the phone is full.');
+    loggedThisSession.set(s.today, new Set([...logged, text])); setError(''); setTick((n) => n + 1);
   };
   return (
     <Block>
       {error && <Flag>{error}</Flag>}
+      {v.fullDay && <Note>{v.fullDay}</Note>}
       {v.allergyNote && <Note>{v.allergyNote}</Note>}
       {v.message && <Note>{v.message}</Note>}
       {v.meals.map((m) => (
@@ -49,7 +56,7 @@ function TodayPlan({ snapshot: s, prefs, onLog }: Pick<FoodScreenProps, 'snapsho
           <Heading>{m.title}</Heading>
           <Label>{m.meta}</Label>
           {m.lines.map((l) => <Row key={l.text} text={l.text} meta={l.meta} />)}
-          <Button ghost onTap={() => log(m.logText)}>Log this meal</Button>
+          {m.logged ? <Label>Logged ✓</Label> : <Button ghost onTap={() => log(m.logText)}>Log this meal</Button>}
         </Card>
       ))}
       {v.totals.length > 0 && <Card><Heading>The day</Heading>{v.totals.map((r) => <Row key={r.text} text={r.text} meta={r.meta} />)}</Card>}
