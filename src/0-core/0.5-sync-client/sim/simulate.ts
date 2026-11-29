@@ -9,6 +9,7 @@ import { oracle, type Oracle } from './oracle';
 import { judge } from './judge';
 import { dayOps } from './ops';
 import { foodOps } from './food-ops';
+import { liftOps } from './lift-ops';
 import { chaosOps } from './chaos-ops';
 import { finaleDuel, finaleEdit, finaleStale, finaleWrite } from './finale';
 import { DATES } from './ops';
@@ -65,7 +66,7 @@ export async function simulate(seed: number, steps: number, env: SimEnv): Promis
     await server.putList('review', [...o.lists].map((x) => ({ id: x })));
   };
   const table: Record<string, (dev: Device) => void | Promise<void>> = {
-    ...dayOps(ctx), ...foodOps(ctx), ...chaosOps(ctx, (d) => net.install(d, memoryBackend(), base), busy), coach,
+    ...dayOps(ctx), ...liftOps(ctx), ...foodOps(ctx), ...chaosOps(ctx, (d, b) => net.install(d, b ?? memoryBackend(), base), busy), coach,
   };
   const conn = env.extra?.(rand, o, () => ++id) ?? null;
   /** Edits, weigh-ins and target changes are where a missing rev hides, so they come up more often than the rest. */
@@ -119,7 +120,7 @@ export async function simulate(seed: number, steps: number, env: SimEnv): Promis
   finaleDuel(o, net.devices, made);
   await converge();
   await check('after the duel');
-  finaleStale(net.devices, stale);
+  finaleStale(o, net.devices, stale);
   await converge();
   await check('after the stale save');
   finaleEdit(rand, o, net.devices);

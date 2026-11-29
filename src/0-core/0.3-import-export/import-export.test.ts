@@ -23,7 +23,7 @@ const SEED = [
 describe('exercise variant', () => {
   it('keeps a text variant, trimmed, and leaves it out when absent or blank', () => {
     const d = (variant: unknown) => normalizeDay({ date: '2030-01-01', training: [{ exercise: 'Squat', variant, sets: [[1, 2]] }] }).training[0]!;
-    expect(d(' tempo ')).toMatchObject({ at: null, exercise: 'Squat', variant: 'tempo', sets: [[1, 2]] });
+    expect(d(' tempo ')).toMatchObject({ at: null, exercise: 'Squat', variant: 'tempo', sets: [[1, 2, expect.any(String)]] });
     expect('variant' in d(undefined)).toBe(false);
     expect('variant' in d('  ')).toBe(false);
     expect('variant' in d(5)).toBe(false);
@@ -37,7 +37,7 @@ describe('importLegacyLog', () => {
     expect(d.date).toBe('2030-01-02');
     expect(d.meals).toHaveLength(1);
     expect(d.meals[0]).toMatchObject({ at: null, name: 'a: b, [c]', cal: 500, q: 80 });
-    expect(d.training).toEqual([{ id: expect.any(String), rev: 0, at: null, exercise: 'Squat', sets: [[100, 10], [0, 12]] }]);
+    expect(d.training).toEqual([{ id: expect.any(String), rev: 0, at: null, exercise: 'Squat', sets: [[100, 10, expect.any(String)], [0, 12, expect.any(String)]] }]);
     expect(d.session?.minutes).toBe(45);
     expect(d.body).toEqual({ waist: 32 });
   });
@@ -95,7 +95,7 @@ describe('legacy resilience', () => {
   });
   it('handles a trailing hole in a list', () => {
     const r = importLegacyLog(wrap('{date:"2030-03-01", training:[{exercise:"a",sets:[[1,2],,]}]}'));
-    expect(r.days[0]!.training[0]!.sets).toEqual([[1, 2]]);
+    expect(r.days[0]!.training[0]!.sets).toEqual([[1, 2, expect.any(String)]]);
   });
   it('a quote or bracket inside a string never ends the array early', () => {
     const r = importLegacyLog(wrap(`{date:"2030-03-01", notes:"]; const X = ['"}, {date:"2030-03-02"}`));
@@ -168,7 +168,7 @@ describe('normalisation says what it changes', () => {
   it('dropped meals, exercises and sets are reported; null entries and numeric strings are not', () => {
     const r = imp({ meals: [m, 5, null, { ...m, cal: '250' }], training: ['x', { exercise: 'a', sets: [[1, 2], 'bad', [1, 'x']] }] });
     expect(r.days[0]!.meals.map((x) => x.cal)).toEqual([1, 250]);
-    expect(r.days[0]!.training[0]!.sets).toEqual([[1, 2]]);
+    expect(r.days[0]!.training[0]!.sets).toEqual([[1, 2, expect.any(String)]]);
     const text = r.errors.join('\n');
     for (const f of ['meals[1]', 'training[0]', 'training[1].sets[1]', 'training[1].sets[2]']) expect(text).toContain(f);
     expect(text).not.toContain('meals[2]');

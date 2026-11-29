@@ -75,7 +75,7 @@ describe('pull', () => {
     srv.putRows('weighins', [{ id: 'weight-2030-01-10', date: '2030-01-10', rev: 5, at: null, lb: 168 }]);
     await client.sync();
     expect(store.loadDays()[0]!.weight.lb).toBe(168);
-    store.saveDay(day('2030-01-10'));
+    store.clearFields('2030-01-10', ['weight']);                         // clearing is explicit: a day saved without a weight never clears it
     await client.sync();
     expect(store.loadDays()[0]!.weight.lb).toBeNull();
     expect(srv.allRows().find(([t]) => t === 'weighins')![1].deleted).toBe(true);
@@ -100,7 +100,9 @@ describe('pull', () => {
     a.store.saveDay(d2);
     await a.client.sync();
     await b.client.sync();
-    expect(b.store.loadDays()).toEqual([d1, d2]);
+    expect(b.store.loadDays()).toEqual(a.store.loadDays());
+    expect(b.store.loadDays()[1]!.training.map((e) => e.sets.length)).toEqual([1, 1]);
+    expect(b.store.loadDays()[0]).toMatchObject({ body: d1.body, bodyAt: '13:30' });
   });
 });
 

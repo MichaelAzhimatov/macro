@@ -8,6 +8,23 @@ import { ZERO } from '../0.1-data-model';
 const food = { key: 'rice', per: 'g' as const, macros: { ...ZERO, cal: 1 }, source: 'label' as const };
 const rowIds = (srv: ReturnType<typeof server>, table: string) => srv.allRows().filter(([t]) => t === table).map(([, r]) => r.id).sort();
 
+describe('rows the server refuses', () => {
+  it('are not retried, show as a problem with the reason, and the others are cleaned', async () => {
+    const srv = server();
+    const { store, client } = phone(srv);
+    store.saveDay(day('2030-01-10', { meals: [meal('m-1', 'm-1', '08:00', 999999), meal('m-2')] }));
+    expect(await client.push()).toMatchObject({ status: 'ok', pushed: 1 });
+    expect(rowIds(srv, 'meals')).toEqual(['m-2']);
+    expect(store.dirty()).toEqual({});
+    expect(store.problems().join()).toContain('cal out of range');
+    srv.calls.length = 0;
+    await client.push();
+    expect(srv.calls.some((c) => c.method === 'PUT')).toBe(false);
+    store.acknowledgeProblems();
+    expect(store.problems()).toEqual([]);
+  });
+});
+
 describe('push', () => {
   it('sends the rows that changed, foods and targets, then clears them; nothing else is sent', async () => {
     const srv = server();

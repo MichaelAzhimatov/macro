@@ -2,7 +2,7 @@
 import { DELETE_JUMP, canon } from './merge';
 import type { Reader } from './readers';
 
-export const TABLES = ['meals', 'workout_sets', 'sessions', 'weighins', 'sleep', 'body', 'notes'] as const;
+export const TABLES = ['meals', 'workout_entries', 'workout_sets', 'sessions', 'weighins', 'sleep', 'body', 'notes'] as const;
 export type Table = (typeof TABLES)[number];
 /** Ids are unique within a table (the server merges by table and id across all dates). */
 export interface Row { id: string; date: string; rev: number; deleted?: true; [field: string]: unknown }

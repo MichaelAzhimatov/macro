@@ -16,6 +16,8 @@ export interface Backend {
 export interface Store {
   loadDays(): Day[];
   saveDay(day: Day): void;
+  /** Clears single fields of a day on purpose: 'weight', 'sleep', 'session', 'notes' or 'body:<site>'. A day saved with a field missing never clears it. */
+  clearFields(date: string, fields: string[]): void;
   /** Marks every row of the day deleted (the day stays, as its tombstones). */
   deleteDay(date: string): void;
   loadFoods(): FoodsRecord;
@@ -61,6 +63,8 @@ export interface Store {
   kept(names: string[]): Record<string, string>;
   /** Keys of the older day layouts that were moved to rows and kept (the single blob, one key per day). Deleting them is the owner's decision, after an export. */
   oldCopies(): string[];
+  /** The server refused this row: it is not retried, and shows in `problems()` with the reason until the row changes or `acknowledgeProblems()`. */
+  reject(key: string, stamp: number, reason: string): void;
   /** Everything unreadable found by loads so far, newest load per kind. */
   problems(): string[];
 }

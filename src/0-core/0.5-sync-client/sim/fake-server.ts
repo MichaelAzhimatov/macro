@@ -49,11 +49,14 @@ export function createServer(strict = true) {
       return { status: 200, json: { rows: page.map((x) => x.row), seq: more ? page[page.length - 1]!.seq : seq, more } };
     }
     if (method !== 'PUT') return { status: 405, json: {} };
+    const rejected: { id: string; reason: string }[] = [];
     for (const r of (JSON.parse(String(bodyText)).rows as unknown[]).filter(isRow)) {
+      if (r.id.length > 100) { rejected.push({ id: r.id, reason: 'id longer than 100 characters' }); continue; }
+      if (table === 'meals' && Number(r.cal) > 100000) { rejected.push({ id: r.id, reason: 'cal out of range' }); continue; }
       const have = t.get(r.id), picked = have ? pickRow(have.row, r) : r;
       if (!have || canon(picked) !== canon(have.row)) t.set(r.id, { row: picked, seq: ++seq });
     }
-    return { status: 200, json: { seq } };
+    return { status: 200, json: { seq, rejected } };
   }
   /** Every stored row, for the end-of-run comparison. */
   const allRows = () => [...rowTables].flatMap(([table, t]) => [...t.values()].map((x) => [table, x.row] as const));

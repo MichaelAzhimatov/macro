@@ -1,17 +1,30 @@
 // 0.5 sync-client — test support: things that go wrong on a phone: storage cleared, a blob damaged, the owner confirming damage
+import { ZERO } from '../../0.1-data-model';
+import { memoryBackend, type Backend } from '../../0.2-storage-sync';
 import type { Device } from './net';
 import { DATES, type Op, type OpCtx } from './ops';
 
 const readable = (t: string) => { try { JSON.parse(t); return true; } catch { return false; } };
 
 /** `reinstall` rebuilds a device on empty storage (the simulation owns the network). */
-export function chaosOps({ rand, o }: OpCtx, reinstall: (dev: Device) => void, busy: (dev: Device) => boolean): Record<string, Op> {
+export function chaosOps({ rand, o, nextId }: OpCtx, reinstall: (dev: Device, backend?: Backend) => void, busy: (dev: Device) => boolean): Record<string, Op> {
   return {
     /** Storage cleared or the app reinstalled. Only when everything on the phone has reached the server: otherwise data would truly be lost. */
     clearStorage: (dev) => {
       if (busy(dev) || Object.keys(dev.store.dirty()).length || dev.backend.keys!().some((k) => k.includes('.corrupt.'))) return;
       reinstall(dev);
       dev.staleFoods = null;
+    },
+    /** A phone still on the older layout (one key per day) holding a day that never synced: the app starts, moves it to rows, and it must reach the server. */
+    legacyPhone: (dev) => {
+      if (busy(dev) || Object.keys(dev.store.dirty()).length || dev.backend.keys!().some((k) => k.includes('.corrupt.'))) return;
+      const date = rand.pick(DATES)!, id = `m${nextId()}`, cal = o.fresh(() => 1 + rand.int(9000)), b = memoryBackend();
+      const meal = { id, rev: 0, at: '09:00', name: `meal ${id}`, ...ZERO, cal, q: 100 };
+      b.setItem(`macro.v1.day.${date}`, JSON.stringify({ date, meals: [meal] }));
+      b.setItem('macro.v1.dirty', JSON.stringify({ n: 1, init: true, dirty: { [`day:${date}`]: 1 }, seen: {} }));
+      reinstall(dev, b);
+      dev.staleFoods = null;
+      o.created.add(id); o.mealDate.set(id, date); o.write(`meal:${id}`, undefined, cal);
     },
     /** One stored blob torn in half. Only data the server already holds (no row of that table-day waits to be pushed). */
     corrupt: (dev) => {

@@ -1,5 +1,6 @@
 // 0.2 storage-sync — a Day is only a view: built from the rows of one date, and turned back into the rows an edit changed
 import { emptyDay, type Day, type Exercise, type Meal } from '../0.1-data-model';
+import { canon } from './merge';
 import { TABLES, stampRow, tombstone, type Row, type Table } from './rows';
 
 export type Rows = Record<Table, Row[]>;
@@ -10,15 +11,17 @@ const MACROS = ['cal', 'protein', 'carb', 'fat', 'sugar', 'fiber'] as const;
 const byTime = <T extends { at: string | null; id?: string }>(a: T, b: T) => (a.at ?? '99:99').localeCompare(b.at ?? '99:99') || (a.id ?? '').localeCompare(b.id ?? '');
 const newest = (rows: Row[]) => rows.reduce((a, b) => (b.rev > a.rev || (b.rev === a.rev && b.id > a.id) ? b : a));
 const maxRev = (rows: Row[]) => rows.reduce((n, r) => Math.max(n, r.rev), 0);
+const plain = (r: Row) => { const { rev: _r, deleted: _d, ...rest } = r; return canon(rest); };
+const live = (rows: Row[]) => rows.filter((r) => !r.deleted);
 
-/** The live rows a Day stands for. Revs are those the Day carries; `diffDay` replaces them by what is stored. */
+/** The live rows a Day stands for. Revs are those the Day carries; `diffDay` replaces them by what is stored. An exercise is an entry row plus
+ *  one row per set; a set's id is the one stored on the set (never its position), its place is the field `n`. */
 export function rowsOfDay(day: Day): Rows {
   const { date } = day, rows = emptyRows();
   for (const m of day.meals) rows.meals.push({ id: m.id!, date, rev: m.rev ?? 0, at: m.at, name: m.name, ...Object.fromEntries(MACROS.map((k) => [k, m[k]])), q: m.q });
   for (const e of day.training) {
-    const head = { entry: e.id!, date, rev: e.rev ?? 0, at: e.at, exercise: e.exercise, ...(e.variant ? { variant: e.variant } : {}) };
-    if (!e.sets.length) rows.workout_sets.push({ id: `${e.id}.0`, set_no: 0, ...head });
-    e.sets.forEach(([load, reps], i) => rows.workout_sets.push({ id: `${e.id}.${i + 1}`, set_no: i + 1, load, reps, ...head }));
+    rows.workout_entries.push({ id: e.id!, date, rev: e.rev ?? 0, at: e.at, exercise: e.exercise, ...(e.variant ? { variant: e.variant } : {}) });
+    e.sets.forEach(([load, reps, id], i) => rows.workout_sets.push({ id: id!, date, rev: e.rev ?? 0, entry: e.id!, n: i + 1, load, reps }));
   }
   if (day.session) rows.sessions.push({ id: `session-${date}`, date, rev: day.revs.session, ...day.session });
   if (day.weight.lb !== null || day.weight.at !== null) rows.weighins.push({ id: `weight-${date}`, date, rev: day.revs.weight, at: day.weight.at, lb: day.weight.lb });
@@ -28,24 +31,18 @@ export function rowsOfDay(day: Day): Rows {
   return rows;
 }
 
-const live = (rows: Row[]) => rows.filter((r) => !r.deleted);
-
-/** The Day the screens use, from every row stored for `date` (deleted rows are only counted, for `deleted` and `revs`). */
+/** The Day the screens use, from every row stored for `date`. Sets of a deleted entry are hidden, whatever copy of them a phone holds. */
 export function dayOfRows(date: string, rows: Rows): Day {
   const day = emptyDay(date);
   day.meals = live(rows.meals).map((r): Meal => ({ id: r.id, rev: r.rev, at: r.at as string | null, name: r.name as string, ...Object.fromEntries(MACROS.map((k) => [k, r[k] as number])) as Pick<Meal, (typeof MACROS)[number]>, q: r.q as number })).sort(byTime);
-  const entries = new Map<string, Row[]>();
-  for (const r of rows.workout_sets) entries.set(r.entry as string, [...(entries.get(r.entry as string) ?? []), r]);
-  const gone: string[] = rows.meals.filter((r) => r.deleted).map((r) => r.id);
-  for (const [id, all] of entries) {
-    const rs = live(all);
-    if (!rs.length) { gone.push(id); continue; }
-    const head = newest(rs);
-    const sets = rs.filter((r) => (r.set_no as number) >= 1).sort((a, b) => (a.set_no as number) - (b.set_no as number)).map((r): [number, number] => [r.load as number, r.reps as number]);
-    day.training.push({ id, rev: maxRev(rs), at: head.at as string | null, exercise: head.exercise as string, ...(head.variant ? { variant: head.variant as string } : {}), sets } as Exercise);
+  const sets = new Map<string, Row[]>();
+  for (const r of live(rows.workout_sets)) sets.set(r.entry as string, [...(sets.get(r.entry as string) ?? []), r]);
+  for (const e of live(rows.workout_entries)) {
+    const mine = (sets.get(e.id) ?? []).sort((a, b) => (a.n as number) - (b.n as number) || (a.id < b.id ? -1 : 1));
+    day.training.push({ id: e.id, rev: Math.max(e.rev, maxRev(mine)), at: e.at as string | null, exercise: e.exercise as string, ...(e.variant ? { variant: e.variant as string } : {}), sets: mine.map((r): [number, number, string] => [r.load as number, r.reps as number, r.id]) } as Exercise);
   }
   day.training.sort(byTime);
-  day.deleted = [...new Set(gone)].sort();
+  day.deleted = [...new Set([...rows.meals, ...rows.workout_entries, ...rows.workout_sets].filter((r) => r.deleted).map((r) => r.id))].sort();
   const one = (t: Table, id: string) => rows[t].find((r) => r.id === id);
   const s = one('sessions', `session-${date}`), w = one('weighins', `weight-${date}`), sl = one('sleep', `sleep-${date}`), n = one('notes', `notes-${date}`);
   if (s && !s.deleted) day.session = { name: s.name as string, start: s.start as string | null, end: s.end as string | null, minutes: s.minutes as number | null };
@@ -59,28 +56,41 @@ export function dayOfRows(date: string, rows: Rows): Day {
   return day;
 }
 
+/** The single fields of a day that `cleared` can name: 'weight', 'sleep', 'session', 'notes', and 'body:<site>'. */
+const FIELD_ROW: Record<string, [Table, string]> = { weight: ['weighins', 'weight-'], sleep: ['sleep', 'sleep-'], session: ['sessions', 'session-'], notes: ['notes', 'notes-'] };
+
+/** A set keeps the place (`n`) it already has while the order is unchanged, so deleting or adding a sibling does not re-stamp the others (two phones editing different sets must not collide). */
+function keepPlaces(sets: Row[], stored: Row[]) {
+  const had = new Map(stored.map((r) => [r.id, r.n as number]));
+  const last = new Map<string, number>();
+  for (const r of sets) {
+    const prev = last.get(r.entry as string) ?? 0, old = had.get(r.id);
+    r.n = old !== undefined && old > prev ? old : prev + 1;
+    last.set(r.entry as string, r.n as number);
+  }
+}
+
 /** The rows an edit changed, by table: `day` is what the caller wants the date to look like, `stored` what is stored now (deleted rows included).
- *  Never deletes a meal or an entry that is merely missing: only ids listed in `day.deleted`, sets missing from an entry the day holds,
- *  and the day's own single fields (weigh-in, sleep, session, notes, body sites) that were cleared. A deleted meal or entry stays deleted. */
-export function diffDay(day: Day, stored: Rows): Rows {
-  const next = rowsOfDay(day), out = emptyRows();
-  const dead = new Set(day.deleted);
+ *  Nothing is ever deleted because it is missing from `day` (a stale copy cannot delete): only ids listed in `day.deleted` (a meal, an exercise
+ *  entry or a set) and the fields named in `cleared` are. A deleted meal, entry or set stays deleted; a single field can be set again. */
+export function diffDay(day: Day, stored: Rows, cleared: string[] = []): Rows {
+  const next = rowsOfDay(day), out = emptyRows(), dead = new Set(day.deleted);
+  keepPlaces(next.workout_sets, stored.workout_sets);
+  const hard = new Set<Table>(['meals', 'workout_entries', 'workout_sets']);
   for (const t of TABLES) {
     const have = new Map(stored[t].map((r) => [r.id, r]));
-    const want = new Set(next[t].map((r) => r.id));
-    const own = t !== 'meals' && t !== 'workout_sets';                         // single fields may come back after a delete
     for (const r of next[t]) {
       const was = have.get(r.id);
-      if (was?.deleted && !own) continue;
+      if (was?.deleted && (hard.has(t) || plain(r) === plain(was))) continue;   // a deleted row stays deleted unless a single field is set to something else
       const stamped = stampRow(r, was);
       if (!was || stamped.rev !== was.rev || stamped.deleted !== was.deleted) out[t].push(stamped);
     }
-    const entries = new Set(next.workout_sets.map((r) => r.entry));
-    for (const was of stored[t]) {
-      if (was.deleted || want.has(was.id)) continue;
-      const listed = t === 'meals' ? dead.has(was.id) : t === 'workout_sets' ? dead.has(was.entry as string) || entries.has(was.entry) : true;
-      if (listed) out[t].push(tombstone(was, !own));
-    }
+    if (hard.has(t)) for (const was of stored[t]) if (!was.deleted && dead.has(was.id)) out[t].push(tombstone(was, true));
+  }
+  for (const name of cleared) {
+    const [t, prefix] = FIELD_ROW[name] ?? ['body', `body-${day.date}-${name.slice(5)}`];
+    const was = stored[t].find((r) => r.id === (FIELD_ROW[name] ? `${prefix}${day.date}` : prefix));
+    if (was && !was.deleted && !out[t].some((r) => r.id === was.id)) out[t].push(tombstone(was));
   }
   return out;
 }
