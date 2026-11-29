@@ -26,3 +26,6 @@ export interface Finding {
 export interface Item { routine: Routine; ex: RoutineExercise; info: ExerciseInfo | undefined; topReps: number }
 export interface Day { day: Weekday; routines: Routine[] }
 export interface Ctx { lib: Library; profile: Profile; days: Day[]; scheduled: Routine[]; missing: { day: Weekday; id: string }[] }
+
+/** The weekday after `d`; Sunday is followed by Monday. */
+export const nextDay = (d: Weekday): Weekday => WEEK[(WEEK.indexOf(d) + 1) % 7]!;
