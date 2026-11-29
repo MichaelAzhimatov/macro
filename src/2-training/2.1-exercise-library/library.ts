@@ -7,6 +7,8 @@ export type Kind = 'weight' | 'bodyweight' | 'assisted' | 'timed';
 
 /** The joints a lift can stress, for the safety rules. */
 export type Joint = 'spine-load' | 'shoulder-overhead' | 'shoulder' | 'knee' | 'hip' | 'ankle' | 'elbow' | 'wrist' | 'neck';
+/** Every joint, for pickers and validation (e.g. which joint an injury affects). */
+export const JOINTS: Joint[] = ['spine-load', 'shoulder-overhead', 'shoulder', 'knee', 'hip', 'ankle', 'elbow', 'wrist', 'neck'];
 /** The movement, for finding a stand-in that does the same job. */
 export type Pattern = 'squat' | 'hinge' | 'lunge' | 'h-push' | 'v-push' | 'h-pull' | 'v-pull' | 'curl' | 'tri-ext' | 'leg-curl' | 'leg-ext' | 'calf' | 'core' | 'carry' | 'cardio' | 'raise' | 'shrug' | 'hip-ext' | 'abduct';
 
