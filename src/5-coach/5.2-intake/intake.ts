@@ -13,11 +13,11 @@ export interface Intake {
 }
 
 const ACTIVITY = { sedentary: 1.2, light: 1.375, moderate: 1.55, very: 1.725, extra: 1.9 } as const;
-const GOAL = {   // protein g/kg, default kg/week (signed), words
+export const GOAL = {   // protein g/kg, default kg/week (signed), words
   lose: { protein: 2.2, rate: -0.5 }, maintain: { protein: 1.8, rate: 0 }, gain: { protein: 1.8, rate: 0.25 },
 } as const;
-const FLOOR = { female: 1200, male: 1500 } as const;
-const MIN_DEFICIT = 100;   // kcal a day the calorie floor must leave for a lose goal
+export const FLOOR = { female: 1200, male: 1500 } as const;
+export const MIN_DEFICIT = 100;   // kcal a day the calorie floor must leave for a lose goal
 const KCAL_PER_KG = 7700, FAT_SHARE = 0.27, FAT_MIN_PER_KG = 0.6, FIBER_PER_1000 = 14, SUGAR_SHARE = 0.1;
 
 export const lbToKg = (lb: number) => lb * 0.45359237;
