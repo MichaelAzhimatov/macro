@@ -73,7 +73,7 @@ export async function simulate(seed: number, steps: number, env: SimEnv): Promis
   };
   const conn = env.extra?.(rand, o, () => ++id) ?? null;
   /** Edits, weigh-ins and target changes are where a missing rev hides, so they come up more often than the rest. */
-  const heavy: Record<string, number> = { edit: 4, weigh: 3, targets: 3, editFood: 3, staleEdit: 2, delete: 2, staleSave: 3, setDuel: 3, ownedAdd: 2, ownedEdit: 4, ownedDelete: 2, ownedDuel: 3 };
+  const heavy: Record<string, number> = { edit: 4, weigh: 3, targets: 3, editFood: 3, staleEdit: 2, delete: 2, staleSave: 3, setDuel: 3, ownedAdd: 2, ownedEdit: 4, ownedDelete: 2, ownedDuel: 3, ownedStale: 3, ownedFresh: 2, ownedRoutineDuel: 3 };
   const base0 = [...Object.keys(table).filter((n) => !env.drop?.includes(n)), ...(conn?.names ?? [])];
   const names = base0.flatMap((n) => Array(heavy[n] ?? 1).fill(n) as string[]);
   const log: string[] = [];
