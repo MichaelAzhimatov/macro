@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import type { Meal } from '../../0-core/0.1-data-model/index';
 import { validWeight, type Snapshot } from '../6.5-app-state/index';
-import { Button, Card, Flag, Heading, Label, Row, Stat, StatGrid, TextBox } from '../6.0-design/index';
+import { Button, Card, Flag, Heading, Label, Meter, Row, Stat, StatGrid, TextBox } from '../6.0-design/index';
 import { DayDetail, mealMeta, todayRows } from '../6.10-day-detail/index';
 import { copyToToday } from './copy';
 import { historyRows } from './history';
@@ -24,7 +24,7 @@ export function TodayScreen({ snapshot: s, onBack, onDelete, onWeigh, onMyFoods,
   const [open, setOpen] = useState<string | null>(null);   // history day shown in full
   const day = s.days.find((d) => d.date === s.today);
   const meals = day?.meals ?? [];
-  const history = historyRows(s.days, s.today);
+  const history = historyRows(s.days, s.today, s.targets);
   return (
     <main>
       <Button ghost onTap={onBack}>← Back</Button>
@@ -58,6 +58,7 @@ export function TodayScreen({ snapshot: s, onBack, onDelete, onWeigh, onMyFoods,
       {history.map((h) => (
         <Card key={h.date} onTap={() => setOpen(open === h.date ? null : h.date)}>
           <Row text={`${open === h.date ? '▾' : '▸'} ${h.date}`} meta={h.meta} />
+          {h.bar && <Meter label="Calories vs target" text={h.bar.text} ratio={h.bar.ratio} state={h.bar.state} />}
           {open === h.date && <DayDetail day={h.day} targets={s.targets} onCopy={(meals) => copyToToday(meals, s.table, new Date(), onLog)} />}
         </Card>
       ))}
