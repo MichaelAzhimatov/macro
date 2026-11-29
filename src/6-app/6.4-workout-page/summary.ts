@@ -1,5 +1,5 @@
 // 6.4 workout-page — the plain-text summary after Finish: date, routine, duration, working sets, volume, records stated plainly
-import type { Day } from '../../0-core/0.1-data-model/index';
+import type { Day, SetEntry } from '../../0-core/0.1-data-model/index';
 import type { Library } from '../../2-training/2.1-exercise-library/index';
 import type { Session, SessionExercise } from '../../2-training/2.3-live-session/index';
 
@@ -18,7 +18,7 @@ const measure = (e: SessionExercise, lib: Library): Measure => {
 };
 
 /** The best new record of one exercise against all earlier sets of it, or "first time" when it has none. Never a record on a first go. */
-function record(e: SessionExercise, m: Measure, prior: [number, number][]): string | null {
+function record(e: SessionExercise, m: Measure, prior: SetEntry[]): string | null {
   const sets = working(e);
   if (!m || !sets.length) return null;
   if (!prior.length) return `${e.name}: first time.`;
