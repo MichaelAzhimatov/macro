@@ -163,3 +163,22 @@ describe('6.12 targets, profile, plan and food preferences', () => {
     expect(Object.keys(ok.apply.singles).sort()).toEqual(['foodPrefs', 'plan']);
   });
 });
+
+describe('6.12 restore favourites', () => {
+  it('adds the file\'s favourites to the phone\'s (set union), never removes, and a second restore changes nothing', () => {
+    const a = newApp(), b = newApp();
+    a.toggleFavourite('Pullups'); a.toggleFavourite('Barbell_Squat');
+    b.toggleFavourite('Plank'); b.toggleFavourite('Pullups');
+    const plan = planRestore(parse(b), backupOf(a));
+    expect(plan.news).toContain('1 new favourites');
+    applyRestore(b, plan);
+    expect(b.snapshot().favourites).toEqual(['Plank', 'Pullups', 'Barbell_Squat']);
+    const again = planRestore(parse(b), backupOf(a));
+    expect(again.apply.lists.favourites).toBeUndefined();
+  });
+  it('ignores anything in the file\'s favourites that is not an id', () => {
+    const b = newApp();
+    const plan = planRestore(parse(b), { ...backupOf(newApp()), favourites: ['Pullups', 5, null, ''] });
+    expect(plan.apply.lists.favourites).toEqual([{ id: 'Pullups' }]);
+  });
+});
