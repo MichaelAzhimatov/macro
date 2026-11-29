@@ -18,10 +18,11 @@ export const MICROS: Record<MicroKey, { label: string; unit: 'µg' | 'mg' | 'g' 
   omega3: { label: 'Omega-3', unit: 'g' },        // EPA + DHA + ALA
 };
 
-/** Columns the USDA build fills, per 100 g. The `omega3_*` parts are summed into `omega3`, and `vitD_iu` (labels often give IU) is /40 into `vitD` when D is not given in µg. */
+/** Columns the USDA build fills, per 100 g. Omega-3 is ALA (1404, else 1270 "18:3 undifferentiated") plus EPA and DHA, and is unknown unless ALA is known.
+ *  `vitD_iu` (labels often give IU) is /40 into `vitD` when D is not given in µg; `folate_total` (1177) is used when DFE (1190) is missing. */
 export const FDC_COLUMNS: Record<number, string> = {
   1106: 'vitA', 1162: 'vitC', 1114: 'vitD', 1109: 'vitE', 1185: 'vitK', 1178: 'b12', 1190: 'folate',
   1089: 'iron', 1087: 'calcium', 1090: 'magnesium', 1092: 'potassium', 1095: 'zinc', 1093: 'sodium',
-  1278: 'omega3_epa', 1272: 'omega3_dha', 1404: 'omega3_ala', 1110: 'vitD_iu',
+  1278: 'omega3_epa', 1272: 'omega3_dha', 1404: 'omega3_ala', 1270: 'omega3_ala2', 1110: 'vitD_iu', 1177: 'folate_total',
 };
-export const HELPER_COLUMNS = ['omega3_epa', 'omega3_dha', 'omega3_ala', 'vitD_iu'] as const;
+export const HELPER_COLUMNS = ['omega3_epa', 'omega3_dha', 'omega3_ala', 'omega3_ala2', 'vitD_iu', 'folate_total'] as const;
