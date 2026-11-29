@@ -1,0 +1,31 @@
+// 5.3 plan-builder — choosing the exercise for a slot: hand-tagged, right level and equipment, safe for the limits
+import { norm, type ExerciseInfo, type Joint, type Library } from '../../2-training/2.1-exercise-library';
+import { isSafe, safeSwap } from '../5.4-safety-rules';
+import { EQUIPMENT_OK, LEVEL_CAP, type Equipment, type Experience, type Slot } from './templates';
+
+export interface PickContext { lib: Library; experience: Experience; equipment: Equipment; limits: Joint[]; used: Set<string> }
+
+const byName = (lib: Library, name: string) => lib.byId.get(lib.names.get(norm(name)) ?? '');
+
+/** Hand tags only (derived tags cannot certify safety), within the level cap, and with equipment the user has. */
+const suits = (e: ExerciseInfo, x: PickContext) => {
+  const ok = EQUIPMENT_OK[x.equipment];
+  return e.tagSource === 'hand' && (e.level ?? 3) <= LEVEL_CAP[x.experience] && (ok === null || ok.includes(e.equipment));
+};
+
+/**
+ * `exercise`: the first choice that suits and is safe, preferring one not already used this week (variety), else one
+ * from the safe swap, else null (the slot is left out). `avoided`: the first choice that suits but was ruled out by the
+ * limits, to say why it was swapped.
+ */
+export function pick(slot: Slot, x: PickContext): { exercise: ExerciseInfo | null; avoided: ExerciseInfo | null } {
+  const choices = slot.choices.flatMap((n) => byName(x.lib, n) ?? []);
+  const safe = (e: ExerciseInfo) => suits(e, x) && isSafe(e, x.limits);
+  let exercise = choices.find((e) => safe(e) && !x.used.has(e.id)) ?? choices.find(safe) ?? null;
+  const swap = !exercise && choices[0] ? safeSwap(x.lib, choices[0].id, x.limits) : null;
+  const swapped = swap ? x.lib.byId.get(swap.id) : undefined;
+  if (swapped && safe(swapped)) exercise = swapped;
+  if (exercise) x.used.add(exercise.id);
+  const first = choices.find((e) => suits(e, x));
+  return { exercise, avoided: first && !isSafe(first, x.limits) ? first : null };
+}
