@@ -16,7 +16,7 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 1.5 | closer | Nutrition | 1.1, 1.2 | done | A |
 | 1.6 | anchoring | Nutrition | 1.1 | planned | |
 | 1.7 | prices | Nutrition | 0.3 | done | C |
-| 1.8 | nutrient-gaps | Nutrition | 1.1, 1.2, 1.3, 4.5, 5.2 | planned | B |
+| 1.8 | nutrient-gaps | Nutrition | 1.1, 1.2, 1.3, 4.5, 5.2 | done | B |
 | 2.1 | exercise-library | Training | 0.1 | done | A |
 | 2.2 | routines | Training | 2.1 | done | A |
 | 2.3 | live-session | Training | 2.2 | done | B |
@@ -33,7 +33,7 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 4.2 | open-food-facts | Food data | 1.2 | planned | |
 | 4.3 | barcode | Food data | 4.1, 4.2 | planned | |
 | 4.4 | receipts | Food data | 1.7 | planned | |
-| 4.5 | nutrients | Food data | 0.1 | planned | B |
+| 4.5 | nutrients | Food data | 0.1 | done | B |
 | 5.1 | connector | Coach | 0.2, 0.4, 1.x, 3.x | done | D |
 | 5.2 | intake | Coach | 0.1 | done | C |
 | 5.3 | plan-builder | Coach | 2.1, 2.2, 5.4 | planned | A |
