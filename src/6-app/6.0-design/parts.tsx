@@ -120,3 +120,8 @@ export const Note = ({ children }: Kids) => <p class="note">{children}</p>;
 export const Badge = ({ text, tone }: { text: string; tone: 'good' | 'low' | 'high' | 'muted' }) => (
   <span class={`badge ${tone}`}>{text}</span>
 );
+
+/** The camera view for scanning (muted, inline). Pass a ref to attach the stream. */
+export const Viewfinder = ({ videoRef }: { videoRef: { current: HTMLVideoElement | null } }) => (
+  <video class="viewfinder" ref={videoRef as never} muted playsInline autoplay aria-label="Camera view for scanning" />
+);
