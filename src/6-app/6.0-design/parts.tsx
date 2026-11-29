@@ -40,7 +40,7 @@ export const SourcePill = ({ source }: { source: 'label' | 'measured' | 'usda' |
 export const Flag = ({ children }: Kids) => <div class="flag" role="status">{children}</div>;
 
 /** One-line input. Return false from onSubmit to keep the text (e.g. so the user can fix it). */
-export const TextBox = ({ placeholder, onSubmit }: { placeholder: string; onSubmit: (text: string) => boolean | void }) => (
+export const TextBox = ({ placeholder, onSubmit, initial }: { placeholder: string; onSubmit: (text: string) => boolean | void; initial?: string }) => (
   <form
     onSubmit={(e) => {
       e.preventDefault();
@@ -49,7 +49,7 @@ export const TextBox = ({ placeholder, onSubmit }: { placeholder: string; onSubm
       if (text && onSubmit(text) !== false) input.value = '';
     }}
   >
-    <input class="input" name="t" placeholder={placeholder} autocomplete="off" enterkeyhint="done" />
+    <input class="input" name="t" placeholder={placeholder} defaultValue={initial} autocomplete="off" enterkeyhint="done" />
   </form>
 );
 
