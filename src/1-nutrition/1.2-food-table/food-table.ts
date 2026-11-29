@@ -37,6 +37,7 @@ function foodError(f: Food, seen: Set<string>): string | null {
     if (!Number.isFinite(v)) return `${who} has invalid ${name} (${v})`;
     if (v < 0) return `${who} has negative ${name} (${v})`;
   }
+  if (f.unit_g !== undefined && !(Number.isFinite(f.unit_g) && f.unit_g > 0)) return `${who} has invalid unit_g (${f.unit_g})`;
   const bad = f.micros === undefined ? null : microsError(f.micros);
   if (bad) return `${who} ${bad}`;
   if (f.ref !== undefined) {   // the confirmed USDA look-alike: its numbers are estimates

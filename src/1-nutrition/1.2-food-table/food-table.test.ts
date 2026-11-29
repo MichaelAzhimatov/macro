@@ -141,3 +141,11 @@ describe('1.2 ref (the confirmed USDA look-alike)', () => {
   });
 });
 
+describe('1.2 unit_g (grams in one item)', () => {
+  const base = { key: 'egg', per: 'unit', source: 'label', macros: { cal: 72, protein: 6, carb: 0, fat: 5, sugar: 0, fiber: 0 } } as const;
+  it('accepts a positive number and refuses anything else', () => {
+    expect(validateFoods([{ ...base, unit_g: 50 } as never], []).errors).toEqual([]);
+    for (const bad of [0, -1, NaN, '50', null]) expect(validateFoods([{ ...base, unit_g: bad } as never], []).errors[0]).toMatch(/invalid unit_g/);
+  });
+});
+
