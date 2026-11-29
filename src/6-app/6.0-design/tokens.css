@@ -112,3 +112,4 @@ label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; 
 .badge.low   { background: color-mix(in srgb, var(--low) 15%, transparent); color: var(--low); }
 .badge.high  { background: var(--over-tint); color: var(--over); }
 .badge.muted { background: var(--rule); color: var(--ink-2); }
+.block > .note + .note { margin-top: var(--s-2); }
