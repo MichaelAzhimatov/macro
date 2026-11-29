@@ -72,13 +72,24 @@ describe('6.4 searchRows', () => {
     expect(rows[0]).toMatchObject({ id: expect.any(String), text: expect.any(String), meta: expect.any(String) });
     expect(searchRows(lib, '')).toEqual([]);
   });
+  it('puts favourites first, starred', () => {
+    const plain = searchRows(lib, 'squat');
+    const fav = plain[3]!.id;
+    const rows = searchRows(lib, 'squat', new Set([fav]));
+    expect(rows[0]).toMatchObject({ id: fav, fav: true });
+    expect(rows.slice(1).every((r) => !r.fav)).toBe(true);
+  });
 });
 
 describe('6.4 warm-ups and the next-load hint', () => {
-  const row = (weight: number, warmup?: true) => ({ weight, reps: 5, done: true, ...(warmup ? { warmup } : {}) });
+  const row = (weight: number, warmup?: true) => ({ weight, reps: 5, done: true, ...(warmup ? { t: 'w' as const } : {}) });
   it('numbers working sets only, and calls warm-up rows warm-ups', () => {
     const sets = [row(45, true), row(95, true), row(135), row(135)];
     expect(sets.map((_, j) => setLabel(sets, j))).toEqual(['Warm-up', 'Warm-up', 'Set 1', 'Set 2']);
+  });
+  it('names set types and numbers every row except warm-ups', () => {
+    const sets = [{ ...row(45, true) }, row(135), { ...row(115), t: 'd' as const }, { ...row(135), t: 'f' as const }];
+    expect(sets.map((_, j) => setLabel(sets, j))).toEqual(['Warm-up', 'Set 1', 'Drop 2', 'Failure 3']);
   });
   it('leaves warm-ups out of the workout volume', () => {
     const e = { ...makeEntry(lib, SQUAT, { sets: 2, reps: 5, load: 100, restSec: 60 }), sets: [row(45, true), row(100)] };

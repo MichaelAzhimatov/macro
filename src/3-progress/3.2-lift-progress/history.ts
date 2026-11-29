@@ -1,5 +1,5 @@
 // 3.2 lift-progress — one lift's sessions: top set, volume (never silently 0), estimated 1RM
-import type { Day, SetEntry } from '../../0-core/0.1-data-model';
+import { workingSets, type Day, type SetEntry } from '../../0-core/0.1-data-model';
 import { resolveExercise, type Kind, type Library } from '../../2-training/2.1-exercise-library';
 
 export interface LiftSession {
@@ -41,7 +41,7 @@ export function liftHistory(days: Day[], lib: Library, exerciseId: string): Lift
   if (!kind) return [];
   const out: LiftSession[] = [];
   for (const d of [...days].sort((a, b) => a.date.localeCompare(b.date))) {
-    const sets = d.training.filter((t) => resolveExercise(lib, t.exercise) === exerciseId).flatMap((t) => t.sets);
+    const sets = workingSets(d.training.filter((t) => resolveExercise(lib, t.exercise) === exerciseId).flatMap((t) => t.sets));   // warm-ups never count
     if (sets.length) out.push({ date: d.date, kind, sets, top: topSet(sets, kind), ...volumeOf(kind, sets, d.weight.lb), e1rm: estimate(kind, sets) });
   }
   return out;

@@ -1,6 +1,7 @@
 // 6.16 plan-screen — build my plan: a short form with confirmed limits, the options, then "Use this plan"
 import { useState } from 'preact/hooks';
 import { planOptions, type PlanOption, type PlanResult } from '../../5-coach/5.3-plan-builder/index';
+import { HowTo } from '../6.4-workout-page/index';
 import { Badge, Block, Button, Card, Choice, Field, Heading, Label, Note, Row } from '../6.0-design/index';
 import type { Plan } from './plan-store';
 import {
@@ -48,7 +49,7 @@ function OptionView({ c, open, onToggle, onUse }: { c: OptionCard; open: Open; o
         {open.exercises && c.routines.map((r) => (
           <Block key={r.name}>
             <Label>{`${r.name} · ${r.days}`}</Label>
-            {r.rows.map((x, i) => <div key={i}><Row text={x.text} meta={x.meta} />{'note' in x && <Note>{x.note}</Note>}</div>)}
+            {r.rows.map((x, i) => <div key={i}><Row text={x.text} meta={x.meta} />{'note' in x && <Note>{x.note}</Note>}<HowTo id={x.id} /></div>)}
           </Block>
         ))}
       </Card>

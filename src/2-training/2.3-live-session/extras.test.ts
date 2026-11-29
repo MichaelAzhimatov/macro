@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeLibrary, resolveWithVariant } from '../2.1-exercise-library/index';
 import {
-  addWarmups, canSupersetWithNext, completeSet, finishSession, makeEntry, newSession, platesPerSide, plateText, restAfter, restFor, setNote, supersetNext, supersetWithNext, ungroup, warmupSets,
+  addWarmups, applyToRoutine, canSupersetWithNext, removeSet, routineChanged, nextSetType, setRpe, setType, completeSet, finishSession, makeEntry, newSession, platesPerSide, plateText, restAfter, restFor, setNote, supersetNext, supersetWithNext, ungroup, warmupSets,
   type Session,
 } from './index';
 
@@ -39,7 +39,7 @@ describe('2.3 warm-up calculator', () => {
   });
   it('adds the rows before the working sets, marked as warm-ups, once, and not for bodyweight lifts', () => {
     const s = addWarmups(three(), 0);
-    expect(s.exercises[0]!.sets.map((r) => !!r.warmup)).toEqual([true, true, true, true, false, false]);
+    expect(s.exercises[0]!.sets.map((r) => r.t === 'w')).toEqual([true, true, true, true, false, false]);
     expect(s.exercises[0]!.sets.at(-1)).toMatchObject({ weight: 135, reps: 5 });
     expect(addWarmups(s, 0)).toEqual(s);
     for (const name of ['pushups', 'dumbbell bench press', 'leg press', 'cable row']) {
@@ -119,12 +119,57 @@ describe('2.3 supersets', () => {
       if (j < 0) break;
       const r = s.exercises[at]!.sets[j]!;
       s = completeSet(s, at, j, { weight: r.weight, reps: r.reps }, NOW);
-      log.push(`${s.exercises[at]!.name.split(' ')[1]}${r.warmup ? '-warm' : ''} rest=${restFor(s, at, j) ?? '-'}`);
+      log.push(`${s.exercises[at]!.name.split(' ')[1]}${r.t === 'w' ? '-warm' : ''} rest=${restFor(s, at, j) ?? '-'}`);
       const mate = supersetNext(s, at, j);
       if (mate !== null) at = mate;
     }
     const wu = warmupSets(225).length;
     expect(log.slice(0, wu)).toEqual(Array(wu).fill('Squat-warm rest=60'));   // all squat warm-ups first, 60 s each, no jumping to bench
     expect(log.slice(wu)).toEqual(['Squat rest=-', 'Bench rest=120', 'Squat rest=-', 'Bench rest=120']);   // the rest only after the last of the group
+  });
+});
+
+describe('2.3 set types and RPE', () => {
+  it('cycles working, warm-up, drop, failure and back', () => {
+    expect([undefined, 'w', 'd', 'f'].map((t) => nextSetType(t as never))).toEqual(['w', 'd', 'f', undefined]);
+  });
+  it('sets and clears a row\'s type and RPE; a bad RPE changes nothing', () => {
+    let s = setRpe(setType(three(), 0, 0, 'd'), 0, 0, 8.5);
+    expect(s.exercises[0]!.sets[0]).toMatchObject({ t: 'd', rpe: 8.5 });
+    expect(setRpe(s, 0, 0, 11)).toBe(s);
+    expect(setRpe(s, 0, 0, 7.3)).toBe(s);
+    s = setRpe(setType(s, 0, 0, undefined), 0, 0, undefined);
+    expect('t' in s.exercises[0]!.sets[0]! || 'rpe' in s.exercises[0]!.sets[0]!).toBe(false);
+  });
+  it('logs the type and RPE with the set (warm-ups as t:w), and a plain set as [weight, reps]', () => {
+    let s = addWarmups(three(), 0);
+    s.exercises[0]!.sets.forEach((r, j) => { s = completeSet(s, 0, j, { weight: r.weight, reps: r.reps }, NOW); });
+    s = setRpe(setType(s, 0, 5, 'f'), 0, 5, 9.5);
+    const logged = finishSession(s, undefined, NOW).day.training[0]!.sets;
+    expect(logged[0]).toEqual([45, 10, undefined, { t: 'w' }]);
+    expect(logged[4]).toEqual([135, 5]);
+    expect(logged[5]).toEqual([135, 5, undefined, { t: 'f', rpe: 9.5 }]);
+  });
+});
+
+describe('2.3 warm-ups and the routine\'s set count', () => {
+  const r = { id: 'a', name: 'A', exercises: [{ exerciseId: id('squat'), sets: 3, reps: 5, load: 135, restSec: 120 }] };
+  const one = (sets = 3): Session => ({ ...newSession('T', NOW), exercises: [makeEntry(lib, id('squat'), { sets, reps: 5, load: 135, restSec: 120 })] });
+  const full = (s: Session): Session => ({ ...s, exercises: s.exercises.map((e) => ({ ...e, sets: e.sets.map((x) => ({ ...x, done: true })) })) });
+  it('turning a working set into a warm-up is not a routine change and does not cut the sets', () => {
+    const s = setType(full(one()), 0, 0, 'w');
+    expect(routineChanged(r, s)).toBe(false);
+    expect(applyToRoutine(r, s).exercises[0]!.sets).toBe(3);
+  });
+  it('adding warm-up rows is not a change either, and a type change on top of them changes nothing', () => {
+    const s = setType(addWarmups(full(one()), 0), 0, 4, 'w');
+    expect(routineChanged(r, s)).toBe(false);
+    expect(applyToRoutine(r, s).exercises[0]!.sets).toBe(3);
+  });
+  it('removing a row or doing an extra working set still is a change', () => {
+    expect(routineChanged(r, removeSet(full(one()), 0, 2))).toBe(true);
+    const more = full(one()); more.exercises[0]!.sets.push({ weight: 135, reps: 5, done: true });
+    expect(routineChanged(r, more)).toBe(true);
+    expect(applyToRoutine(r, more).exercises[0]!.sets).toBe(4);
   });
 });

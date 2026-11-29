@@ -1,5 +1,5 @@
 // 0.2 storage-sync — a Day is only a view: built from the rows of one date, and turned back into the rows an edit changed
-import { emptyDay, type Day, type Exercise, type Meal } from '../0.1-data-model';
+import { emptyDay, makeSet, type Day, type Exercise, type Meal, type SetEntry, type SetExtra } from '../0.1-data-model';
 import { canon } from './merge';
 import { DAY_TABLES, stampRow, tombstone, type DayTable, type Row } from './rows';
 
@@ -21,7 +21,7 @@ export function rowsOfDay(day: Day): Rows {
   for (const m of day.meals) rows.meals.push({ id: m.id!, date, rev: m.rev ?? 0, at: m.at, name: m.name, ...Object.fromEntries(MACROS.map((k) => [k, m[k]])), q: m.q });
   for (const e of day.training) {
     rows.workout_entries.push({ id: e.id!, date, rev: e.rev ?? 0, at: e.at, exercise: e.exercise, ...(e.variant ? { variant: e.variant } : {}), ...(e.note ? { note: e.note } : {}) });
-    e.sets.forEach(([load, reps, id], i) => rows.workout_sets.push({ id: id!, date, rev: e.rev ?? 0, entry: e.id!, n: i + 1, load, reps }));
+    e.sets.forEach(([load, reps, id, x], i) => rows.workout_sets.push({ id: id!, date, rev: e.rev ?? 0, entry: e.id!, n: i + 1, load, reps, ...(x?.t ? { t: x.t } : {}), ...(x?.rpe !== undefined ? { rpe: x.rpe } : {}) }));
   }
   if (day.session) rows.sessions.push({ id: `session-${date}`, date, rev: day.revs.session, ...day.session });
   if (day.weight.lb !== null || day.weight.at !== null) rows.weighins.push({ id: `weight-${date}`, date, rev: day.revs.weight, at: day.weight.at, lb: day.weight.lb });
@@ -39,7 +39,7 @@ export function dayOfRows(date: string, rows: Rows): Day {
   for (const r of live(rows.workout_sets)) sets.set(r.entry as string, [...(sets.get(r.entry as string) ?? []), r]);
   for (const e of live(rows.workout_entries)) {
     const mine = (sets.get(e.id) ?? []).sort((a, b) => (a.n as number) - (b.n as number) || (a.id < b.id ? -1 : 1));
-    day.training.push({ id: e.id, rev: Math.max(e.rev, maxRev(mine)), at: e.at as string | null, exercise: e.exercise as string, ...(e.variant ? { variant: e.variant as string } : {}), ...(e.note ? { note: e.note as string } : {}), sets: mine.map((r): [number, number, string] => [r.load as number, r.reps as number, r.id]) } as Exercise);
+    day.training.push({ id: e.id, rev: Math.max(e.rev, maxRev(mine)), at: e.at as string | null, exercise: e.exercise as string, ...(e.variant ? { variant: e.variant as string } : {}), ...(e.note ? { note: e.note as string } : {}), sets: mine.map((r): SetEntry => makeSet(r.load as number, r.reps as number, r.id, { t: r.t as SetExtra['t'], rpe: r.rpe as number | undefined })) } as Exercise);
   }
   day.training.sort(byTime);
   day.deleted = [...new Set([...rows.meals, ...rows.workout_entries, ...rows.workout_sets].filter((r) => r.deleted).map((r) => r.id))].sort();

@@ -1,5 +1,5 @@
 // 3.2 lift-progress — what each lift did in a date window: sessions, top set, new records, next-load hint
-import type { Day, SetEntry } from '../../0-core/0.1-data-model';
+import { workingSets, type Day, type SetEntry } from '../../0-core/0.1-data-model';
 import { resolveExercise, type Library } from '../../2-training/2.1-exercise-library';
 import { progressionHint, type Hint, type Target } from './hint';
 import { liftHistory, type LiftSession } from './history';
@@ -26,7 +26,7 @@ function inWindow(r: Records, from: string): Records {
 /** One entry per lift (exact name matches) trained from `from` to `to` inclusive, by name. Days after `to` are never read. */
 export function liftSummaries(days: Day[], lib: Library, window: { from: string; to: string }, targetFor?: (exerciseId: string) => Target | undefined): LiftSummary[] {
   const known = days.filter((d) => d.date <= window.to);
-  const ids = new Set(known.filter((d) => d.date >= window.from).flatMap((d) => d.training.filter((t) => t.sets.length).map((t) => resolveExercise(lib, t.exercise))));
+  const ids = new Set(known.filter((d) => d.date >= window.from).flatMap((d) => d.training.filter((t) => workingSets(t.sets).length).map((t) => resolveExercise(lib, t.exercise))));
   const out: LiftSummary[] = [];
   for (const id of ids) {
     if (id === null) continue;

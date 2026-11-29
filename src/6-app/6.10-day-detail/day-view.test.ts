@@ -28,6 +28,11 @@ describe('6.10 dayView', () => {
     expect(v.notes).toBe('felt strong');
   });
 
+  it('tags warm-up, drop and failure sets and shows RPE', () => {
+    const d = { ...full(), training: [{ at: null, exercise: 'Squat', sets: [[45, 10, 'a', { t: 'w' }], [225, 5, 'b', { rpe: 8.5 }], [185, 6, 'c', { t: 'd', rpe: 9 }], [225, 3, 'd', { t: 'f' }]] }] } as Day;
+    expect(dayView(d, T).training[0]!.meta).toBe('45×10 (warm-up), 225×5 @8.5, 185×6 (drop) @9, 225×3 (failure)');
+  });
+
   it('leaves out what is missing', () => {
     const v = dayView(emptyDay('2026-01-05'), T);
     expect(v).toMatchObject({ weight: null, meals: [], totals: [], session: null, training: [], body: [], sleep: null, notes: null });

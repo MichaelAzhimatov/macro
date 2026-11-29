@@ -4,7 +4,8 @@ import type { Library } from '../2.1-exercise-library/index';
 import { lastPerformance, type Routine, type RoutineExercise } from '../2.2-routines/index';
 
 // Everything here is plain JSON (ISO time strings, no Dates or Maps), so a running session can be stored and restored.
-export interface SessionSet { weight: number; reps: number; done: boolean; at?: string; warmup?: true }   // warmup: marked in the session only; it is logged as a normal row for now
+/** t: set type ('w' warm-up, 'd' drop, 'f' to failure; absent = working). rpe: 5-10 in halves. Both are logged with the set. */
+export interface SessionSet { weight: number; reps: number; done: boolean; at?: string; t?: 'w' | 'd' | 'f'; rpe?: number }
 export type Target = Omit<RoutineExercise, 'exerciseId'>;
 export interface SessionExercise {
   exerciseId: string; name: string; variant?: string; target: Target; sets: SessionSet[];

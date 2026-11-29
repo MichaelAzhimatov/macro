@@ -37,8 +37,12 @@ export const setLine = (s: SessionSet, j: number, bodyweight: boolean): string =
   return `Set ${j + 1} · ${load}${s.done ? ' · ✓' : ''}`;
 };
 
-/** "Warm-up", or "Set n" counting working sets only (warm-up rows do not take a number). */
-export const setLabel = (sets: SessionSet[], j: number): string => (sets[j]?.warmup ? 'Warm-up' : `Set ${sets.slice(0, j).filter((r) => !r.warmup).length + 1}`);
+/** "Warm-up", or "Set n" / "Drop n" / "Failure n" counting non-warm-up rows (warm-ups take no number). */
+const NAME = { w: 'Warm-up', d: 'Drop', f: 'Failure' } as const;
+export const setLabel = (sets: SessionSet[], j: number): string => {
+  const t = sets[j]?.t;
+  return t === 'w' ? NAME.w : `${t ? NAME[t] : 'Set'} ${sets.slice(0, j).filter((r) => r.t !== 'w').length + 1}`;
+};
 
 /** The next-load hint for the first working set: "Add load — Last two sessions: …". Null until two sessions are logged (nothing to say yet), or for timed lifts. */
 export function hintLine(days: Day[], lib: Library, e: SessionExercise): string | null {
@@ -56,9 +60,13 @@ export const exerciseHeader = (e: SessionExercise): string => (e.variant ? `${e.
 /** Exercises with a done set (skipped ones keep what they did), done sets, and volume (weight × reps over done sets). */
 export function summaryView(s: Session) {
   const used = s.exercises.filter((e) => e.sets.some((r) => r.done));
-  const sets = used.flatMap((e) => e.sets.filter((r) => r.done && !r.warmup));   // warm-ups add no volume
+  const sets = used.flatMap((e) => e.sets.filter((r) => r.done && r.t !== 'w'));   // warm-ups add no volume
   return { exercises: used.length, sets: sets.length, volume: sets.reduce((v, r) => v + r.weight * r.reps, 0) };
 }
 
-export const searchRows = (lib: Library, q: string) =>
-  searchExercises(lib, q, 8).map((e) => ({ id: e.id, text: e.name, meta: `${e.equipment} · ${e.primary.join(', ')}` }));
+/** Search results for the add-exercise list; the user's favourites first. */
+export const searchRows = (lib: Library, q: string, favourites: ReadonlySet<string> = new Set()) =>
+  searchExercises(lib, q, 8, favourites).map((e) => ({ id: e.id, text: e.name, meta: `${e.equipment} · ${e.primary.join(', ')}`, fav: favourites.has(e.id) }));
+
+/** The user's favourite exercises and how to star one; passed down to the screens that show a star. */
+export interface Stars { ids: ReadonlySet<string>; toggle: (id: string) => void }

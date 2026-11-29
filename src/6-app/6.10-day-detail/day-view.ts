@@ -4,8 +4,12 @@ import { mealMeta, todayRows } from './rows';
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object';
 /** Weight 0 means bodyweight: show reps only. */
-const setText = (s: unknown): string | null =>
-  Array.isArray(s) && Number.isFinite(s[0]) && Number.isFinite(s[1]) ? (s[0] ? `${s[0]}×${s[1]}` : String(s[1])) : null;
+const TAG = { w: 'warm-up', d: 'drop', f: 'failure' } as const;
+const setText = (s: unknown): string | null => {
+  if (!Array.isArray(s) || !Number.isFinite(s[0]) || !Number.isFinite(s[1])) return null;
+  const x = isObj(s[3]) ? s[3] : {}, tag = TAG[x.t as keyof typeof TAG], rpe = typeof x.rpe === 'number' ? ` @${x.rpe}` : '';
+  return `${s[0] ? `${s[0]}×${s[1]}` : String(s[1])}${tag ? ` (${tag})` : ''}${rpe}`;
+};
 
 export function dayView(day: Day, targets: Targets) {
   const meals = (day.meals ?? []).filter(isObj);

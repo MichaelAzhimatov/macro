@@ -5,7 +5,9 @@ versions of common features in our own look — no copying of names, art, screen
 App principles still apply: no AI in counting, blunt and numeric, **no gamification**
 (a personal record is stated plainly, no confetti or streak badges).
 
-Status: ✅ have · 🔨 building · ⬜ planned (wave)
+Status: ✅ have · 🔨 building · ⬜ planned (wave) · ✖ dropped
+
+**Owner priority (2026-11-29): finish the back end first.** Screen work (Log look-alike, muscle map) is parked on its branches until the back end is complete.
 
 ## Training
 
@@ -16,8 +18,8 @@ Status: ✅ have · 🔨 building · ⬜ planned (wave)
 | Progress per exercise: charts, e1RM, volume, PRs | all | ✅ (3.7/6.13) |
 | Next-load hint from last sessions | Gymverse ("smart weight") | ✅ (3.2, on the set row) |
 | Supersets / circuits (grouped exercises, shared rest) | Hevy, Strong | ✅ |
-| Set types: warm-up, working, drop, to failure | Hevy, Strong | 🔨 after storage v2 |
-| RPE or reps-in-reserve per set (optional) | Hevy, Strong | 🔨 after storage v2 |
+| Set types: warm-up, working, drop, to failure | Hevy, Strong | ✅ |
+| RPE or reps-in-reserve per set (optional) | Hevy, Strong | ✅ (RPE) |
 | Warm-up set calculator (percentages of the working load) | Hevy, Strong | ✅ |
 | Plate calculator (which plates per side) | Hevy, Strong | ✅ |
 | Per-session exercise note ("seat 4, grip wide") | Hevy, Strong | ✅ |
@@ -39,7 +41,7 @@ Status: ✅ have · 🔨 building · ⬜ planned (wave)
 | Day plan from targets | MacroFactor (coach) | ✅ (5.5/6.17) |
 | **Adaptive targets**: estimate real energy use from intake + weight trend, adjust weekly | MacroFactor | ✅ (5.7/6.17 weekly check-in) |
 | Copy a past meal or a whole day; frequent foods first | MacroFactor | ✅ (6.6/6.2) |
-| Barcode scan | MacroFactor | ⬜ wave 2 (4.3, Open Food Facts 4.2) |
+| Barcode scan | MacroFactor | ✖ dropped by the owner (2026-11-29); parked work on lane-b |
 | Label photo → food (read by the user's Claude chat, confirmed) | MacroFactor | ⬜ wave 2 |
 | Recipe import from a link | MacroFactor | ⬜ wave 3 |
 | Water | common | ⬜ wave 2 |
@@ -49,5 +51,5 @@ Status: ✅ have · 🔨 building · ⬜ planned (wave)
 | Feature | macro |
 |---|---|
 | Erase all data on this phone (backup offered first) | ✅ (6.12) |
-| Restore from a backup file | ⬜ wave 2 |
+| Restore from a backup file | ✅ (6.12) |
 | Sync between phones | ✅ engine; deploy blocked on storage v2 |
