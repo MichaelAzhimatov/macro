@@ -47,6 +47,39 @@ describe('6.7 changing the grams in one item', () => {
     expect(r.values).toMatchObject({ unitG: '60', cal: '69.6', protein: '5.7' });
     expect(r.notice).toBe('Numbers rescaled to 60 g per item.');
   });
+  /** Type `keys` into the grams field one text at a time, as keystrokes do. */
+  const type = (v: FormValues, ...texts: string[]) => texts.reduce((cur, t) => setUnitG(cur, t).values, v);
+
+  it('never steps from the previous text: clearing the field and typing 100 lands on exactly 116 (it was 23200)', () => {
+    const v = usda({ unitG: '200', cal: '232', protein: '19' });
+    const r = type(v, '', '1', '10', '100');
+    expect(r).toMatchObject({ cal: '116', protein: '9.5', unitG: '100' });
+  });
+  it('backspacing to 1 and typing 150 lands on 174 (it was 58000)', () => {
+    const r = type(usda({ unitG: '200', cal: '232' }), '20', '2', '1', '15', '150');
+    expect(r.cal).toBe('174');
+  });
+  it('typing then restoring the original grams returns exactly the original numbers, with no drift', () => {
+    const v = usda({ unitG: '200', cal: '232', protein: '19', fat: '6.2' });
+    const back = type(v, '210', '7', '73', '200');
+    expect(back).toMatchObject({ cal: '232', protein: '19', fat: '6.2', unitG: '200' });
+    expect(type(v, '', '200').cal).toBe('232');
+  });
+  it('blank or invalid grams show the base numbers again', () => {
+    const v = usda({ unitG: '200', cal: '232' });
+    expect(type(v, '100', '').cal).toBe('232');
+    expect(type(v, '100', 'abc').cal).toBe('232');
+    expect(type(v, '100', '0').cal).toBe('232');
+  });
+  it('a hand edit of a number becomes the new base', () => {
+    const edited = { ...type(usda({ unitG: '200', cal: '232' }), '100'), cal: '120', base: undefined };   // the form clears the base on a hand edit
+    expect(type(edited, '50').cal).toBe('60');
+  });
+  it('a switch of basis starts from the converted numbers', () => {
+    const v = (converted(switchBasis(form({ unitG: '200', source: 'usda' }), 'unit'))).values;
+    expect(type(v, '100').cal).toBe('116');
+    expect(type(v, '100', '200').cal).toBe('232');
+  });
   it('keeps label and measured numbers, which are per item as printed, and says so', () => {
     for (const source of ['label', 'measured'] as const) {
       const r = setUnitG(usda({ source }), '60');
@@ -62,6 +95,12 @@ describe('6.7 changing the grams in one item', () => {
     expect(setUnitG(usda({ unitG: '' }), '60').values.cal).toBe('58');
     expect(setUnitG(usda(), '').values).toMatchObject({ unitG: '', cal: '58' });
     expect(setUnitG(usda(), 'abc').values.cal).toBe('58');
+  });
+  it('saved after a messy sequence: macros and micros both come from the stored base, so 50 g typed over to 70 g is exactly x 1.4', () => {
+    const old: Food = { key: 'egg', per: 'unit', source: 'usda', unit_g: 50, fdc_id: 1, macros: { cal: 72, protein: 6, carb: 0, fat: 5, sugar: 0, fiber: 0 }, micros: { b12: 0.5 } };
+    const typed = fromFood(old);
+    const r = ['', '7', '70'].reduce((cur, t) => setUnitG(cur, t).values, typed);
+    expect(saved(r, old)).toMatchObject({ unit_g: 70, macros: { cal: 100.8, protein: 8.4, fat: 7 }, micros: { b12: 0.7 } });
   });
   it('saved: a stored USDA per-item food rescales macros and micros with the new grams; a label food keeps its numbers', () => {
     const old: Food = { key: 'egg', per: 'unit', source: 'usda', unit_g: 50, fdc_id: 1, macros: { cal: 72, protein: 6, carb: 0, fat: 5, sugar: 0, fiber: 0 }, micros: { b12: 0.5 } };

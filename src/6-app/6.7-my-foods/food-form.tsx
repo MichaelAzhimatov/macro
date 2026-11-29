@@ -22,7 +22,7 @@ export function FoodForm({ old, prefillKey, draft, onSave, onDelete, onClose }: 
   const [error, setError] = useState('');
   const [sure, setSure] = useState(false);
   const [notice, setNotice] = useState('');   // what a basis or grams change did to the numbers
-  const set = (k: keyof FormValues) => (x: string) => setV({ ...v, [k]: x } as FormValues);
+  const set = (k: keyof FormValues) => (x: string) => setV({ ...v, [k]: x, base: undefined } as FormValues);   // a hand edit is the new base
   const save = () => {
     const r = toFood(v, old, draft?.origin);
     const problem = 'error' in r ? r.error : onSave(r.food, old?.key);

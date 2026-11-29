@@ -7,6 +7,7 @@ export const NUMS = ['cal', 'protein', 'carb', 'fat', 'sugar', 'fiber'] as const
 
 export interface FormValues {
   key: string; aliases: string; per: 'g' | 'unit'; source: Provenance; bare: string; unitG: string;   // unitG: grams in one item (per-item foods)
+  base?: { grams: number; nums: Partial<Record<(typeof NUMS)[number], string>> };   // the numbers and grams a USDA per-item food is rescaled from (see form-basis.ts); any hand edit clears it
   cal: string; protein: string; carb: string; fat: string; sugar: string; fiber: string;
 }
 
