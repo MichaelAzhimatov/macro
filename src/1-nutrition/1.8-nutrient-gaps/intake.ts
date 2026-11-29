@@ -14,16 +14,19 @@ export function windowDays(days: Day[], today: string, window: number): Day[] {
   return [...byDate.values()].filter((d) => d.date < today && dayNo(d.date) >= dayNo(today) - window && realMeals(d).length > 0);
 }
 
-/** Per nutrient: `floor` = what measured values add up to; `likely` = measured plus estimated; energy (kcal) by how well it is known; foods that have no value at all. */
-export interface Tally { floor: number; likely: number; measuredCal: number; estimatedCal: number; unknownFoods: Map<string, number> }
+/** Why something is in the "confirm" list: no value and no look-alike; a per-item food whose look-alike cannot be used without its grams; or meal text no food matched. */
+export type Reason = 'link-usda' | 'add-grams' | 'not-in-your-foods';
+/** Per nutrient: `floor` = what measured values add up to; `likely` = measured plus estimated; energy (kcal) by how well it is known; what to confirm, with its energy. */
+export interface Tally { floor: number; likely: number; measuredCal: number; estimatedCal: number; unknown: Map<string, { cal: number; reason: Reason }> }
 export interface Intake { by: Record<MicroKey, Tally>; cal: number; eaten: Set<string> }
 
-const blank = (): Tally => ({ floor: 0, likely: 0, measuredCal: 0, estimatedCal: 0, unknownFoods: new Map() });
+const blank = (): Tally => ({ floor: 0, likely: 0, measuredCal: 0, estimatedCal: 0, unknown: new Map() });
+const note = (t: Tally, name: string, cal: number, reason: Reason) => t.unknown.set(name, { reason, cal: (t.unknown.get(name)?.cal ?? 0) + cal });
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
-/** Add up the days. Each meal's ingredient list (its name) is priced through the food table. An ingredient adds its amount times the food's own value (measured),
- *  else times the value of its confirmed USDA look-alike (estimated), else nothing, and its food is listed as one to confirm. Per meal the known energy never exceeds
- *  the meal's own calories; whatever the parser could not price stays unknown. */
+/** Add up the days. Each meal's ingredient list (its name) is priced through the food table. An ingredient adds its amount times the food's own value (measured), else
+ *  its grams times the per-gram value of its confirmed USDA look-alike (estimated; a per-item food needs its `unit_g` for that), else nothing and it is listed to confirm.
+ *  Meal text that matched no food is listed too. Per meal the known energy never exceeds the meal's own calories; whatever could not be priced stays unknown. */
 export function intake(days: Day[], table: FoodTable): Intake {
   const out: Intake = { by: Object.fromEntries(MICRO_KEYS.map((k) => [k, blank()])) as Record<MicroKey, Tally>, cal: 0, eaten: new Set() };
   for (const d of days) {
@@ -32,20 +35,25 @@ export function intake(days: Day[], table: FoodTable): Intake {
       out.cal += mealCal;
       if (typeof m.name !== 'string') continue;
       const meas = Object.fromEntries(MICRO_KEYS.map((k) => [k, 0])) as Record<MicroKey, number>, est = { ...meas };
-      for (const u of price(m.name, table).used) {
+      const priced = price(m.name, table);
+      let pricedCal = 0;
+      for (const u of priced.used) {
         const food = table.foods.get(u.key);
         if (!food) continue;
         out.eaten.add(food.key.toLowerCase());
         const cal = food.macros.cal * u.amount;
+        pricedCal += cal;
+        const grams = food.per === 'g' ? u.amount : food.unit_g ? u.amount * food.unit_g : null;   // the look-alike's values are per gram
         for (const k of MICRO_KEYS) {
-          const own = food.micros?.[k], near = food.ref?.micros?.[k];
-          const t = out.by[k];
+          const own = food.micros?.[k], near = food.ref?.micros?.[k], t = out.by[k];
           if (finite(own)) { t.floor += own * u.amount; t.likely += own * u.amount; meas[k] += cal; }
-          else if (finite(near)) { t.likely += near * u.amount; est[k] += cal; }
-          else t.unknownFoods.set(food.key, (t.unknownFoods.get(food.key) ?? 0) + cal);
+          else if (finite(near) && grams !== null) { t.likely += near * grams; est[k] += cal; }
+          else note(t, food.key, cal, finite(near) ? 'add-grams' : 'link-usda');
         }
       }
+      const loose = Math.max(0, mealCal - pricedCal) / Math.max(1, priced.unmatched.length);   // energy no food accounts for, shared by the words nothing matched
       for (const k of MICRO_KEYS) {
+        for (const u of priced.unmatched) note(out.by[k], u.text, loose, 'not-in-your-foods');
         const measured = Math.min(meas[k], mealCal);
         out.by[k].measuredCal += measured;
         out.by[k].estimatedCal += Math.min(est[k], mealCal - measured);

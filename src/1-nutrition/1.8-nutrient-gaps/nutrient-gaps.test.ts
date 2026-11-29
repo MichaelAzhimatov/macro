@@ -17,6 +17,8 @@ const FOODS = [
   food('ore', 'g', 1, { iron: 1 }),                       // absurdly rich, to cross a limit
   food('brine', 'g', 1, { sodium: 3 }),
   food('yogurt', 'g', 0.6, undefined, { fdcId: 170903, name: 'Yogurt, Greek, plain', micros: { calcium: 1.1, zinc: 0.009, b12: 0.004 } }),   // branded: no values of its own
+  food('egg white', 'unit', 17, undefined, { fdcId: 2, name: 'Egg white, raw', micros: { b12: 0.016 } }),   // per item, look-alike per gram, no grams known
+  { ...food('big egg', 'unit', 90, undefined, { fdcId: 3, name: 'Egg, whole, raw', micros: { b12: 0.016 } }), unit_g: 50 },   // 50 g per item
   food('cheese', 'g', 4, { iron: 0.001 }, { fdcId: 1, name: 'Cheese', micros: { iron: 0.5, calcium: 7 } }),   // its own iron wins over the look-alike's
 ];
 const table = makeTable(FOODS, []);
@@ -75,7 +77,7 @@ describe('1.8 measured, estimated, unknown', () => {
     const r = one('vitD', meal('100g salmon and 200g rice and 100g yogurt', 530));   // 210 + 260 + 60 kcal priced
     expect(r.coverage.measured).toBeCloseTo(210 / 530);
     expect(r.coverage.unknown).toBeCloseTo(320 / 530);
-    expect(r.confirm).toEqual(['rice', 'yogurt']);
+    expect(r.confirm).toEqual([{ name: 'rice', reason: 'link-usda' }, { name: 'yogurt', reason: 'link-usda' }]);
     expect(one('vitD', meal('100g salmon', 210)).confirm).toEqual([]);
   });
   it('counts calories the parser could not price as unknown, and never claims more than the meal\'s own calories', () => {
@@ -86,6 +88,40 @@ describe('1.8 measured, estimated, unknown', () => {
     const r = one('b12', meal('2 eggs', 144));
     expect(r.floor).toBeCloseTo(1);   // 2 eggs x 0.5 µg
     expect(r.coverage.measured).toBeCloseTo(1);
+  });
+});
+
+describe('1.8 a per-gram look-alike on a per-item food', () => {
+  it('converts with the food\'s grams per item: 3 eggs of 50 g at 0.016 µg/g is 2.4 µg, not 3 x 0.016', () => {
+    const r = one('b12', meal('3 big eggs', 270));
+    expect(r.likely).toBeCloseTo(2.4);
+    expect(r.floor).toBe(0);
+    expect(r.coverage).toEqual({ measured: 0, estimated: 1, unknown: 0 });
+  });
+  it('without grams per item it cannot use the look-alike: unknown, and the list says to add grams', () => {
+    const r = one('b12', meal('3 egg whites', 51));
+    expect(r.likely).toBe(0);
+    expect(r.coverage.unknown).toBe(1);
+    expect(r.verdict).toBe('cant-tell');
+    expect(r.confirm).toEqual([{ name: 'egg white', reason: 'add-grams' }]);
+  });
+  it('a per-gram food uses its grams directly', () => {
+    expect(one('calcium', meal('100g yogurt', 60)).likely).toBeCloseTo(110);
+  });
+});
+
+describe('1.8 meal text no food matched', () => {
+  it('is listed to confirm, so a "can\'t tell" always says what would fix it', () => {
+    const r = one('vitD', meal('100g salmon and a protein bar', 410));   // 210 kcal priced; 200 kcal in the bar
+    expect(r.coverage.unknown).toBeCloseTo(200 / 410);
+    expect(r.verdict).toBe('cant-tell');
+    expect(r.confirm).toHaveLength(1);
+    expect(r.confirm[0]!.reason).toBe('not-in-your-foods');
+    expect(r.confirm[0]!.name).toMatch(/protein bar/);
+  });
+  it('orders foods and unmatched text together by the energy behind them', () => {
+    const r = one('vitD', meal('200g rice and a protein bar', 700));   // rice 260 kcal; the bar 440
+    expect(r.confirm.map((c) => c.reason)).toEqual(['not-in-your-foods', 'link-usda']);
   });
 });
 

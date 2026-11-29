@@ -3,7 +3,7 @@ import { MICRO_KEYS, type Day, type MicroKey } from '../../0-core/0.1-data-model
 import type { FoodTable } from '../1.2-food-table/index';
 import { reference } from '../../4-food-data/4.5-nutrients/index';
 import type { Intake as Profile } from '../../5-coach/5.2-intake/index';
-import { intake, windowDays } from './intake';
+import { intake, windowDays, type Reason } from './intake';
 
 /** The verdict is not judged when more than this share of the energy has no value at all, measured or estimated. */
 export const MAX_UNKNOWN = 1 / 3;
@@ -20,7 +20,7 @@ export interface NutrientRow {
   ul?: number;               // the upper limit, when one applies to food (sodium: the CDRR, see `limitName`)
   limitName?: 'UL' | 'CDRR';
   verdict: Verdict;
-  confirm: string[];         // foods that have no value for this nutrient: link them to a USDA look-alike to fill the gap (most energy first)
+  confirm: { name: string; reason: Reason }[];   // what would fix an unknown, most energy first: link a food to a USDA look-alike, add grams per item, or add a food the meal text did not match
   foods: string[];           // up to 3 of your own foods that have it: eaten in the window first, then richest per calorie
   note?: string;
 }
@@ -66,7 +66,7 @@ export function nutrientReport(days: Day[], table: FoodTable, profile: Profile, 
       nutrient: k, floor, likely, coverage, reference: ref?.value ?? null, ear: ref?.ear ?? null,
       ...(ul === undefined ? {} : { ul, limitName: ref!.limitName }), ...(ref?.note ? { note: ref.note } : {}),
       verdict: ref && floor !== null && likely !== null ? judge(floor, likely, coverage, ref) : 'cant-tell',
-      confirm: [...t.unknownFoods].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([key]) => key),
+      confirm: [...t.unknown].sort((a, b) => b[1].cal - a[1].cal || a[0].localeCompare(b[0])).map(([name, x]) => ({ name, reason: x.reason })),
       foods: topFoods(table, k, got.eaten),
     };
   });
