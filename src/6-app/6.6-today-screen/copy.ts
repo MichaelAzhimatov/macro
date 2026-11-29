@@ -12,7 +12,7 @@ export function copyToToday(meals: Meal[], table: FoodTable, now: Date, log: (m:
   let copied = 0, full = false;
   for (const m of meals) {
     const r = prepareMeal(plainName(m.name), table, now);
-    if (!('meal' in r)) { problems.push(`can't copy '${m.name}': ${r.unmatched.map(word).join(', ')} is no longer in your foods`); continue; }
+    if (!('meal' in r)) { problems.push(`can't copy '${m.name}': '${r.unmatched.map(word).join("', '")}' can't be counted from your foods`); continue; }
     if (log(r.meal) === false) { full = true; break; }
     copied++;
   }

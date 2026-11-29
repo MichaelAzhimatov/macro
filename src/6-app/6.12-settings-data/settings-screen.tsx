@@ -4,6 +4,7 @@ import { Button, Card, Heading, Label } from '../6.0-design/index';
 import { downloadText } from './download';
 import { ImportFoods } from './import-foods';
 import { ImportLog } from './import-log';
+import { RestoreSection } from './restore-section';
 import { NamesSection } from './names-screen';
 import { SyncSection, type SyncWiring } from '../6.14-sync-settings/index';
 import { exportFileName } from './preview';
@@ -20,6 +21,7 @@ export function SettingsScreen({ snapshot: s, app, onChange, onTargets, onBack, 
       {sync && <SyncSection {...sync} app={app} download={downloadText} fileName={exportFileName(s.today)} />}
       <ImportLog snapshot={s} app={app} onChange={onChange} />
       <ImportFoods app={app} onChange={onChange} />
+      <RestoreSection app={app} today={s.today} onChange={onChange} />
       <NamesSection snapshot={s} app={app} onChange={onChange} />
       <Card>
         <Heading>Your data</Heading>

@@ -14,6 +14,9 @@ describe('6.2 frequentMeals', () => {
     const days = [day('2026-01-10', '50g oats', '1 egg'), day('2026-01-12', '50G OATS ', '1 egg', '1 banana'), day('2026-01-20', '50g oats')];
     expect(frequentMeals(days, today)).toEqual(['50g oats', '1 egg', '1 banana']);
   });
+  it('treats extra spaces inside a meal as one space', () => {
+    expect(frequentMeals([day('2026-01-10', '50g   oats  and 1 banana'), day('2026-01-11', '50g oats and 1 banana')], today)).toEqual(['50g oats and 1 banana']);
+  });
   it('shows the most recent spelling, and breaks ties by recency then name', () => {
     const days = [day('2026-01-10', '1 Egg'), day('2026-01-11', '1 egg'), day('2026-01-12', '1 banana'), day('2026-01-13', '1 apple'), day('2026-01-13', '1 apple')];
     expect(frequentMeals(days, today)).toEqual(['1 apple', '1 egg', '1 banana']);
