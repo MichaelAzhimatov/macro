@@ -10,6 +10,15 @@ export interface Macros {
   fiber: number;
 }
 
+/** Vitamins and minerals we can track, per 100 g in the USDA data (µg: vitA RAE, vitD, vitK, b12, folate DFE; mg: vitC, vitE, minerals; g: omega3). */
+export const MICRO_KEYS = ['vitA', 'vitC', 'vitD', 'vitE', 'vitK', 'b12', 'folate', 'iron', 'calcium', 'magnesium', 'potassium', 'zinc', 'sodium', 'omega3'] as const;
+export type MicroKey = (typeof MICRO_KEYS)[number];
+/** A key that is absent means unknown, never 0. */
+export type Micros = Partial<Record<MicroKey, number>>;
+
+/** A cached copy of shared read-only USDA data. `micros` are always PER GRAM, whatever the food's own basis. Never measured: values from it are estimates. */
+export interface FoodRef { fdcId: number; name: string; micros: Micros }
+
 /** Where a food's numbers came from, most trusted first. */
 export type Provenance = 'label' | 'measured' | 'usda' | 'reference';
 
@@ -18,9 +27,12 @@ export interface Food {
   key: string;            // lowercase name the parser matches, e.g. "chicken thigh"
   per: 'g' | 'unit';
   macros: Macros;
+  micros?: Micros;        // same basis as macros (per gram, or per unit); a missing key is unknown
+  ref?: FoodRef;          // the closest USDA whole food, confirmed once by the user: its micros fill this food's gaps as ESTIMATES
   source: Provenance;
   aliases?: string[];     // other names for the same food, e.g. a brand ("chobani")
   bare?: number;          // grams assumed when named without a quantity ("tomato")
+  unit_g?: number;        // grams in one item, for per-unit foods: lets a per-gram look-alike (`ref`) fill the vitamins
   note?: string;
   rev?: number;           // bumped on each edit (sync)
   fdc_id?: number;        // USDA FoodData Central id, when the numbers came from there

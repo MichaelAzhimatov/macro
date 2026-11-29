@@ -16,7 +16,7 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 1.5 | closer | Nutrition | 1.1, 1.2 | done | A |
 | 1.6 | anchoring | Nutrition | 1.1 | planned | |
 | 1.7 | prices | Nutrition | 0.3 | done | C |
-| 1.8 | nutrient-gaps | Nutrition | 1.1, 1.2, 1.3, 4.5, 5.2 | planned | B |
+| 1.8 | nutrient-gaps | Nutrition | 1.1, 1.2, 1.3, 3.5, 4.5, 5.2 | done | B |
 | 2.1 | exercise-library | Training | 0.1 | done | A |
 | 2.2 | routines | Training | 2.1 | done | A |
 | 2.3 | live-session | Training | 2.2 | done | B |
@@ -26,14 +26,14 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 3.2 | lift-progress | Progress | 0.1, 2.1 | done | A |
 | 3.3 | review-data | Progress | 1.3, 2.1, 3.1, 3.2 | done | C |
 | 3.4 | review-items | Progress | 0.1, 0.3 | done | C |
-| 3.5 | health | Progress | 0.1, 0.3 | done | C |
+| 3.5 | health | Progress | 0.1, 0.3, 2.1 | done | C |
 | 3.6 | action-items | Progress | 0.1, 0.3 | done | C |
 | 3.7 | workout-sets | Progress | 0.1, 2.1, 3.2 | done | D |
 | 4.1 | usda | Food data | 1.2, 4.5 | done | D |
 | 4.2 | open-food-facts | Food data | 1.2 | planned | |
 | 4.3 | barcode | Food data | 4.1, 4.2 | planned | |
 | 4.4 | receipts | Food data | 1.7 | planned | |
-| 4.5 | nutrients | Food data | 0.1 | planned | B |
+| 4.5 | nutrients | Food data | 0.1 | done | B |
 | 5.1 | connector | Coach | 0.2, 0.4, 1.x, 3.x | done | D |
 | 5.2 | intake | Coach | 0.1 | done | C |
 | 5.3 | plan-builder | Coach | 2.1, 2.2, 5.4 | planned | A |
@@ -55,3 +55,5 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 6.12 | settings-data | App | 0.3, 2.1, 2.2, 6.0, 6.5, 6.14 | done | B |
 | 6.13 | exercise-progress | App | 2.1, 3.7, 6.0 | done | D |
 | 6.14 | sync-settings | App | 0.2, 0.5, 6.0, 6.5 | done | D |
+| 6.15 | health-screen | App | 1.8, 3.5, 4.5, 5.4, 6.0, 6.5 | building | B |
+| 6.16 | plan-screen | App | 5.3, 5.4, 6.0, 6.5 | planned | |
