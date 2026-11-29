@@ -1,0 +1,3 @@
+Muscle map: weekly working sets per body region (chest, shoulders, arms, back, core, glutes, quads, hamstrings, calves) as a front/back body outline in plain shapes, each shaded by its group's sets against 5.4's weekly range; tap a region for its line; the same lines as a list.
+In: 3.7 set rows (warm-ups already out) and today, or a plan's schedule + routines; the 2.1 library; the experience (from the stored 6.16 `plan` row's optional `experience`, else 5.4's "some", said). Out: `weeklyMuscleSets`, `plannedMuscleSets`, `muscleView` (pure) and the `MuscleMap` card.
+A set counts once per region and per group its exercise's primary muscles hit. The leg regions share the "legs" range; core is not ranged. Colours are 6.0 tokens only; no image assets.
