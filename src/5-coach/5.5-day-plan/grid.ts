@@ -8,8 +8,11 @@ export type Role = 'protein' | 'carb' | 'fat' | 'produce';
 export type Roles = Record<Role, Food[]>;
 
 /** Steps per role: grams for per-gram foods (fats in small steps), counts for per-unit foods. 0 = leave it out. */
+function range(step: number, max: number) { return Array.from({ length: Math.round(max / step) + 1 }, (_, i) => i * step); }
 const STEPS: Record<Role, number[]> = { protein: [0, 50, 100, 150, 200], carb: [0, 50, 100, 150, 200], produce: [0, 50, 100, 150, 200], fat: [0, 5, 10, 15, 20] };
 const UNITS = [0, 1, 2, 3];
+/** The last meal closes the day on finer steps: 25 g (fats 2.5 g); per-unit foods stay whole. */
+const FINE: Record<Role, number[]> = { protein: range(25, 200), carb: range(25, 200), produce: range(25, 200), fat: range(2.5, 20) };
 /** How many foods of each role go into one meal's grid (6 in all keeps the search fast). */
 const PER_MEAL: Record<Role, number> = { protein: 2, carb: 2, fat: 1, produce: 1 };
 
@@ -21,13 +24,6 @@ export function roleOf(f: Food): Role | null {
   if (share(f, 'protein') >= 0.25) return 'protein';
   if (share(f, 'fat') >= 0.5) return 'fat';
   return share(f, 'carb') >= 0.4 ? 'carb' : null;
-}
-
-const words = (f: Food) => [f.key, ...(f.aliases ?? [])].map((s) => s.toLowerCase());
-/** False when any avoid word (or food key) appears in the food's key or aliases, as a whole word. */
-export function allowed(f: Food, avoid: string[]): boolean {
-  const names = words(f);
-  return !avoid.some((a) => { const w = a.trim().toLowerCase(); return w && names.some((n) => n === w || new RegExp(`\\b${w.replace(/[^a-z0-9 ]/g, '')}\\b`).test(n)); });
 }
 
 export interface Skipped { key: string; reason: string }
@@ -55,11 +51,11 @@ export function roles(foods: Food[], prices: Record<string, number>): Roles {
   return out;
 }
 
-/** Meal `n`'s grid: the role lists rotated by n, so the day is not one food. */
-export function mealGrid(r: Roles, n: number): GridItem[] {
+/** Meal `n`'s grid: the role lists rotated by n, so the day is not one food; `fine` for the meal that closes the day. */
+export function mealGrid(r: Roles, n: number, fine = false): GridItem[] {
   return (Object.keys(PER_MEAL) as Role[]).flatMap((role) => {
     const list = r[role], take = Math.min(PER_MEAL[role], list.length);
     return Array.from({ length: take }, (_, i) => list[(n * take + i) % list.length]!)
-      .map((f) => ({ key: f.key, qty: f.per === 'unit' ? UNITS : STEPS[role] }));
+      .map((f) => ({ key: f.key, qty: f.per === 'unit' ? UNITS : (fine ? FINE : STEPS)[role] }));
   });
 }

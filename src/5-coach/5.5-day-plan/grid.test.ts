@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { makeTable } from '../../1-nutrition/1.2-food-table';
 import { closers } from '../../1-nutrition/1.5-closer';
 import { BALANCED, TARGETS } from './fixtures';
-import { allowed, mealGrid, roles } from './grid';
+import { mealGrid, roles } from './grid';
+import { allowed } from './allergens';
 
 describe('roles and grid', () => {
   const r = roles(BALANCED, {});

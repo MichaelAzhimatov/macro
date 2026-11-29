@@ -1,7 +1,7 @@
 // 5.5 day-plan — tests: a full day from invented food tables
 import { describe, expect, it } from 'vitest';
 import { makeTable } from '../../1-nutrition/1.2-food-table';
-import { dayPlan } from './index';
+import { ALLERGY_NOTE, dayPlan } from './day-plan';
 import { BALANCED, TARGETS, VEGAN } from './fixtures';
 
 const table = (foods = BALANCED) => makeTable(foods, []);
@@ -55,6 +55,18 @@ describe('dayPlan', () => {
     expect(keys(p)).not.toContain('greek yogurt');
     expect(keys(dayPlan(TARGETS, table(VEGAN), { allergies: ['peanut'] }))).not.toContain('peanut butter');
   });
+  it('carries the label warning whenever allergies are set, even on a message', () => {
+    expect(dayPlan(TARGETS, table(), { allergies: ['egg'] }).allergyNote).toBe(ALLERGY_NOTE);
+    expect(dayPlan(TARGETS, table([BALANCED[0]!]), { allergies: ['egg'] }).allergyNote).toBe(ALLERGY_NOTE);
+    expect(dayPlan(TARGETS, table(), { avoid: ['egg'] }).allergyNote).toBeUndefined();
+  });
+  it('closes the day on finer steps: calories within 3 %, last meal in 25 g / 2.5 g steps, units whole', () => {
+    for (const meals of [3, 4, 5]) {
+      const p = dayPlan(TARGETS, table(), { meals });
+      expect(Math.abs(p.totals.cal - TARGETS.cal)).toBeLessThanOrEqual(0.03 * TARGETS.cal);
+      for (const i of p.meals.at(-1)!.items) expect(i.per === 'unit' ? Number.isInteger(i.qty) : (i.qty * 10) % 25 === 0).toBe(true);
+    }
+  });
   it('ranks cheaper foods first when prices are given', () => {
     const cheap = dayPlan(TARGETS, table(), { prices: { egg: 0.2, 'chicken breast': 2, 'greek yogurt': 1 } });
     expect(cheap.meals[0]!.items.map((i) => i.key)).toContain('egg');
@@ -69,9 +81,11 @@ describe('dayPlan', () => {
     expect(p.misses.join(' ')).toMatch(/protein \d+ short/);
   });
   it('stays fast', () => {
-    const t0 = performance.now();
-    dayPlan(TARGETS, table(), { meals: 5 });
-    expect(performance.now() - t0).toBeLessThan(1000);
+    for (const foods of [BALANCED, VEGAN]) {
+      const t0 = performance.now();
+      dayPlan(TARGETS, table(foods), { meals: 5 });
+      expect(performance.now() - t0).toBeLessThan(500);
+    }
   });
 });
 
