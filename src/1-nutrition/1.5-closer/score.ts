@@ -4,10 +4,11 @@ import type { Macros, Targets } from '../../0-core/0.1-data-model';
 /** A miss as a share of its target. A target of 0 means "any amount is over", on a 1 g (or 1 kcal) scale. */
 const rel = (miss: number, target: number) => miss / (target > 0 ? target : 1);
 
-/** Lower is better. */
-export function score(e: Macros, t: Targets, parts: number): number {
+/** Lower is better. Protein above `proteinMax` (when given) weighs like protein short. */
+export function score(e: Macros, t: Targets, parts: number, proteinMax = Infinity): number {
   return 3 * rel(Math.abs(e.cal - t.cal), t.cal)
     + 3 * rel(Math.max(0, t.protein - e.protein), t.protein)
+    + (e.protein > proteinMax ? 3 * rel(e.protein - proteinMax, t.protein) : 0)
     + rel(Math.abs(e.carb - t.carb), t.carb)
     + 1.5 * rel(Math.max(0, e.fat - t.fat), t.fat)
     + rel(Math.max(0, e.sugar - t.sugarMax), t.sugarMax)

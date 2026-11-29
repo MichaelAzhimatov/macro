@@ -100,4 +100,12 @@ describe('1.5 closer', () => {
     expect(r.length).toBe(3);
     expect(ms).toBeLessThan(150);
   });
+
+  it('with a protein ceiling, prefers combos at or under it', () => {
+    const many: GridItem[] = [{ key: 'chicken', qty: [0, 100, 200, 300] }, { key: 'oats', qty: [0, 50, 100, 150] }, { key: 'greek yogurt', qty: [0, 150, 300] }];
+    const free = closers(current, { ...targets, carb: 150 }, table, many)[0]!;
+    const capped = closers(current, { ...targets, carb: 150 }, table, many, 3, { proteinMax: 160 })[0]!;
+    expect(free.end.protein).toBeGreaterThan(160);
+    expect(capped.end.protein).toBeLessThanOrEqual(160);
+  });
 });
