@@ -8,4 +8,5 @@ export { TABLES, pickRow, mergeRows, stampRow, tombstone, isRow, type Row, type 
 export { rowsOfDay, dayOfRows, diffDay, emptyRows, type Rows } from './day-view';
 export { memoryBackend } from './store';
 export { localStore } from './local-store';
+export { eraseAll } from './erase';
 export { daysReader, foodsReader, targetsReader, listReader } from './readers';

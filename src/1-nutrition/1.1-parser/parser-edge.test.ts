@@ -17,7 +17,7 @@ const table = makeTable(FOODS, COMPOSITES);
 describe('1.1 parser edge cases', () => {
   it('a long key with a plural is not beaten by a shorter key', () => {
     const r = price('230g chicken thighs', table);
-    expect(r.used).toEqual([{ key: 'chicken thigh', text: '230g chicken thigh' }]);
+    expect(r.used).toEqual([{ key: 'chicken thigh', text: '230g chicken thigh', amount: 230 }]);
     expect(r.macros.protein).toBe(46);
     expect(r.unmatched).toEqual([]);
   });
@@ -101,7 +101,7 @@ describe('1.1 parser edge cases', () => {
     expect(price('200g blueberry', t).macros.cal).toBe(120);
     expect(price('30 raspberries', t)).toMatchObject({ macros: { cal: 60 }, unmatched: [] });
     expect(price('2 trays', t).macros.cal).toBe(18);
-    expect(price('200g blueberries', t).used).toEqual([{ key: 'blueberry', text: '200g blueberries' }]);
+    expect(price('200g blueberries', t).used).toEqual([{ key: 'blueberry', text: '200g blueberries', amount: 200 }]);
   });
 
   it('prices an alias as its food and reports the real key', () => {

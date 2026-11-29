@@ -1,13 +1,13 @@
 // 4.1 usda — ranked search over the slim database, and row → Food conversion
 import type { Db } from './db';
-import type { Food } from '../../0-core/0.1-data-model';
+import { MICRO_KEYS, type Food, type MicroKey, type Micros } from '../../0-core/0.1-data-model';
 
-export interface UsdaRow {
+export type UsdaRow = {
   fdc_id: number; name: string; brand: string | null; barcode: string | null; dataset: string; category: string | null;
   serving_g: number | null; serving_text: string | null; usda_date: string;
   cal: number; protein: number; carb: number | null; fat: number | null; sugar: number | null; fiber: number | null;
   kind: 'branded' | 'generic';
-}
+} & Partial<Record<MicroKey, number | null>>;   // vitamins and minerals per 100 g; null or absent = USDA did not report it
 
 const STOP = new Set(['and', 'or', 'of', 'the', 'with', 'a', 'an']);
 /** Lowercase words with accents stripped ("Crème" → "creme"). */
@@ -52,5 +52,7 @@ export function toFood(r: UsdaRow, key: string): { food: Food; missing: string[]
   const missing: string[] = [];
   const d = (name: string, n: number | null) => { if (n == null) missing.push(name); return (n ?? 0) / 100; };
   const macros = { cal: d('cal', r.cal), protein: d('protein', r.protein), carb: d('carb', r.carb), fat: d('fat', r.fat), sugar: d('sugar', r.sugar), fiber: d('fiber', r.fiber) };
-  return { food: { key, per: 'g', source: 'usda', macros }, missing };
+  const micros: Micros = {};   // only what USDA reported: unknown stays absent, never 0
+  for (const k of MICRO_KEYS) { const v = r[k]; if (typeof v === 'number' && Number.isFinite(v) && v >= 0) micros[k] = v / 100; }
+  return { food: { key, per: 'g', source: 'usda', macros, ...(Object.keys(micros).length ? { micros } : {}) }, missing };
 }

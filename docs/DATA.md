@@ -6,7 +6,7 @@ change can never touch a nutrition number.
 ```
  SHARED (same for everyone, rebuilt monthly)      PER USER (private)
  ┌──────────────┐                                 ┌──────────────┐     ┌───────────┐
- │ usda_foods   │──── copied once, confirmed ───▶ │ my_foods     │◀────│ prices    │
+ │ foods (one table: USDA rows + own rows, §8) │◀── names, meal items, prices link by id │
  └──────────────┘                                 └──────────────┘     └───────────┘
                                                     ▲      ▲                ▲
                                           composites┘      └ log (days,     │
@@ -36,7 +36,7 @@ monthly refresh. Macros are **per 100 g**.
 
 Plus a full-text index over name + brand.
 
-## 2. `my_foods` — the user's own food table (private)
+## 2. `my_foods` — the user's own foods (private; in storage v2 these are rows of the one `foods` table, §8)
 
 What the parser actually reads. Small (tens to hundreds of rows), fast, exact.
 A food enters here once — from USDA, a label photo, or the user's own measurement —
@@ -68,7 +68,7 @@ per food is the current price.
 | Column | Type | Example | Why |
 |---|---|---|---|
 | id | key | | |
-| food_key | → my_foods.key | greek | which food |
+| food_id | → foods.id | f-3c9e… | which food |
 | date | date | 2026-11-28 | when |
 | store | text | Lidl | prices differ by store |
 | price | number | 5.49 | what was paid |
@@ -164,15 +164,15 @@ everywhere that links to it.
 
 | Table | One row per | Links |
 |---|---|---|
-| `food_names` | spelling the parser accepts ("oats", "oatmeal") | food_id → `my_foods` |
-| `saved_meals` | meal the user saved ("regular lunch") | — |
-| `saved_meal_items` | ingredient in a saved meal | meal_id → `saved_meals`, food_id → `my_foods`, grams |
-| `meal_items` | ingredient in a logged meal | meal_id → `meals`, food_id → `my_foods`, grams |
+| `food_names` | spelling the parser accepts ("oats", "oatmeal") | food_id → `foods` (§8) |
+| `saved_meals` | meal or dish the user saved ("chicken pasta") | name, servings (default 1), note |
+| `saved_meal_items` | ingredient in a saved meal | meal_id → `saved_meals`, food_id → `foods` (§8), grams, position |
+| `meal_items` | ingredient in a logged meal | meal_id → `meals`, food_id → `foods` (§8), grams; saved_meal_id when logged from one |
 | `routines` | routine the user made ("Training A") | — |
 | `routine_exercises` | exercise slot in a routine | routine_id → `routines`, exercise_id → library, position, sets, reps, load, rest |
 | `sessions` (section 5) | workout done | routine_id → `routines` (null for an ad-hoc one) |
 | `workout_sets` (section 6) | set done | session_id → `sessions`, exercise_id → library |
-| `prices` (section 3) | price seen | food_id → `my_foods` |
+| `prices` (section 3) | price seen | food_id → `foods` (§8) |
 | `exercise_names` | confirmed alias / custom exercise | exercise_id → library |
 
 - Change a food's numbers → every saved meal using it, and its cost, is new at once.
@@ -193,3 +193,51 @@ everything else.
   from today". New foods are validated before they enter the table.
 - Imported old meals that can't be split into foods keep their counted numbers, marked
   "not linked", until confirmed.
+
+## 8. One food table (owner rule, 2026-11-29)
+
+There is exactly **one** table of foods. Today the same food can sit in three places
+(`usda_foods`, the user's own food list, and a copied `ref` inside a food); storage v2
+card C folds them into one:
+
+| Column | Example | Why |
+|---|---|---|
+| id | usda-2345678 · f-3c9e… | every link points here |
+| owner | null · user id | null = shared USDA row (read-only, refreshed monthly); else the user's own food |
+| source | usda · label · measured · reference | provenance |
+| fdc_id, name, brand, barcode, category | | as in §1 |
+| per, unit_g, serving_g, serving_text | | basis and portions |
+| cal … fiber, micros | | the numbers, once |
+| ref_food_id | usda-171287 | "estimated from" link for missing vitamins — a link, never a copy |
+| replaced_by | f-9a1… | a new brand replaced it (old days keep linking here) |
+| overrides | usda-2345678 | the user's correction of a shared row; their links resolve here |
+| rev, deleted | | sync |
+
+- **"My foods" is not a second table:** it is the user's `food_names` rows (their word →
+  food id). Picking a USDA food adds a name that links to the USDA row; nothing is copied.
+- **Fixing a food:** the user's own row is edited in place. A shared USDA row is never
+  edited (other users rely on it); correcting one creates the user's own row with
+  `overrides: usda-…`. For that user every link to the USDA row — past meals included —
+  resolves to their row, so the correction re-counts past days and there is still one truth
+  per user.
+- **Phone offline:** the phone keeps the rows it links to, under the same ids, as a cache it
+  never edits and refreshes on sync. It is not a second truth.
+- **Prices** stay in their own table and link by food id (§3).
+- Acceptance test (card C): the schema has one foods table; no other table or stored blob
+  holds food numbers; every meal item, saved-meal item, name and price links by `food_id`.
+
+**Saved meals and dishes (owner question, 2026-11-29).** "Chicken pasta" with grams is one
+`saved_meals` row plus one `saved_meal_items` row per ingredient (food_id → the one foods
+table, grams). Logging "chicken pasta" (or "half chicken pasta", or 1 of 4 servings) writes a
+`meals` row with `meal_items` copied from the saved meal, scaled by the portion — still
+links to foods with grams, so a food correction re-counts it. Editing the saved meal later
+(more pasta) changes future logs only; past days keep the grams actually eaten.
+
+## 9. Data the phone owns syncs as rows too (2026-11-29)
+
+Coach lists (review items, action items) are written by the coach and only pulled by
+phones. Everything the **user** enters on the phone must sync both ways as row tables
+(id, rev, deleted, same merge rule): `health_entries` (injuries, illnesses, protocols — the
+coach can add rows too), `labs`, `context` (one row), `routines` + `routine_exercises`,
+`exercise_names` (aliases and custom exercises), `profile` (one row). Until storage v2
+carries them, these stay on the phone only. **Deploy is blocked until they do.**

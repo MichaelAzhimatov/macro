@@ -3,7 +3,8 @@ import { ZERO } from '../../0-core/0.1-data-model';
 import type { Macros } from '../../0-core/0.1-data-model';
 import type { FoodTable } from '../1.2-food-table';
 
-export interface Used { key: string; text: string }
+/** `amount` is the quantity the food was priced at: grams (or ml) for per-gram foods, items for per-unit foods. */
+export interface Used { key: string; text: string; amount: number }
 
 /** quantity: carries a number; no-amount: a known food with no usable amount; unknown: words nothing matched. */
 export interface Unmatched { text: string; kind: 'quantity' | 'no-amount' | 'unknown' }
@@ -121,7 +122,7 @@ export function price(text: string, table: FoodTable): Priced {
     if (!(q > 0 && Number.isFinite(q))) return void unmatched.push(miss(shown, true));
     const food = table.foods.get(key) ?? table.foods.get(key.replace(/ies$/, 'y'))!;
     for (const n of Object.keys(sum) as (keyof Macros)[]) sum[n] += food.macros[n] * q;
-    used.push({ key: food.key.toLowerCase(), text: shown });
+    used.push({ key: food.key.toLowerCase(), text: shown, amount: q });
   };
   /** Replace every match with spaces so shorter keys cannot match the same text. */
   const consume: Consume = (re, onHit) => {

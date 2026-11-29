@@ -4,7 +4,8 @@ import type { Store } from '../../0-core/0.2-storage-sync/index';
 import type { FoodTable } from '../../1-nutrition/1.2-food-table/index';
 import type { Intake } from '../../5-coach/5.2-intake/index';
 import { validateReviewItems, type ReviewItem } from '../../3-progress/3.4-review-items/index';
-import { validateHealth, type HealthEntry } from '../../3-progress/3.5-health/index';
+import { validateContext, validateHealth, validateLabs, type HealthContext, type HealthEntry, type LabResult } from '../../3-progress/3.5-health/index';
+import { healthActions } from './health-actions';
 import { validateActions, type ActionItem } from '../../3-progress/3.6-action-items/index';
 import { deleteFood as dropFood, importFoods as putFoods, saveFood as putFood, startFoods } from './foods';
 import { mergeDays } from './merge-days';
@@ -19,9 +20,12 @@ import type { Routine } from '../../2-training/2.2-routines/index';
 import type { Session } from '../../2-training/2.3-live-session/index';
 import { cleanWeights, localDate } from './state';
 
+/** A backup copies a list as it is stored: any object rows, nothing checked or dropped. */
+const asStored = (raw: unknown) => ({ items: (Array.isArray(raw) ? raw : []).filter((r): r is object => typeof r === 'object' && r !== null), errors: [] as string[] });
+
 export interface Snapshot {
   days: Day[]; table: FoodTable; targets: Targets; today: string;
-  review: ReviewItem[]; health: HealthEntry[]; actions: ActionItem[]; problems: string[];
+  review: ReviewItem[]; health: HealthEntry[]; actions: ActionItem[]; labs: LabResult[]; context: HealthContext; problems: string[];
   targetsSaved: boolean; profile: Intake | null; storageError: string | null;   // no saved targets = first run: show onboarding
   lib: Library; aliases: AliasRow[]; routines: Routine[]; session: Session | null;   // the workout side
 }
@@ -33,9 +37,10 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
   const names = startExercises(store);
   const w = workoutActions(store, now, (d) => { days = d; }, names.lib);
   const foods = startFoods(store);
-  const lists = () => ({ review: store.loadList('review', validateReviewItems), health: store.loadList('health', validateHealth), actions: store.loadList('actions', validateActions) });
+  const lists = () => ({ review: store.loadList('review', validateReviewItems), health: store.loadList('health', validateHealth), actions: store.loadList('actions', validateActions), labs: store.loadList('labs', validateLabs), context: store.loadList('context', validateContext)[0] ?? {} });
   const live = { table: foods.table, ...startTargets(store), ...lists() };   // the parts the app can change
 
+  const hl = healthActions(store, now, () => Object.assign(live, lists()));
   const snapshot = (): Snapshot => ({
     days, ...live, storageError, lib: names.lib(), aliases: names.aliases(), routines: w.routines(), session: w.session(), today: localDate(now()), problems: [...foods.problems, ...store.problems(), ...names.problems()],
   });
@@ -82,11 +87,13 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
     version: 1, exportedAt: localDate(now()), days: store.loadDays(), foods: store.loadFoods().foods, composites: store.loadFoods().composites,
     targets: store.loadTargets(), profile: store.loadList('profile', validateProfile)[0] ?? null, routines: store.loadList('routines', validateRoutines),
     review: store.loadList('review', validateReviewItems), health: store.loadList('health', validateHealth), actions: store.loadList('actions', validateActions),
+    labs: store.loadList('labs', validateLabs), context: store.loadList('context', validateContext)[0] ?? {},
     aliases: store.loadList('aliases', validateAliases), customExercises: store.loadList('exercises', validateCustom),
     session: store.loadList('session', validateSession)[0] ?? null,
-    kept: store.kept(['days', 'foods', 'targets', 'profile', 'routines', 'session', 'review', 'health', 'actions', 'aliases', 'exercises']),
+    plan: store.loadList('plan', asStored)[0] ?? null,   // 6.16's plan row, as stored; 6.16 checks it when it loads
+    kept: store.kept(['days', 'foods', 'targets', 'profile', 'routines', 'session', 'review', 'health', 'actions', 'labs', 'context', 'aliases', 'exercises', 'plan']),
   }, null, 2);
-  return { snapshot, logMeal, deleteMeal, logWeight, saveFood, deleteFood, saveTargets, reload, syncNow, workout: w, importDays, importFoods, exportAll, confirmAlias: names.confirmAlias, removeAlias: names.removeAlias, addCustomExercise: names.addCustomExercise };
+  return { snapshot, logMeal, deleteMeal, logWeight, saveFood, deleteFood, saveTargets, reload, syncNow, workout: w, health: hl, importDays, importFoods, exportAll, confirmAlias: names.confirmAlias, removeAlias: names.removeAlias, addCustomExercise: names.addCustomExercise };
 }
 
 export type App = ReturnType<typeof createApp>;

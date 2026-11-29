@@ -1,45 +1,53 @@
 // 6.7 my-foods — pure form logic: label numbers (per 100 g or per item) to and from a Food
-import type { Food, Macros, Provenance } from '../../0-core/0.1-data-model';
+import type { Food, Macros, Micros, Provenance } from '../../0-core/0.1-data-model';
 import { toFood as usdaToFood, type UsdaRow } from '../../4-food-data/4.1-usda/4.1.2-client';
 import { validateFoods } from '../../1-nutrition/1.2-food-table';
 
-const NUMS = ['cal', 'protein', 'carb', 'fat', 'sugar', 'fiber'] as const;
+export const NUMS = ['cal', 'protein', 'carb', 'fat', 'sugar', 'fiber'] as const;
 
 export interface FormValues {
-  key: string; aliases: string; per: 'g' | 'unit'; source: Provenance; bare: string;
+  key: string; aliases: string; per: 'g' | 'unit'; source: Provenance; bare: string; unitG: string;   // unitG: grams in one item (per-item foods)
+  base?: { grams: number; nums: Partial<Record<(typeof NUMS)[number], string>> };   // the numbers and grams a USDA per-item food is rescaled from (see form-basis.ts); any hand edit clears it
   cal: string; protein: string; carb: string; fat: string; sugar: string; fiber: string;
 }
 
 export const blankForm = (key = ''): FormValues =>
-  ({ key, aliases: '', per: 'g', source: 'label', bare: '', cal: '', protein: '', carb: '', fat: '', sugar: '', fiber: '' });
+  ({ key, aliases: '', per: 'g', source: 'label', bare: '', unitG: '', cal: '', protein: '', carb: '', fat: '', sugar: '', fiber: '' });
 
 /** "usda" is set only by the USDA import; keep it when editing a food that already has it. */
 export const sourceOptions = (old?: Food): Provenance[] =>
   old?.source === 'usda' ? ['label', 'measured', 'reference', 'usda'] : ['label', 'measured', 'reference'];
 
 /** Where an imported food came from; `missing` names the nutrients USDA did not report. */
-export interface UsdaOrigin { fdc_id: number; barcode?: string; missing?: string[] }
+export interface UsdaOrigin { fdc_id: number; barcode?: string; missing?: string[]; micros?: Micros }   // micros: the vitamins and minerals USDA reported
 export interface UsdaDraft { values: FormValues; missing: string[]; origin: UsdaOrigin }
 
-const clean = (x: number) => String(+x.toFixed(4));
+export const clean = (x: number) => String(+x.toFixed(4));
 
 export function fromFood(f: Food): FormValues {
   const k = f.per === 'g' ? 100 : 1;   // the user types label numbers, stored per gram
   const n = Object.fromEntries(NUMS.map((m) => [m, clean(f.macros[m] * k)])) as Record<(typeof NUMS)[number], string>;
-  return { key: f.key, aliases: (f.aliases ?? []).join(', '), per: f.per, source: f.source, bare: f.bare ? String(f.bare) : '', ...n };
+  return { key: f.key, aliases: (f.aliases ?? []).join(', '), per: f.per, source: f.source, bare: f.bare ? String(f.bare) : '', unitG: f.unit_g ? String(f.unit_g) : '', ...n };
 }
 
-const PLAIN = /^-?(\d+(\.\d*)?|\.\d+)$/;   // plain decimals only: no hex, exponent, plus sign or comma
+export const PLAIN = /^-?(\d+(\.\d*)?|\.\d+)$/;   // plain decimals only: no hex, exponent, plus sign or comma
 const six = (x: number) => Number(x.toPrecision(6));
 const squash = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 
 /** A USDA search result as an add-food form: per 100 g numbers, nutrients USDA did not report left blank. */
 export function fromUsda(row: UsdaRow): UsdaDraft {
   const { food, missing } = usdaToFood(row, squash(row.name).slice(0, 80));
-  const values = fromFood(food);
+  const values = { ...fromFood(food), unitG: row.serving_g ? String(row.serving_g) : '' };   // a serving's grams, in case it is logged per item
   for (const m of missing) values[m as (typeof NUMS)[number]] = '';
   const barcode = row.barcode && /^\d{6,14}$/.test(row.barcode) ? { barcode: row.barcode } : {};
-  return { values, missing, origin: { fdc_id: row.fdc_id, ...barcode, missing } };
+  return { values, missing, origin: { fdc_id: row.fdc_id, ...barcode, missing, ...(food.micros ? { micros: food.micros } : {}) } };
+}
+
+/** Vitamins and minerals from one basis to the other: per gram to per item needs the item's grams (x), per item to per gram divides by them; without grams they are dropped. */
+function rebase(m: Micros | undefined, from: 'g' | 'unit', to: 'g' | 'unit', unitG: number | undefined): Micros | undefined {
+  if (!m || from === to) return m;
+  if (!unitG) return undefined;
+  return Object.fromEntries(Object.entries(m).map(([k, v]) => [k, six(to === 'unit' ? v * unitG : v / unitG)]));
 }
 
 /** A Food ready to save, or the first problem in plain words (1.2's own checks included). `origin` marks a USDA import. */
@@ -64,8 +72,19 @@ export function toFood(v: FormValues, old?: Food, origin?: UsdaOrigin): { food: 
   const blanks = (origin?.missing ?? []).filter((m) => v[m as (typeof NUMS)[number]]?.trim() === '');
   const note = blanks.length ? `USDA did not report ${blanks.join(', ')} (counted as 0)` : old?.note;
   const ids = origin ?? old;   // a USDA import, or the ids an imported food already carries
+  const unitText = v.unitG.trim();
+  if (unitText !== '' && !(PLAIN.test(unitText) && Number(unitText) > 0)) return { error: 'Grams in one item must be a number above 0.' };
+  const unitG = unitText !== '' ? Number(unitText) : undefined;   // kept for a per-gram food too, so the basis can be switched later
+  // vitamins and minerals share the macros' basis (a USDA import's are per gram): convert with the grams per item, or drop them
+  const from = origin?.micros ? { m: origin.micros, per: 'g' as const } : { m: old?.micros, per: old?.per ?? v.per };
+  let micros = rebase(from.m, from.per, v.per, unitG ?? old?.unit_g);
+  if (micros && !origin && old?.per === 'unit' && v.per === 'unit' && old.source === 'usda' && old.unit_g && unitG && unitG !== old.unit_g) {
+    micros = rebase(micros, 'g', 'unit', unitG / old.unit_g);   // USDA numbers came per gram: a new item size rescales them
+  }
+  const ref = old?.ref;   // per gram whatever the basis
   const food: Food = {
     key, per: v.per, macros, source: v.source,
+    ...(unitG ? { unit_g: unitG } : {}), ...(micros ? { micros } : {}), ...(ref ? { ref } : {}),
     ...(bare ? { bare } : {}), ...(aliases.length ? { aliases } : {}), ...(note ? { note } : {}),
     ...(ids?.fdc_id ? { fdc_id: ids.fdc_id } : {}), ...(ids?.barcode ? { barcode: ids.barcode } : {}),
   };

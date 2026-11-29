@@ -54,10 +54,10 @@ In progress (branches pushed to GitHub as `lane-a` … `lane-d`):
 
 | Lane | Branch | Work | Status |
 |---|---|---|---|
-| A | lane-a | Merged: 2.1, 2.2, 3.2, 6.11 routine editor + Plan screen | Free |
-| C | lane-c | Merged: sync redesign (ids, revs, tombstones, If-Match), per-day storage keys, damage flags + acknowledge, storage-full handling; simulation gate passes (500 seeds × 300 steps, real 0.4 handler) | Next: storage v2 (one table per kind + links, docs/DATA.md §5–7) |
-| D | lane-d | Merged: 0.4, 4.1.1, 5.1, 3.7 workout sets, 6.0 Chart, 6.13 progress charts | Next: sync settings screen (server URL, key, status, review-and-confirm damaged data) |
-| B | lane-b | Merged: 2.3, 6.4, 6.5 import/export + exercise names, 6.12 settings | Free |
+| A | lane-a | Merged: 2.1 safety tags, 5.4 safety rules. Building 5.3 plan builder (checker-4 fixes) | Next: 6.16 plan screen |
+| C | lane-c | Storage v2 card A1 (row tables, one merge rule, stable set ids, workout_entries, migration, row sync) at a592083, under checker-3 re-review. Builder retired (context full) — lane D now owns v2 (A1 + B) | Not merged; merges with card B |
+| D | lane-d | Storage v2 card B (server row tables, putRows, cursor, migrate, 5.1 via rows) on top of lane-c; fixing checker-3 R1–R4 | Owns v2 integration |
+| B | lane-b | Merged: 1.8/4.5 vitamins. 6.15 Health screen (labs, joints, vitamins card) in checker-2 review | |
 
 ## 4. Decisions already made (do not re-open without the owner)
 
@@ -86,6 +86,6 @@ In progress (branches pushed to GitHub as `lane-a` … `lane-d`):
 2. (done) Lane C: sync redesign merged. Next: lane D wires sync into the app (settings screen: server URL + key, status, review-and-confirm damaged data). Then storage v2 (lane C): one table per kind, rows linked by id (DATA.md §5–7; owner decisions recorded there). Plan for an async IndexedDB store (in-memory copy, write-behind).
 3. (done) Lane A: 2.1/2.2 merged (private check: 52 exact all correct, 11 suggested, 3 multi-exercise unresolved).
 4. (done) Workout side: 2.3, 6.4 (one-line sets, rest timer, auto-advance, restore), 2.4 rest timer, 3.2 lift progress. Remaining: routine editor screen, custom exercises + confirming suggested names.
-5. Deploy (needs the owner's free Cloudflare account): follow docs/DEPLOY.md, then add the
+5. Deploy — BLOCKED until storage v2 syncs phone-owned data as rows (DATA.md §9). Then (needs the owner's free Cloudflare account): follow docs/DEPLOY.md, then add the
    connector in claude.ai.
 6. Phase 5: sharing with other people (per-user auth, onboarding for newcomers).

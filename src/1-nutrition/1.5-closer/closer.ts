@@ -7,6 +7,8 @@ import { misses, score } from './score';
 
 export interface GridItem { key: string; qty: number[] }   // grams (per-g) or counts (per-unit); 0 = none
 export interface Closer { parts: string[]; add: Macros; end: Macros; misses: string[] }
+/** proteinMax: a day total above it is scored as a miss (protein is otherwise a floor only). */
+export interface CloserOptions { proteinMax?: number }
 interface Option { part: string; m: Macros }
 
 const KEYS = Object.keys(ZERO) as (keyof Macros)[];
@@ -29,7 +31,7 @@ function options(grid: GridItem[], table: FoodTable): Option[][] {
   });
 }
 
-export function closers(current: Macros, t: Targets, table: FoodTable, grid: GridItem[], topN = 3): Closer[] {
+export function closers(current: Macros, t: Targets, table: FoodTable, grid: GridItem[], topN = 3, { proteinMax }: CloserOptions = {}): Closer[] {
   if (topN <= 0) return [];
   const opts = options(grid, table);
   const best: (Closer & { s: number })[] = [];
@@ -42,7 +44,7 @@ export function closers(current: Macros, t: Targets, table: FoodTable, grid: Gri
     const end = {} as Macros;
     for (const k of KEYS) end[k] = current[k] + add[k];
     if (Math.abs(end.cal - t.cal) > 180) return;
-    const s = score(end, t, stack.length);
+    const s = score(end, t, stack.length, proteinMax);
     if (best.length >= topN && s >= best[best.length - 1]!.s) return;
     const id = [...stack].sort().join('|');
     if (seen.has(id)) return;

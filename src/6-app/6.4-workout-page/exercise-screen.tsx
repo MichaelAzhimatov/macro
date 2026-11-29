@@ -3,15 +3,16 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Library } from '../../2-training/2.1-exercise-library/index';
 import {
-  addSet, completeSet, currentPosition, editSet, moveExercise, skipExercise, uncompleteSet, type Session,
+  addSet, completeSet, currentPosition, editSet, moveExercise, restFor, skipExercise, supersetNext, uncompleteSet, type Session,
 } from '../../2-training/2.3-live-session/index';
 import { unlockAudio } from '../../2-training/2.4-rest-timer/index';
 import type { Day } from '../../0-core/0.1-data-model/index';
-import { Button, Heading, Label } from '../6.0-design/index';
+import { Button, Heading, Label, Note } from '../6.0-design/index';
 import { ExerciseProgress } from '../6.13-exercise-progress/index';
 import { AddExercise } from './add-exercise';
 import { SetLine } from './set-line';
-import { exerciseHeader } from './workout-view';
+import { ExerciseExtras } from './extras';
+import { exerciseHeader, hintLine, noteOf, setLabel } from './workout-view';
 
 interface Props {
   session: Session; lib: Library; days: Day[]; at: number; setAt: (i: number) => void;
@@ -33,8 +34,11 @@ export function ExerciseScreen({ session, lib, days, at, setAt, act, addAfter, o
     const next = completeSet(session, at, j, { weight: s.weight, reps: s.reps }, new Date());
     act(() => next);
     unlockAudio();   // phones allow sound only after a tap, and this is that tap
-    setRest({ seconds: e!.target.restSec, startedAt: Date.now() });
-    if (next.exercises[at]!.sets.every((r) => r.done)) open(next);   // last set done: the next exercise opens by itself
+    const secs = restFor(next, at, j);   // a warm-up row: a short rest; in a superset: only after the last exercise of the group
+    if (secs !== null) setRest({ seconds: secs, startedAt: Date.now() });
+    const mate = supersetNext(next, at, j);
+    if (mate !== null) setAt(mate);   // the next exercise of the superset
+    else if (next.exercises[at]!.sets.every((r) => r.done)) open(next);   // last set done: the next exercise opens by itself
   };
   const clock = rest && restTimer?.(rest.seconds, () => setRest(null), rest.startedAt);
   const move = (to: number) => { act((s) => moveExercise(s, at, to)); setAt(to); };
@@ -50,13 +54,16 @@ export function ExerciseScreen({ session, lib, days, at, setAt, act, addAfter, o
           <Button ghost onTap={() => setAt(Math.min(n - 1, at + 1))}>›</Button>
         </div>
         {e && <Heading>{exerciseHeader(e)}</Heading>}
+        {e && noteOf(lib, e) && <Note>{noteOf(lib, e)}</Note>}
         {e && <Button ghost onTap={() => setViewing(true)}>Progress</Button>}
         {e?.skipped && <div><Label>Skipped</Label> <Button ghost onTap={() => act((s) => skipExercise(s, at, false))}>Undo skip</Button></div>}
+        {e && e.group !== undefined && <div><Label>Superset {e.group}</Label></div>}
         {e && e.sets.map((s, j) => (e.skipped && !s.done ? null : (
-          <SetLine key={j} n={j} set={s} bodyweight={!!e.bodyweight}
+          <SetLine key={j} n={j} label={setLabel(e.sets, j)} hint={j === e.sets.findIndex((r) => !r.warmup) ? hintLine(days, lib, e) : null} set={s} bodyweight={!!e.bodyweight} plates={!!e.barbell}
             onChange={(v) => act((x) => editSet(x, at, j, v))} onDone={() => done(j)} />
         )))}
         {e && !e.skipped && <Button ghost onTap={() => act((s) => addSet(s, at))}>+ Add set</Button>}
+        {e && <ExerciseExtras session={session} at={at} act={act} />}
         {e && !e.skipped && <Button ghost onTap={() => { const s = skipExercise(session, at); act(() => s); open(s); }}>Skip exercise</Button>}
         {e && at > 0 && <Button ghost onTap={() => move(at - 1)}>Move up</Button>}
         {e && at < n - 1 && <Button ghost onTap={() => move(at + 1)}>Move down</Button>}

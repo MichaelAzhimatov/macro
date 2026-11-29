@@ -9,7 +9,7 @@ const hhmm = (iso: string) => {
 };
 const active = (s: Session) => s.exercises.filter((e) => !e.skipped);
 /** Rows the user kept: the routine's number of rows, plus any extra row that was actually done (untouched extras do not count). */
-const kept = (e: SessionExercise) => e.sets.filter((r, j) => r.done || j < e.target.sets).length;
+const kept = (e: SessionExercise) => e.sets.filter((r) => !r.warmup).filter((r, j) => r.done || j < e.target.sets).length;   // warm-up rows are not part of the routine
 
 /** Did the workout's plan change (exercises, order, skips, number of sets) compared with the saved routine? */
 export function routineChanged(routine: Routine | undefined, s: Session): boolean {
@@ -24,7 +24,7 @@ export function finishSession(s: Session, routine: Routine | undefined, now: Dat
   const training: Exercise[] = s.exercises.flatMap((e) => {
     const done = e.sets.filter((r) => r.done);
     return done.length
-      ? [{ at: done[0]!.at ? hhmm(done[0]!.at) : null, exercise: e.name, ...(e.variant ? { variant: e.variant } : {}), sets: done.map((r): [number, number] => [r.weight, r.reps]) }]
+      ? [{ at: done[0]!.at ? hhmm(done[0]!.at) : null, exercise: e.name, ...(e.variant ? { variant: e.variant } : {}), ...(e.note?.trim() ? { note: e.note.trim() } : {}), sets: done.map((r): [number, number] => [r.weight, r.reps]) }]
       : [];
   });
   const end = now.toISOString();

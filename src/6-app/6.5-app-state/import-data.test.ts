@@ -87,7 +87,7 @@ describe('6.5 exportAll', () => {
     app.logMeal(meal('x'));
     app.saveFood(food('oats'));
     const out = JSON.parse(app.exportAll());
-    expect(Object.keys(out).sort()).toEqual(['actions', 'aliases', 'composites', 'customExercises', 'days', 'exportedAt', 'foods', 'health', 'kept', 'profile', 'review', 'routines', 'session', 'targets', 'version']);
+    expect(Object.keys(out).sort()).toEqual(['actions', 'aliases', 'composites', 'context', 'customExercises', 'days', 'exportedAt', 'foods', 'health', 'kept', 'labs', 'plan', 'profile', 'review', 'routines', 'session', 'targets', 'version']);
     expect(out.days[0].meals[0].name).toBe('x');
     expect(out.foods.map((f: Food) => f.key)).toEqual(['oats']);
     expect(out.exportedAt).toBe('2026-01-05');
@@ -104,6 +104,23 @@ describe('6.5 exportAll', () => {
     expect(out.kept['days.corrupt.0']).toBe('{not json');
     expect(out.session).toMatchObject({ name: 'Workout' });
     expect(out.review.map((r: { id: string }) => r.id)).toEqual(['r']);
+  });
+
+  it('includes the chosen plan and a kept-aside copy of an unreadable one', () => {
+    const backend = memoryBackend();
+    const plan = { id: 'plan', optionId: 'o', title: 'Made-up plan', schedule: { mon: ['a'] }, createdAt: '2026-01-05T08:00:00Z' };
+    backend.setItem('macro.v1.plan', JSON.stringify([plan]));
+    expect(JSON.parse(createApp(localStore(backend), at).exportAll()).plan).toEqual(plan);
+    const store = localStore(memoryBackend());
+    expect(JSON.parse(createApp(store, at).exportAll()).plan).toBeNull();
+  });
+
+  it('includes an unreadable old-layout day, which stays kept under its own key', () => {
+    const backend = memoryBackend();
+    backend.setItem('macro.v1.day.2026-01-05', '{broken day');
+    const app = createApp(localStore(backend), at);
+    app.logMeal(meal('x'));   // today is 2026-01-05: the day is now rows; the old key is never overwritten
+    expect(JSON.parse(app.exportAll()).kept['v1.day.2026-01-05']).toBe('{broken day');
   });
 
   it('reads the profile from the store and keeps its aside copies', () => {

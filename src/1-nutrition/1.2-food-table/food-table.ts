@@ -1,5 +1,5 @@
 // 1.2 food-table — the source of truth for every number: validated lookups (keys and aliases), longest-first
-import type { Composite, Food } from '../../0-core/0.1-data-model';
+import { MICRO_KEYS, type Composite, type Food } from '../../0-core/0.1-data-model';
 
 export interface FoodTable {
   foods: Map<string, Food>;  // every key and alias -> its food
@@ -16,6 +16,16 @@ const longestFirst = (a: string, b: string) => b.length - a.length || a.localeCo
 const norm = (s: string) => s.trim().toLowerCase();
 const isName = (s: unknown): s is string => typeof s === 'string' && s.trim() !== '';
 
+/** Why a micros object is not acceptable, or null: known keys only, finite values of 0 or more (an unknown value is a missing key, never null). */
+function microsError(m: unknown): string | null {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return 'micros must be an object';
+  for (const [k, v] of Object.entries(m)) {
+    if (!(MICRO_KEYS as readonly string[]).includes(k)) return `has an unknown nutrient (${k})`;
+    if (!Number.isFinite(v) || (v as number) < 0) return `has invalid ${k} (${v})`;
+  }
+  return null;
+}
+
 /** Why this food cannot go in the table (given the names already taken), or null. */
 function foodError(f: Food, seen: Set<string>): string | null {
   if (!isName(f.key)) return 'food table: a food has no key';
@@ -26,6 +36,15 @@ function foodError(f: Food, seen: Set<string>): string | null {
   for (const [name, v] of Object.entries(f.macros)) {
     if (!Number.isFinite(v)) return `${who} has invalid ${name} (${v})`;
     if (v < 0) return `${who} has negative ${name} (${v})`;
+  }
+  if (f.unit_g !== undefined && !(Number.isFinite(f.unit_g) && f.unit_g > 0)) return `${who} has invalid unit_g (${f.unit_g})`;
+  const bad = f.micros === undefined ? null : microsError(f.micros);
+  if (bad) return `${who} ${bad}`;
+  if (f.ref !== undefined) {   // the confirmed USDA look-alike: its numbers are estimates
+    const r = f.ref as Partial<NonNullable<Food['ref']>> | null;
+    if (!r || typeof r !== 'object' || !(Number.isInteger(r.fdcId) && r.fdcId! > 0) || !isName(r.name)) return `${who} ref needs an fdcId and a name`;
+    const refBad = microsError(r.micros);
+    if (refBad) return `${who} ref ${refBad}`;
   }
   if (f.bare !== undefined && !(Number.isFinite(f.bare) && f.bare > 0)) return `${who} has invalid bare (${f.bare})`;
   if (f.aliases !== undefined && !(Array.isArray(f.aliases) && f.aliases.every(isName))) {

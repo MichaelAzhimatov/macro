@@ -43,7 +43,9 @@ export function localStore(backend: Backend = globalThis.localStorage): Store {
   };
   /** An exercise entry or set the app made without an id (a finished workout) gets a fresh one here, never one made from its content or position,
    *  which something deleted may already hold. Imported days already carry ids (0.3 gives them stable ones), so this does not touch them. */
-  const withSetIds = (day: Day): Day => ({ ...day, training: day.training.map((e) => ({ ...e, id: e.id ?? newId(), sets: e.sets.map((s) => (s[2] ? s : [s[0], s[1], newId()] as typeof s)) })) });
+  const withSetIds = (day: Day): Day => (Array.isArray(day.training)   // anything else is left for normalizeDay to clean
+    ? { ...day, training: day.training.map((e) => ({ ...e, id: e.id ?? newId(), sets: Array.isArray(e.sets) ? e.sets.map((s) => (s[2] ? s : [s[0], s[1], newId()] as typeof s)) : e.sets })) }
+    : day);
   const edit = (date: string, day: Day, cleared: string[] = []) => {
     migrate();
     putRows(diffDay(normalizeDay(withSetIds(day)), rs.rowsOf(date), cleared));
@@ -79,7 +81,7 @@ export function localStore(backend: Backend = globalThis.localStorage): Store {
     kept: (names) => {
       const out: Record<string, string> = {};
       for (const name of names) for (let n = 0, v = backend.getItem(`macro.v1.${name}.corrupt.0`); v !== null; v = backend.getItem(`macro.v1.${name}.corrupt.${++n}`)) out[`${name}.corrupt.${n}`] = v;
-      if (names.includes('days')) for (const k of listKeys(backend)) if (/^macro\.v[12]\.(day|meals|workout_sets|sessions|weighins|sleep|body|notes)\b.*\.corrupt\.\d+$/.test(k)) out[k.replace(/^macro\./, '')] = backend.getItem(k)!;
+      if (names.includes('days')) for (const k of listKeys(backend)) if (new RegExp(`^macro\\.v[12]\\.(day|${TABLES.join('|')})\\b.*\\.corrupt\\.\\d+$`).test(k) || /^macro\.v1\.day\.\d{4}-\d{2}-\d{2}$/.test(k)) out[k.replace(/^macro\./, '')] = backend.getItem(k)!;
       return out;
     },
     oldCopies: () => listKeys(backend).filter((k) => k === KEY.days || /^macro\.v1\.day\.\d{4}-\d{2}-\d{2}$/.test(k)).sort(),

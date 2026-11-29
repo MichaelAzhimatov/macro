@@ -8,8 +8,10 @@ import { LogBox } from './6-app/6.2-log-box/index';
 import { HomePage } from './6-app/6.3-home-page/index';
 import { TwoPages } from './6-app/6.1-two-page-swipe/index';
 import { TodayScreen } from './6-app/6.6-today-screen/index';
-import { HealthScreen, ProgressScreen, ReviewScreen } from './6-app/6.8-section-screens/index';
+import { ProgressScreen, ReviewScreen } from './6-app/6.8-section-screens/index';
+import { HealthScreen } from './6-app/6.15-health-screen/index';
 import { PlanScreen } from './6-app/6.11-routine-editor/index';
+import { BuildPlanScreen, homeLine, loadPlan, savePlan } from './6-app/6.16-plan-screen/index';
 import { MyFoods } from './6-app/6.7-my-foods/index';
 import { Onboarding } from './6-app/6.9-onboarding/index';
 import { RestTimer } from './2-training/2.4-rest-timer/index';
@@ -44,7 +46,8 @@ function Workout() {
 
 function Home() {
   const [s, setS] = useState(app.snapshot());
-  const [view, setView] = useState<'cover' | 'today' | 'review' | 'health' | 'progress' | 'plan' | 'foods' | 'targets' | 'settings'>('cover');
+  const [view, setView] = useState<'cover' | 'today' | 'review' | 'health' | 'progress' | 'plan' | 'build' | 'foods' | 'targets' | 'settings'>('cover');
+  const [plan, setPlan] = useState(() => loadPlan(store));
   const [prefill, setPrefill] = useState<string | undefined>();   // a food name from the log box's "Not in your foods"   // book model: cover, then one level in
   const back = () => setView('cover');
   const change = () => { app.reload(); refreshAll(); sync.schedule(); };   // also shows what really is on disk after a refused delete
@@ -78,16 +81,18 @@ function Home() {
             onDelete={(k) => { app.deleteFood(k); change(); }} />
         </>
       )}
-      {view === 'settings' && <SettingsScreen snapshot={s} app={app} onChange={change} onTargets={() => setView('targets')} onBack={back} sync={{ sync, store, backend: localStorage }} />}
+      {view === 'settings' && <SettingsScreen snapshot={s} app={app} onChange={change} onTargets={() => setView('targets')} onBack={back} sync={{ sync, store, backend: localStorage }} backend={localStorage} />}
       {view === 'review' && <ReviewScreen items={s.review} onBack={back} />}
-      {view === 'health' && <HealthScreen entries={s.health} today={s.today} onBack={back} />}
+      {view === 'health' && <HealthScreen snapshot={s} app={app} onChange={change} onBack={back} />}
       {view === 'progress' && <ProgressScreen days={s.days} actions={s.actions} today={s.today} targets={s.targets} lib={s.lib} routines={s.routines} onBack={back} />}
-      {view === 'plan' && <PlanScreen routines={s.routines} lib={s.lib} onBack={back} />}
+      {view === 'plan' && <PlanScreen routines={s.routines} lib={s.lib} onBack={back} onBuild={() => setView('build')} />}
+      {view === 'build' && <BuildPlanScreen entries={s.health} today={s.today} lib={s.lib} saveRoutine={app.workout.saveRoutine}
+        onUsed={(p) => { savePlan(store, p); setPlan(p); change(); }} onBack={() => setView('plan')} onHealth={() => setView('health')} />}
       {view === 'cover' && (
         <HomePage {...s} goal="" onWorkout={() => goTo(1)} onToday={() => setView('today')} onReview={() => setView('review')}
           onHealth={() => setView('health')} onProgress={() => setView('progress')} onSettings={() => setView('settings')} syncPill={sync.pill()}
           onPlan={() => setView('plan')}
-          plan={s.routines.length ? { title: s.routines.map((r) => r.name).join(' · ') } : undefined}
+          plan={plan ? { title: homeLine(plan, s.routines.map((r) => r.id)) } : s.routines.length ? { title: s.routines.map((r) => r.name).join(' · ') } : undefined}
           logBox={<LogBox table={s.table} error={s.storageError} onLog={(m) => { const saved = app.logMeal(m); refreshAll(); if (saved !== false) sync.schedule(); return saved; }}
             onAddFood={(k) => { setPrefill(k); setView('foods'); }} />} />
       )}
