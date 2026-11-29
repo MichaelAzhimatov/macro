@@ -5,6 +5,8 @@ import { rowsOfDay, dayOfRows, diffDay, emptyRows, type Rows } from './day-view'
 import { emptyDay, ZERO } from '../0.1-data-model';
 import type { Day, Exercise, Meal } from '../0.1-data-model';
 import { normalizeDay } from '../0.3-import-export';
+import { localStore } from './local-store';
+import { memoryBackend } from './store';
 
 const row = (id: string, rev = 0, over: Partial<Row> = {}): Row => ({ id, date: '2030-01-01', rev, ...over });
 const meal = (id: string, cal = 1): Meal => ({ id, rev: 0, at: '08:00', name: id, ...ZERO, cal, q: 100 });
@@ -123,5 +125,20 @@ describe('diffDay', () => {
     const out = flat(diffDay(day('2030-01-01', { weight: { lb: 160, at: null } }), st));
     expect(out).toEqual([expect.objectContaining({ id: 'weight-2030-01-01', lb: 160, rev: 3 })]);
     expect(out[0]!.deleted).toBeUndefined();
+  });
+});
+
+describe('an exercise the app made without an id (a finished workout)', () => {
+  it('gets a fresh id like its sets: a workout deleted and then done again the same way comes back as new', () => {
+    const s = localStore(memoryBackend());
+    const workout = { at: '18:00', exercise: 'Squat', sets: [[100, 5], [100, 5]] as [number, number][] };   // what finishSession hands over: no ids
+    s.saveDay({ ...emptyDay('2030-03-01'), training: [workout] });
+    const first = s.loadDays()[0]!;
+    s.saveDay({ ...first, training: [], deleted: [...first.deleted, first.training[0]!.id!] });   // deleted
+    s.saveDay({ ...s.loadDays()[0]!, training: [workout] });                                       // the same workout again
+    const t = s.loadDays()[0]!.training;
+    expect(t).toHaveLength(1);                                                                      // a derived id would match the deleted one and stay hidden
+    expect(t[0]!.id).not.toBe(first.training[0]!.id);
+    expect(t[0]!.sets).toHaveLength(2);
   });
 });

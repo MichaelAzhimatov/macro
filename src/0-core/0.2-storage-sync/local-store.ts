@@ -41,8 +41,9 @@ export function localStore(backend: Backend = globalThis.localStorage): Store {
     j.markMany(TABLES.flatMap((t) => rows[t].map((r) => rowKey(t, r))));
     for (const t of TABLES) rs.put(t, rows[t]);
   };
-  /** A set the app made without an id gets a fresh one here (never one made from its position, which a deleted set may already hold). */
-  const withSetIds = (day: Day): Day => ({ ...day, training: day.training.map((e) => ({ ...e, sets: e.sets.map((s) => (s[2] ? s : [s[0], s[1], newId()] as typeof s)) })) });
+  /** An exercise entry or set the app made without an id (a finished workout) gets a fresh one here, never one made from its content or position,
+   *  which something deleted may already hold. Imported days already carry ids (0.3 gives them stable ones), so this does not touch them. */
+  const withSetIds = (day: Day): Day => ({ ...day, training: day.training.map((e) => ({ ...e, id: e.id ?? newId(), sets: e.sets.map((s) => (s[2] ? s : [s[0], s[1], newId()] as typeof s)) })) });
   const edit = (date: string, day: Day, cleared: string[] = []) => {
     migrate();
     putRows(diffDay(normalizeDay(withSetIds(day)), rs.rowsOf(date), cleared));
