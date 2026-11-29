@@ -12,6 +12,9 @@ create table if not exists user_data (
 create table if not exists meals (user text not null, id text not null, date text not null, rev integer not null, deleted integer not null default 0, data text not null, seq integer not null, primary key (user, id));
 create index if not exists meals_seq on meals (user, seq);
 create index if not exists meals_date on meals (user, date);
+create table if not exists workout_entries (user text not null, id text not null, date text not null, rev integer not null, deleted integer not null default 0, data text not null, seq integer not null, primary key (user, id));
+create index if not exists workout_entries_seq on workout_entries (user, seq);
+create index if not exists workout_entries_date on workout_entries (user, date);
 create table if not exists workout_sets (user text not null, id text not null, date text not null, rev integer not null, deleted integer not null default 0, data text not null, seq integer not null, primary key (user, id));
 create index if not exists workout_sets_seq on workout_sets (user, seq);
 create index if not exists workout_sets_date on workout_sets (user, date);

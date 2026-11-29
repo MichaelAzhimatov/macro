@@ -40,15 +40,18 @@ describe('shared: id, date, rev, deleted', () => {
   });
 });
 
-describe('workout_sets', () => {
-  const set = (o: Record<string, unknown> = {}): Row => ({ ...base, entry: 'e1', at: '09:00', exercise: 'Squat', set_no: 1, load: 185, reps: 8, ...o });
-  it('accepts a set, an optional variant, and the empty head of an entry', () => {
-    expect(ok('workout_sets', set({ variant: 'tempo', junk: 1 }))).toEqual(set({ variant: 'tempo' }));
-    expect(ok('workout_sets', { ...base, entry: 'e1', at: null, exercise: 'Squat', set_no: 0 })).toMatchObject({ set_no: 0 });
+describe('workout_entries and workout_sets', () => {
+  const entry = (o: Record<string, unknown> = {}): Row => ({ ...base, at: '09:00', exercise: 'Squat', ...o });
+  const set = (o: Record<string, unknown> = {}): Row => ({ ...base, entry: 'e1', n: 1, load: 185, reps: 8, ...o });
+  it('an entry: when, which exercise, an optional variant', () => {
+    expect(ok('workout_entries', entry({ variant: 'tempo', junk: 1 }))).toEqual(entry({ variant: 'tempo' }));
+    expect(ok('workout_entries', entry({ at: null }))).toMatchObject({ at: null });
+    for (const bad of [{ exercise: '' }, { exercise: 7 }, { at: '9am' }, { variant: 'v'.repeat(81) }]) expect(why('workout_entries', entry(bad)), JSON.stringify(bad)).toMatch(/exercise|at|variant/);
   });
-  it('refuses a set without numbers or with absurd ones', () => {
-    expect(why('workout_sets', set({ load: undefined }))).toMatch(/load/);
-    for (const bad of [{ load: -1 }, { reps: 1e7 }, { reps: 'ten' }, { set_no: -1 }, { set_no: 1.5 }, { exercise: '' }, { entry: 7 }]) expect(why('workout_sets', set(bad)), JSON.stringify(bad)).toMatch(/load|reps|set_no|exercise|entry/);
+  it('a set: the entry it belongs to, its place, load and reps', () => {
+    expect(ok('workout_sets', set({ junk: 1 }))).toEqual(set());
+    expect(ok('workout_sets', { ...base, deleted: true, rev: 1_000_000 })).toMatchObject({ deleted: true });   // a tombstone may be bare
+    for (const bad of [{ load: undefined }, { reps: undefined }, { load: -1 }, { reps: 1e7 }, { reps: 'ten' }, { n: -1 }, { n: 1.5 }, { entry: '' }, { entry: 7 }]) expect(why('workout_sets', set(bad)), JSON.stringify(bad)).toMatch(/load|reps|n|entry/);
   });
 });
 

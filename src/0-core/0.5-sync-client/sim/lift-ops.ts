@@ -53,7 +53,7 @@ export function liftOps({ rand, o, nextId }: OpCtx): Record<string, Op> {
       o.write(`notes:${date}`, seen(dev, 'notes', date, `notes-${date}`, num(day.notes)), v);
     },
     sleepEdit: (dev) => {
-      const date = rand.pick(DATES)!, day = load(dev, date), hours = value() / 10;
+      const date = rand.pick(DATES)!, day = load(dev, date), hours = value() / 400;   // a night is at most 24 hours: the server's validator refuses more
       dev.store.saveDay({ ...day, sleep: { bed: '23:00', wake: '07:00', hours } });
       o.write(`sleep:${date}`, seen(dev, 'sleep', date, `sleep-${date}`, day.sleep.hours), hours);
     },
@@ -63,7 +63,7 @@ export function liftOps({ rand, o, nextId }: OpCtx): Record<string, Op> {
       o.write(`body:${date}:${site}`, seen(dev, 'body', date, `body-${date}-${site}`, day.body[site] ?? null), v);
     },
     sessionEdit: (dev) => {
-      const date = rand.pick(DATES)!, day = load(dev, date), minutes = value();
+      const date = rand.pick(DATES)!, day = load(dev, date), minutes = value() / 7;   // a session is at most a day: 1440 minutes
       dev.store.saveDay({ ...day, session: { name: 'Training', start: null, end: null, minutes } });
       o.write(`session:${date}`, seen(dev, 'sessions', date, `session-${date}`, day.session?.minutes ?? null), minutes);
     },

@@ -9,17 +9,14 @@ const int = (max: number): Check => (v) => num(max)(v) && Number.isInteger(v);
 const time: Check = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const orNull = (c: Check): Check => (v) => v === null || c(v);
 
-interface Spec { required: Record<string, Check>; optional?: Record<string, Check>; check?: (r: Row) => string | null }
+interface Spec { required: Record<string, Check>; optional?: Record<string, Check>; check?: (r: Row) => string | null }   // `check` is for rules across fields (none needed yet)
 
 const MACRO = num(1_000_000);
 /** Every table must have one: adding a table to 0.2's TABLES fails the build here until its validator is written. */
 const SPEC: Record<Table, Spec> = {
   meals: { required: { at: orNull(time), name: text(500), cal: MACRO, protein: MACRO, carb: MACRO, fat: MACRO, sugar: MACRO, fiber: MACRO, q: num(100) } },
-  workout_sets: {
-    required: { entry: text(100, 1), at: orNull(time), exercise: text(200, 1), set_no: int(10_000) },
-    optional: { variant: text(80), load: num(10_000), reps: num(100_000) },
-    check: (r) => (typeof r.set_no === 'number' && r.set_no >= 1 && (r.load === undefined || r.reps === undefined) ? 'a set needs load and reps' : null),   // set 0 is the empty head of an entry
-  },
+  workout_entries: { required: { at: orNull(time), exercise: text(200, 1) }, optional: { variant: text(80) } },   // one exercise done on a date; its sets are rows that point at it
+  workout_sets: { required: { entry: text(100, 1), n: int(10_000), load: num(10_000), reps: num(100_000) } },
   sessions: { required: { name: text(200), start: orNull(time), end: orNull(time), minutes: orNull(num(1_440)) } },
   weighins: { required: { at: orNull(time), lb: orNull(num(700, 50)) } },
   sleep: { required: { bed: orNull(time), wake: orNull(time), hours: orNull(num(24)) } },
