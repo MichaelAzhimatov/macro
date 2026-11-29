@@ -37,6 +37,7 @@ export function FoodForm({ old, prefillKey, draft, onSave, onDelete, onClose }: 
       <Field label="Also called" value={v.aliases} onInput={set('aliases')} hint="comma-separated" />
       <Choice options={Object.keys(BASIS)} value={basis} onPick={(o) => setV({ ...v, per: BASIS[o as keyof typeof BASIS] })} />
       {FIELDS.map((f) => <Field key={f} label={`${f} (${basis})`} value={v[f]} onInput={set(f)} inputMode="decimal" />)}
+      {v.per === 'unit' && <Field label="Grams in one item" value={v.unitG} onInput={set('unitG')} hint="optional: lets vitamins be counted" inputMode="decimal" />}
       {v.per === 'g' && <Field label="Grams when named alone" value={v.bare} onInput={set('bare')} hint="optional" inputMode="decimal" />}
       <Choice options={draft ? ['usda', 'label'] : sourceOptions(old)} value={v.source} onPick={(o) => setV({ ...v, source: o as Provenance })} />
       <Button onTap={save}>Save</Button>

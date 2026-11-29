@@ -175,10 +175,29 @@ describe('6.7 vitamins, minerals and the confirmed look-alike survive editing', 
   it('keeps them when saving unchanged', () => {
     expect(ok(fromFood(old), old)).toEqual(old);
   });
-  it('drops them when the basis changes (per gram to per item), because they cannot be converted', () => {
+  it('switching per gram to per item converts micros with the grams per item, and keeps the per-gram look-alike as it is', () => {
+    const f = ok({ ...fromFood(old), per: 'unit', unitG: '50' }, old);
+    expect(f.micros).toEqual({ calcium: 60, b12: 0.25 });   // x 50 g
+    expect(f.unit_g).toBe(50);
+    expect(f.ref).toEqual(old.ref);
+  });
+  it('without grams per item the micros cannot be converted and are dropped; the look-alike stays', () => {
     const f = ok({ ...fromFood(old), per: 'unit' }, old);
     expect(f.micros).toBeUndefined();
-    expect(f.ref).toBeUndefined();
+    expect(f.unit_g).toBeUndefined();
+    expect(f.ref).toEqual(old.ref);
+  });
+  it('switching per item back to per gram divides by the stored grams per item, and drops unit_g', () => {
+    const egg: Food = { key: 'egg', per: 'unit', source: 'label', macros: { cal: 72, protein: 6, carb: 0, fat: 5, sugar: 0, fiber: 0 }, micros: { b12: 0.5 }, unit_g: 50 };
+    const f = ok({ ...fromFood(egg), per: 'g' }, egg);
+    expect(f.micros).toEqual({ b12: 0.01 });
+    expect(f.unit_g).toBeUndefined();
+    expect(ok(fromFood(egg), egg)).toEqual(egg);   // unchanged: identical, grams per item kept
+  });
+  it('rejects a bad grams-per-item, only checked for per-item foods', () => {
+    expect(err({ ...fromFood(old), per: 'unit', unitG: '0' }, old)).toMatch(/Grams per item/);
+    expect(err({ ...fromFood(old), per: 'unit', unitG: 'abc' }, old)).toMatch(/Grams per item/);
+    expect(ok({ ...fromFood(old), per: 'g', unitG: 'abc' }, old).unit_g).toBeUndefined();
   });
   it('a USDA import keeps the micros USDA reported', () => {
     const row: UsdaRow = { fdc_id: 9, name: 'Eggs', brand: null, barcode: null, dataset: 'foundation', category: null, serving_g: null, serving_text: null,
@@ -187,6 +206,14 @@ describe('6.7 vitamins, minerals and the confirmed look-alike survive editing', 
     const r = toFood(d.values, undefined, d.origin);
     if ('error' in r) throw new Error(r.error);
     expect(r.food.micros).toEqual({ iron: 0.0175, vitD: 0.02 });
+    // switched to per item: converted with the grams per item (a serving of 60 g here), or dropped without them
+    const item = toFood({ ...d.values, per: 'unit', unitG: '60' }, undefined, d.origin);
+    if ('error' in item) throw new Error(item.error);
+    expect(item.food.micros).toEqual({ iron: 1.05, vitD: 1.2 });
+    expect(item.food.unit_g).toBe(60);
+    const bare = toFood({ ...d.values, per: 'unit', unitG: '' }, undefined, d.origin);
+    if ('error' in bare) throw new Error(bare.error);
+    expect(bare.food.micros).toBeUndefined();
   });
 });
 

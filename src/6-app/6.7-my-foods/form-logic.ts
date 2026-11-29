@@ -6,12 +6,12 @@ import { validateFoods } from '../../1-nutrition/1.2-food-table';
 const NUMS = ['cal', 'protein', 'carb', 'fat', 'sugar', 'fiber'] as const;
 
 export interface FormValues {
-  key: string; aliases: string; per: 'g' | 'unit'; source: Provenance; bare: string;
+  key: string; aliases: string; per: 'g' | 'unit'; source: Provenance; bare: string; unitG: string;   // unitG: grams in one item (per-item foods)
   cal: string; protein: string; carb: string; fat: string; sugar: string; fiber: string;
 }
 
 export const blankForm = (key = ''): FormValues =>
-  ({ key, aliases: '', per: 'g', source: 'label', bare: '', cal: '', protein: '', carb: '', fat: '', sugar: '', fiber: '' });
+  ({ key, aliases: '', per: 'g', source: 'label', bare: '', unitG: '', cal: '', protein: '', carb: '', fat: '', sugar: '', fiber: '' });
 
 /** "usda" is set only by the USDA import; keep it when editing a food that already has it. */
 export const sourceOptions = (old?: Food): Provenance[] =>
@@ -26,7 +26,7 @@ const clean = (x: number) => String(+x.toFixed(4));
 export function fromFood(f: Food): FormValues {
   const k = f.per === 'g' ? 100 : 1;   // the user types label numbers, stored per gram
   const n = Object.fromEntries(NUMS.map((m) => [m, clean(f.macros[m] * k)])) as Record<(typeof NUMS)[number], string>;
-  return { key: f.key, aliases: (f.aliases ?? []).join(', '), per: f.per, source: f.source, bare: f.bare ? String(f.bare) : '', ...n };
+  return { key: f.key, aliases: (f.aliases ?? []).join(', '), per: f.per, source: f.source, bare: f.bare ? String(f.bare) : '', unitG: f.unit_g ? String(f.unit_g) : '', ...n };
 }
 
 const PLAIN = /^-?(\d+(\.\d*)?|\.\d+)$/;   // plain decimals only: no hex, exponent, plus sign or comma
@@ -36,10 +36,17 @@ const squash = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 /** A USDA search result as an add-food form: per 100 g numbers, nutrients USDA did not report left blank. */
 export function fromUsda(row: UsdaRow): UsdaDraft {
   const { food, missing } = usdaToFood(row, squash(row.name).slice(0, 80));
-  const values = fromFood(food);
+  const values = { ...fromFood(food), unitG: row.serving_g ? String(row.serving_g) : '' };   // a serving's grams, in case it is logged per item
   for (const m of missing) values[m as (typeof NUMS)[number]] = '';
   const barcode = row.barcode && /^\d{6,14}$/.test(row.barcode) ? { barcode: row.barcode } : {};
   return { values, missing, origin: { fdc_id: row.fdc_id, ...barcode, missing, ...(food.micros ? { micros: food.micros } : {}) } };
+}
+
+/** Vitamins and minerals from one basis to the other: per gram to per item needs the item's grams (x), per item to per gram divides by them; without grams they are dropped. */
+function rebase(m: Micros | undefined, from: 'g' | 'unit', to: 'g' | 'unit', unitG: number | undefined): Micros | undefined {
+  if (!m || from === to) return m;
+  if (!unitG) return undefined;
+  return Object.fromEntries(Object.entries(m).map(([k, v]) => [k, six(to === 'unit' ? v * unitG : v / unitG)]));
 }
 
 /** A Food ready to save, or the first problem in plain words (1.2's own checks included). `origin` marks a USDA import. */
@@ -64,12 +71,16 @@ export function toFood(v: FormValues, old?: Food, origin?: UsdaOrigin): { food: 
   const blanks = (origin?.missing ?? []).filter((m) => v[m as (typeof NUMS)[number]]?.trim() === '');
   const note = blanks.length ? `USDA did not report ${blanks.join(', ')} (counted as 0)` : old?.note;
   const ids = origin ?? old;   // a USDA import, or the ids an imported food already carries
-  const basisKept = !old || old.per === v.per;   // vitamins and minerals share the macros' basis: a changed basis cannot carry them over
-  const micros = origin?.micros ?? (basisKept ? old?.micros : undefined);
-  const ref = basisKept ? old?.ref : undefined;
+  const unitText = v.unitG.trim();
+  if (v.per === 'unit' && unitText !== '' && !(PLAIN.test(unitText) && Number(unitText) > 0)) return { error: 'Grams per item must be a number above 0.' };
+  const unitG = v.per === 'unit' && unitText !== '' ? Number(unitText) : undefined;
+  // vitamins and minerals share the macros' basis (a USDA import's are per gram): convert with the grams per item, or drop them
+  const from = origin?.micros ? { m: origin.micros, per: 'g' as const, g: unitG } : { m: old?.micros, per: old?.per ?? v.per, g: old?.unit_g ?? unitG };
+  const micros = rebase(from.m, from.per, v.per, v.per === 'unit' ? unitG : from.g);
+  const ref = old?.ref;   // per gram whatever the basis
   const food: Food = {
     key, per: v.per, macros, source: v.source,
-    ...(micros ? { micros } : {}), ...(ref ? { ref } : {}),
+    ...(unitG ? { unit_g: unitG } : {}), ...(micros ? { micros } : {}), ...(ref ? { ref } : {}),
     ...(bare ? { bare } : {}), ...(aliases.length ? { aliases } : {}), ...(note ? { note } : {}),
     ...(ids?.fdc_id ? { fdc_id: ids.fdc_id } : {}), ...(ids?.barcode ? { barcode: ids.barcode } : {}),
   };
