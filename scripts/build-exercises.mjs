@@ -5,7 +5,7 @@
 //           public domain. Anyone is free to copy, modify, publish, use, compile, sell, or distribute this software..."
 // Usage:    node scripts/build-exercises.mjs [path/to/exercises.json]   (no path: fetches the raw GitHub URL)
 import { readFileSync, writeFileSync } from 'node:fs';
-import { JOINT_PATTERNS, LEVEL, NO_RACK, NO_SPINE, RACK, STAPLES } from './exercise-tags.mjs';
+import { JOINT_PATTERNS, LEVEL, NO_RACK, NO_SPINE, RACK, STAPLES, SUPPORTED } from './exercise-tags.mjs';
 
 const URL_RAW = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json';
 const OUT = new URL('../src/2-training/2.1-exercise-library/exercises.json', import.meta.url);
@@ -80,13 +80,17 @@ const kind = (x) =>
 /** Safety tags: the staples by hand, the rest derived; what cannot be told stays out (unknown). */
 function tags(x) {
   const staple = STAPLES[x.name];
-  const matched = JOINT_PATTERNS.filter(([joint, re]) => re.test(x.name) && !(joint === 'spine-load' && NO_SPINE.has(x.equipment))).map(([joint]) => joint);
+  const supported = NO_SPINE.has(x.equipment) && SUPPORTED.test(x.name);
+  const matched = JOINT_PATTERNS.filter(([joint, re]) => re.test(x.name) && !(joint === 'spine-load' && supported)).map(([joint]) => joint);
   const rack = RACK.test(x.name) && x.equipment === 'barbell' ? true : NO_RACK.has(x.equipment) ? false : undefined;
   const joints = staple ? staple[0] : matched.length ? matched : undefined;
   const level = staple ? staple[1] : LEVEL[x.level];
   const needsRack = staple ? staple[2] : rack;
   const compound = x.mechanic === 'compound' ? true : x.mechanic === 'isolation' ? false : undefined;
-  return { ...(joints && { joints }), ...(level && { level }), ...(compound !== undefined && { compound }), ...(needsRack !== undefined && { rack: needsRack }), ...(staple?.[3] && { swap: staple[3] }) };
+  return {
+    ...(joints && { joints }), ...(level && { level }), ...(compound !== undefined && { compound }), ...(needsRack !== undefined && { rack: needsRack }),
+    ...(staple && { pattern: staple[3], tagSource: 'hand' }), ...(staple?.[4] && { swap: staple[4] }), ...(!staple && joints && { tagSource: 'derived' }),
+  };
 }
 const rows = raw.filter((x) => KEEP.includes(x.category) && !DROP.has(x.name)).map((x) => ({
   id: x.id, name: x.name, aliases: ALIASES[x.name] ?? [],

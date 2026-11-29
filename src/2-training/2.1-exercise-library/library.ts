@@ -6,7 +6,9 @@ import { bagKey, looseKey, norm, words } from './words';
 export type Kind = 'weight' | 'bodyweight' | 'assisted' | 'timed';
 
 /** The joints a lift can stress, for the safety rules. */
-export type Joint = 'spine-load' | 'shoulder-overhead' | 'knee' | 'elbow' | 'wrist';
+export type Joint = 'spine-load' | 'shoulder-overhead' | 'shoulder' | 'knee' | 'hip' | 'ankle' | 'elbow' | 'wrist' | 'neck';
+/** The movement, for finding a stand-in that does the same job. */
+export type Pattern = 'squat' | 'hinge' | 'lunge' | 'h-push' | 'v-push' | 'h-pull' | 'v-pull' | 'curl' | 'tri-ext' | 'leg-curl' | 'leg-ext' | 'calf' | 'core' | 'carry' | 'cardio' | 'raise' | 'shrug' | 'hip-ext' | 'abduct';
 
 export interface ExerciseInfo {
   id: string;
@@ -22,6 +24,8 @@ export interface ExerciseInfo {
   compound?: boolean;     // false = isolation
   rack?: boolean;         // needs a rack or a spotter
   swap?: string;          // name of a safer exercise with the same job
+  pattern?: Pattern;      // hand-tagged exercises only
+  tagSource?: 'hand' | 'derived';   // only hand tags can certify an exercise as safe
 }
 
 /** A logged name resolved: `exact` is safe to prefill from; `suggested` needs the user to confirm it once. */
