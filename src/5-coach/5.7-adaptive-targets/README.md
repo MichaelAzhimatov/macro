@@ -1,0 +1,3 @@
+Adaptive targets: estimates real energy use from logged intake and the weight trend, and suggests this week's calorie target for the goal. Numbers only, no AI.
+In: days, today, a window (default 21); then the estimate, current Targets and the 5.2 intake (goal, rate kg/week, sex). Out: `estimateExpenditure` → { kcal, intake, lbPerWeek, days, weighIns, leftOut, confidence, noisy, lines }; `weeklyAdjustment` → { targets, change, reason, error? }.
+Needs ≥ 14 logged days and ≥ 5 weigh-ins; half-logged days (< 50 % of the median) are left out and counted; weight is the last half of the window against the first (3.1), 3,500 kcal per lb. Changes are capped at ±150 kcal a week; 5.2's floor and lose refusal apply; protein and fat stay, carbs take the rest.
