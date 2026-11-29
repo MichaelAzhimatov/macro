@@ -2,9 +2,10 @@
 import type { MicroKey } from '../../0-core/0.1-data-model/index';
 import type { LabResult } from '../../3-progress/3.5-health/index';
 
-/** Which lab tests measure which nutrient. Other tests the user adds are listed elsewhere but never mapped or interpreted. */
-const LAB_TESTS: { nutrient: MicroKey; match: RegExp }[] = [
-  { nutrient: 'vitD', match: /vitamin\s*d|25[-\s]?(oh|hydroxy)/i },
+/** Which lab tests measure which nutrient, by their usual spellings. Only these three are mapped; any other test the user adds (serum iron, transferrin, folate ...)
+ *  is listed but never mapped or interpreted. "Vitamin D binding protein" is not a vitamin D level. */
+const LAB_TESTS: { nutrient: MicroKey; match: RegExp; not?: RegExp }[] = [
+  { nutrient: 'vitD', match: /vitamin\s*d|\bvit\.?\s*d\b|25\s*[-\s]?\(?\s*oh\s*\)?\s*[-\s]?d?|25[-\s]?hydroxy|calcidiol/i, not: /binding/i },
   { nutrient: 'iron', match: /ferritin/i },
   { nutrient: 'b12', match: /b[-\s]?12|cobalamin/i },
 ];
@@ -29,7 +30,7 @@ export function labsByNutrient(labs: LabResult[], today: string): Partial<Record
   const cutoff = monthsBefore(today, 6);
   const out: Partial<Record<MicroKey, LabInfo>> = {};
   for (const l of [...labs].filter((x) => x.date <= today).sort((a, b) => b.date.localeCompare(a.date))) {
-    const hit = LAB_TESTS.find((t) => t.match.test(l.test));
+    const hit = LAB_TESTS.find((t) => t.match.test(l.test) && !t.not?.test(l.test));
     if (!hit || out[hit.nutrient]) continue;
     const fresh = l.date >= cutoff;
     out[hit.nutrient] = { text: `${l.value} ${l.unit}`, date: shortDate(l.date, !fresh), fresh };

@@ -45,6 +45,17 @@ describe('1.8 blood tests', () => {
     expect(row(r, 'b12').lab?.text).toBe('400 pg/mL');   // the newer B12 result, not the old cobalamin one
     expect(r.filter((x) => x.lab).length).toBe(2);   // iron and b12 only: TSH is not mapped, and the old cobalamin result is the same nutrient
   });
+  it('knows the usual spellings of a vitamin D test', () => {
+    for (const test of ['25(OH)D', '25-OH-D', '25 OH vitamin D', 'Vit D', 'Vit. D 25-OH', 'Calcidiol', '25-hydroxy vitamin D', 'Vitamin D, 25-Hydroxy', 'VITAMIN D3']) {
+      expect(labsByNutrient([lab({ test })], TODAY).vitD?.text, test).toBe('18 ng/mL');
+    }
+  });
+  it('does not take vitamin D binding protein, or unrelated tests, for a vitamin D level', () => {
+    for (const test of ['Vitamin D binding protein', 'Vitamin D-binding globulin', 'TSH', 'Serum iron', 'Transferrin saturation', 'Folate', 'Vitamin C']) {
+      expect(labsByNutrient([lab({ test })], TODAY).vitD, test).toBeUndefined();
+    }
+    expect(labsByNutrient([lab({ test: 'Serum iron' }), lab({ id: 'f', test: 'Folate' })], TODAY)).toEqual({});   // only ferritin maps to iron; folate is not mapped
+  });
   it('does not touch a nutrient with no test', () => {
     expect(row(rows([lab()]), 'zinc')).not.toHaveProperty('lab');
     expect(row(rows([lab()]), 'zinc').verdict).toBe('cant-tell');
