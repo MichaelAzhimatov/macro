@@ -1,6 +1,6 @@
 // 6.8 section-screens — tests for the view-models (components are thin; no DOM test, no jsdom dependency)
 import { describe, it, expect } from 'vitest';
-import { reviewView, healthView, progressView } from './index';
+import { reviewView, progressView } from './index';
 import { emptyDay } from '../../0-core/0.1-data-model/index';
 import type { Day } from '../../0-core/0.1-data-model/index';
 
@@ -25,26 +25,6 @@ describe('reviewView', () => {
     const v = reviewView([]);
     expect(v.empty).toBe('No review yet — your coach writes these during the 14-day review.');
     expect(v.rows).toEqual([]);
-  });
-});
-
-describe('healthView', () => {
-  const e = (id: string, o: object) => ({ id, kind: 'injury' as const, title: id, status: 'active' as const, start: '2030-01-01', notes: '', ...o });
-  it('active first (newest start first), then the rest, with date ranges', () => {
-    const v = healthView([
-      e('old', { status: 'closed', end: '2030-01-09', start: '2030-01-03' }),
-      e('a1', { start: '2030-01-02' }),
-      e('a2', { start: '2030-01-10', notes: 'ice' }),
-      e('future', { start: '2030-03-01' }),
-    ], TODAY);
-    expect(v.active.map((r) => r.id)).toEqual(['a2', 'a1']);
-    expect(v.closed.map((r) => r.id)).toEqual(['future', 'old']);
-    expect(v.active[0]).toMatchObject({ dates: '2030-01-10 → now', notes: 'ice', kind: 'injury' });
-    expect(v.closed[1]?.dates).toBe('2030-01-03 → 2030-01-09');
-    expect(v.empty).toBeNull();
-  });
-  it('empty state', () => {
-    expect(healthView([], TODAY).empty).toBe('No health entries yet — your coach adds injuries, illnesses and protocols here.');
   });
 });
 

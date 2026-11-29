@@ -8,7 +8,8 @@ import { LogBox } from './6-app/6.2-log-box/index';
 import { HomePage } from './6-app/6.3-home-page/index';
 import { TwoPages } from './6-app/6.1-two-page-swipe/index';
 import { TodayScreen } from './6-app/6.6-today-screen/index';
-import { HealthScreen, ProgressScreen, ReviewScreen } from './6-app/6.8-section-screens/index';
+import { ProgressScreen, ReviewScreen } from './6-app/6.8-section-screens/index';
+import { HealthScreen } from './6-app/6.15-health-screen/index';
 import { PlanScreen } from './6-app/6.11-routine-editor/index';
 import { MyFoods } from './6-app/6.7-my-foods/index';
 import { Onboarding } from './6-app/6.9-onboarding/index';
@@ -80,7 +81,7 @@ function Home() {
       )}
       {view === 'settings' && <SettingsScreen snapshot={s} app={app} onChange={change} onTargets={() => setView('targets')} onBack={back} sync={{ sync, store, backend: localStorage }} />}
       {view === 'review' && <ReviewScreen items={s.review} onBack={back} />}
-      {view === 'health' && <HealthScreen entries={s.health} today={s.today} onBack={back} />}
+      {view === 'health' && <HealthScreen snapshot={s} app={app} onChange={change} onBack={back} />}
       {view === 'progress' && <ProgressScreen days={s.days} actions={s.actions} today={s.today} targets={s.targets} lib={s.lib} routines={s.routines} onBack={back} />}
       {view === 'plan' && <PlanScreen routines={s.routines} lib={s.lib} onBack={back} />}
       {view === 'cover' && (
