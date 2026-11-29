@@ -49,7 +49,7 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 6.6 | today-screen | App | 1.3, 6.0, 6.5 | done | B |
 | 6.7 | my-foods | App | 1.2, 6.0, 6.5 | done | A |
 | 6.9 | onboarding | App | 5.2, 6.0, 6.5 | done | A |
-| 6.4 | workout-page | App | 2.1, 2.2, 2.3, 2.4, 6.0, 6.5, 6.11, 6.13 | done | B |
+| 6.4 | workout-page | App | 2.1, 2.2, 2.3, 2.4, 3.2, 6.0, 6.5, 6.11, 6.13 | done | B |
 | 6.10 | day-detail | App | 1.3, 6.0 | done | B |
 | 6.11 | routine-editor | App | 2.1, 2.2, 6.0 | done | A |
 | 6.12 | settings-data | App | 0.3, 2.1, 2.2, 6.0, 6.5, 6.14 | done | B |
