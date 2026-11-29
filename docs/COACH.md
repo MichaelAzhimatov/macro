@@ -109,6 +109,6 @@ long planning chats count against the free plan's usage limits.
 
 1. 5.4 safety rules + exercise data (risk tags, swaps) — first, everything leans on it.
 2. 4.5 nutrient columns + DRI table, 1.8 gap report.
-3. 5.3 plan builder (options) → 6.15 plan screen (pick an option, see why).
+3. 5.3 plan builder (options) → 6.16 plan screen (pick an option, see why).
 4. 5.5 food day plan.
 5. 5.6 connector coach tools.
