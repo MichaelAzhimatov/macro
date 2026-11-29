@@ -18,4 +18,12 @@ describe('plan store', () => {
     backend.setItem('macro.v1.plan', JSON.stringify([{ ...plan, schedule: { someday: ['a'] } }]));
     expect(loadPlan(localStore(backend))).toBeNull();
   });
+  it('keeps the experience the plan was built with, when given', () => {
+    const store = localStore(memoryBackend());
+    savePlan(store, { ...plan, experience: 'years' });
+    expect(loadPlan(store)?.experience).toBe('years');
+    const backend = memoryBackend();
+    backend.setItem('macro.v1.plan', JSON.stringify([{ ...plan, experience: 'lots' }]));
+    expect(loadPlan(localStore(backend))).toBeNull();
+  });
 });

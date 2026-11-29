@@ -85,7 +85,7 @@ export const optionCards = (r: PlanResult, lib: Lib): { cards: OptionCard[]; mes
 type Save = (draft: { name: string; exercises: PlanOption['routines'][number]['exercises'] }) => { error: string | null; id?: string };
 
 /** Check all routines, then save each as new (existing ones stay) and point the schedule at the saved ids. */
-export function adoptPlan(o: PlanOption, save: Save, now: string): { plan?: Plan; error?: string } {
+export function adoptPlan(o: PlanOption, save: Save, now: string, experience?: Plan['experience']): { plan?: Plan; error?: string } {
   const checked = validateRoutines(o.routines);
   if (checked.errors.length) return { error: checked.errors[0]! };
   const ids = new Map<string, string>(), saved: string[] = [];
@@ -95,7 +95,7 @@ export function adoptPlan(o: PlanOption, save: Save, now: string): { plan?: Plan
     ids.set(r.id, s.id); saved.push(r.name);
   }
   const schedule = Object.fromEntries(Object.entries(o.schedule).map(([d, list]) => [d, list!.map((id) => ids.get(id) ?? id)])) as Partial<Record<Weekday, string[]>>;
-  return { plan: { id: 'plan', optionId: o.id, title: o.title, schedule, createdAt: now } };
+  return { plan: { id: 'plan', optionId: o.id, title: o.title, schedule, createdAt: now, ...(experience && { experience }) } };
 }
 
 /** The Home Plan card line: title and weekdays, or a nudge to rebuild once one of its routines is gone. */

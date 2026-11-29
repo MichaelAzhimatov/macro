@@ -88,7 +88,7 @@ export function BuildPlanScreen({ entries, today, lib, saveRoutine, onUsed, onBa
     setError(''); setResult(planOptions(p.intake, profileFrom(p.intake, limits.lines, answers), lib));
   };
   const use = (o: PlanOption) => {
-    const r = adoptPlan(o, saveRoutine, new Date().toISOString());
+    const r = adoptPlan(o, saveRoutine, new Date().toISOString(), parseIntake(form).intake?.experience);
     if (!r.plan) return setError(r.error!);
     setError(''); setUsed(o.title); onUsed(r.plan);
   };

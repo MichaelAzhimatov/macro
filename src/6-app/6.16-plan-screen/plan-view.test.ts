@@ -106,6 +106,10 @@ describe('adoptPlan', () => {
     expect(r.plan).toEqual({ id: 'plan', optionId: 'three-day', title: '3-day full body', createdAt: '2026-11-29T10:00:00Z',
       schedule: { mon: ['new-1'], wed: ['new-2'], fri: ['new-1'] } });
   });
+  it('stores the experience it was built with', () => {
+    expect(adoptPlan(option, saver().save, 'now', 'new').plan?.experience).toBe('new');
+    expect(adoptPlan(option, saver().save, 'now').plan).not.toHaveProperty('experience');
+  });
   it('checks every routine before saving any', () => {
     const s = saver();
     const bad = { ...option, routines: [option.routines[0]!, { id: 'x', name: 'Empty', exercises: [] }] };
