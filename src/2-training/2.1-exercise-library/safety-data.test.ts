@@ -100,4 +100,20 @@ describe('2.1 safety data', () => {
     for (const n of ['Smith Machine Squat', 'Hack Squat', 'Smith Machine Stiff-Legged Deadlift', 'Smith Machine Bent Over Row']) expect(joints(n), n).toContain('spine-load');
     for (const n of ['Leg Extensions', 'Seated Leg Curl', 'Machine Shoulder (Military) Press', 'Machine Triceps Extension']) expect(joints(n), n).not.toContain('spine-load');
   });
+
+  it('tags Turkish get-ups, thrusters, standing and dumbbell presses, and bent-over reverse flyes', () => {
+    const joints = (name: string) => BUNDLED.find((e) => e.name === name)!.joints!;
+    for (const n of ['Kettlebell Turkish Get-Up (Lunge style)', 'Kettlebell Turkish Get-Up (Squat style)']) {
+      expect(joints(n), n).toEqual(expect.arrayContaining(['shoulder', 'shoulder-overhead', 'spine-load', 'hip', 'knee']));
+    }
+    expect(joints('Kettlebell Thruster')).toEqual(expect.arrayContaining(['knee', 'hip', 'spine-load', 'shoulder-overhead', 'shoulder']));
+    for (const n of ['Standing Dumbbell Press', 'Seated Dumbbell Press', 'Kettlebell Seated Press', 'Alternating Kettlebell Press', 'Standing Alternating Dumbbell Press']) {
+      expect(joints(n), n).toContain('shoulder-overhead');
+    }
+    for (const n of ['Dumbbell Bench Press', 'Incline Dumbbell Press', 'Dumbbell Floor Press', 'Decline Dumbbell Bench Press', 'One-Arm Kettlebell Floor Press', 'Standing Cable Chest Press']) {
+      expect(joints(n), n).not.toContain('shoulder-overhead');
+    }
+    for (const n of ['Reverse Flyes', 'Reverse Flyes With External Rotation']) expect(joints(n), n).toEqual(expect.arrayContaining(['spine-load', 'hip']));
+    expect(joints('Reverse Machine Flyes')).not.toContain('spine-load');
+  });
 });

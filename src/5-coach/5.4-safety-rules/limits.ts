@@ -13,7 +13,7 @@ const JOINT_WORDS: [Joint[], RegExp][] = [
   [['ankle'], /ankle|achilles|plantar|calf/i],
   [['neck'], /\bneck\b|cervical|whiplash/i],
 ];
-const RED_FLAGS = /chest pain|pregnan|surgery|post-?op|doctor|heart|cardiac|faint/i;
+const RED_FLAGS = /chest pain|pregnan|surgery|post-?op|replacement|reconstruction|fracture|doctor|heart|cardiac|faint/i;
 
 /**
  * Never silently: each result says which entry it came from ("knee, from 'Knee pain'") so the app can ask "correct?".
