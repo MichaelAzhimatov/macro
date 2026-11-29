@@ -151,3 +151,21 @@ describe('damage is not forgotten', () => {
     expect(s.damaged()).toEqual(['targets']);
   });
 });
+
+describe('odd shapes and damaged keys', () => {
+  it('a null exercise or a null set is cleaned, not thrown on', () => {
+    const s = localStore(memoryBackend());
+    const odd = (training: unknown) => ({ ...emptyDay('2030-01-03'), training } as unknown as Day);
+    expect(() => s.saveDay(odd([null, 7, { exercise: 'row', sets: null }, { exercise: 'squat', sets: [null, [50, 5]] }]))).not.toThrow();
+    expect(() => s.saveDay(odd('nope'))).not.toThrow();   // a training that is no list is treated as empty
+    expect(s.loadDays().length).toBeGreaterThan(0);
+  });
+  it('kept() lists a damaged table-day still in place, not only the copies', () => {
+    const b = memoryBackend();
+    b.setItem('macro.v2.meals.2030-01-04', '{broken');
+    b.setItem('macro.v2.notes.2030-01-04', JSON.stringify([]));
+    const s = localStore(b);
+    expect(s.kept(['days'])).toEqual({ 'v2.meals.2030-01-04': '{broken' });
+    expect(s.kept(['review'])).toEqual({});
+  });
+});

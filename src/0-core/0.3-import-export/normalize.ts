@@ -101,7 +101,7 @@ export function normalizeDay(raw: unknown, warn: Warn = () => {}): Day {
   day.deleted = [...dead].sort();
   const alive = <T extends { id?: string }>(xs: T[]) => xs.filter((x) => !dead.has(x.id!));
   day.meals = alive(entries(raw.meals, w, 'meals').map(({ item, i }) => meal(item, w, `meals[${i}]`, `${day.date}|${i}`)));
-  day.training = alive(entries(raw.training, w, 'training').map(({ item, i }) => exercise(item, w, `training[${i}]`, `${day.date}|${i}`)));
+  day.training = alive(entries(Array.isArray(raw.training) || raw.training == null ? raw.training : (w(`training ${JSON.stringify(raw.training)} is not a list, treated as empty`), []), w, 'training').map(({ item, i }) => exercise(item, w, `training[${i}]`, `${day.date}|${i}`)));
   const rv = isObj(raw.revs) ? raw.revs : {};
   for (const g of Object.keys(day.revs) as (keyof Day['revs'])[]) day.revs[g] = rev(rv[g]);
   day.session = session(raw.session, w);

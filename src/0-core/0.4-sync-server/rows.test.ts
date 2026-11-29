@@ -150,3 +150,11 @@ it('has SQL for every row table 0.2 knows, so a table added later cannot be forg
     expect(sql, t).toContain(`create index if not exists ${t}_seq on ${t} (user, seq)`);
   }
 });
+
+it('caps a page in UTF-8 bytes, not characters', async () => {
+  await putRows(db, 'meals', ['a', 'b', 'c'].map((id) => meal(id, 1, { name: 'é'.repeat(100) })));
+  const len = JSON.stringify((await rowsSince(db, 'meals', 0, 100)).rows[0]).length;   // characters; the bytes are 100 more
+  const page = await rowsSince(db, 'meals', 0, 100, 2 * len + 50);
+  expect(page.rows).toHaveLength(1);
+  expect(page.more).toBe(true);
+});

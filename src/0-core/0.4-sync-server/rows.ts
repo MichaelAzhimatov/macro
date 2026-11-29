@@ -63,13 +63,14 @@ export async function putRows(db: Db, table: Table, rows: Row[]): Promise<{ seq:
   return { seq: (await db.all<{ seq: number }>('select seq from counters where user = ?', [USER]))[0]?.seq ?? 0, rejected };
 }
 
-/** Changes after `since`, oldest first, one page of at most `limit` rows and about `maxBytes` of row data (never fewer than one row). `seq` is where to continue:
+/** Changes after `since`, oldest first, one page of at most `limit` rows and at most `maxBytes` UTF-8 bytes of row data (beyond the first row) (never fewer than one row). `seq` is where to continue:
  *  the page's last number, or the current position when it is the end. */
 export async function rowsSince(db: Db, table: Table, since: number, limit: number, maxBytes = 1_000_000): Promise<{ rows: Row[]; seq: number; more: boolean }> {
   const top = (await db.all<{ seq: number }>('select seq from counters where user = ?', [USER]))[0]?.seq ?? 0;   // read first: everything up to it is committed
   const got = await db.all<{ data: string; seq: number }>(`select data, seq from ${table} where user = ? and seq > ? and seq <= ? order by seq limit ?`, [USER, since, top, limit + 1]);
+  const bytes = (s: string) => new TextEncoder().encode(s).length;
   let size = 0, n = 0;
-  while (n < Math.min(got.length, limit) && (n === 0 || size + got[n]!.data.length <= maxBytes)) size += got[n++]!.data.length;
+  while (n < Math.min(got.length, limit) && (n === 0 || size + bytes(got[n]!.data) <= maxBytes)) size += bytes(got[n++]!.data);
   const more = got.length > n;
   return { rows: got.slice(0, n).map((r) => parse(r.data)), seq: more ? got[n - 1]!.seq : top, more };
 }
