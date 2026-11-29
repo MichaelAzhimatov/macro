@@ -125,3 +125,24 @@ export const Badge = ({ text, tone }: { text: string; tone: 'good' | 'low' | 'hi
 export const Viewfinder = ({ videoRef }: { videoRef: { current: HTMLVideoElement | null } }) => (
   <video class="viewfinder" ref={videoRef as never} muted playsInline autoplay aria-label="Camera view for scanning" />
 );
+
+/** A compact data table. `numeric` lists column indexes set in the number font, right-aligned; `scroll` lets a wide table slide sideways. */
+export const Table = ({ head, rows, foot, numeric = [], scroll }: {
+  head: string[]; rows: ComponentChildren[][]; foot?: ComponentChildren[]; numeric?: number[]; scroll?: boolean;
+}) => {
+  const line = (cells: ComponentChildren[], th?: boolean) => (
+    <tr>{cells.map((c, i) => {
+      const cls = numeric.includes(i) ? 'num r' : undefined;
+      return th ? <th key={i} class={cls}>{c}</th> : <td key={i} class={cls}>{c}</td>;
+    })}</tr>
+  );
+  return (
+    <div class={scroll ? 'tbl-wrap scroll' : 'tbl-wrap'}>
+      <table class="tbl">
+        <thead>{line(head, true)}</thead>
+        <tbody>{rows.map((r) => line(r))}</tbody>
+        {foot && <tfoot>{line(foot)}</tfoot>}
+      </table>
+    </div>
+  );
+};
