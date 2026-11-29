@@ -13,6 +13,8 @@ import { HealthScreen } from './6-app/6.15-health-screen/index';
 import { PlanScreen } from './6-app/6.11-routine-editor/index';
 import { BuildPlanScreen, homeLine, loadPlan, savePlan } from './6-app/6.16-plan-screen/index';
 import { FoodScreen, loadFoodPrefs, saveFoodPrefs } from './6-app/6.17-food-coach/index';
+import { MuscleMap, muscleView, plannedMuscleSets, weeklyMuscleSets } from './6-app/6.18-muscle-map/index';
+import { setRows } from './3-progress/3.7-workout-sets/index';
 import { MyFoods } from './6-app/6.7-my-foods/index';
 import { Onboarding } from './6-app/6.9-onboarding/index';
 import { RestTimer } from './2-training/2.4-rest-timer/index';
@@ -87,8 +89,12 @@ function Home() {
       {view === 'settings' && <SettingsScreen snapshot={s} app={app} onChange={change} onTargets={() => setView('targets')} onBack={back} sync={{ sync, store, backend: localStorage }} backend={localStorage} />}
       {view === 'review' && <ReviewScreen items={s.review} onBack={back} />}
       {view === 'health' && <HealthScreen snapshot={s} app={app} onChange={change} onBack={back} />}
-      {view === 'progress' && <ProgressScreen days={s.days} actions={s.actions} today={s.today} targets={s.targets} lib={s.lib} routines={s.routines} onBack={back} />}
-      {view === 'plan' && <PlanScreen routines={s.routines} lib={s.lib} onBack={back} onBuild={() => setView('build')} onFood={() => setView('food')} />}
+      {view === 'progress' && <ProgressScreen days={s.days} actions={s.actions} today={s.today} targets={s.targets} lib={s.lib} routines={s.routines} onBack={back}>
+        {(() => { const w = weeklyMuscleSets(setRows(s.days, s.lib).rows, s.lib, s.today); return <MuscleMap title="Sets per muscle this week" view={muscleView(w.thisWeek, w.lastWeek, plan?.experience)} />; })()}
+      </ProgressScreen>}
+      {view === 'plan' && <PlanScreen routines={s.routines} lib={s.lib} onBack={back} onBuild={() => setView('build')} onFood={() => setView('food')}>
+        {plan && <MuscleMap title={`Planned sets per muscle: ${plan.title}`} view={muscleView(plannedMuscleSets(plan.schedule, s.routines, s.lib), null, plan.experience, 'planned a week')} />}
+      </PlanScreen>}
       {view === 'food' && <FoodScreen snapshot={s} prefs={foodPrefs} onPrefs={(p) => { saveFoodPrefs(store, p); setFoodPrefs(p); }} onBack={() => setView('plan')}
         onLog={(m) => { const saved = app.logMeal(m); refreshAll(); if (saved !== false) sync.schedule(); return saved; }}
         onApply={(t) => { app.saveTargets(t, s.profile ?? undefined); change(); }} onTargets={() => setView('targets')} />}
