@@ -9,6 +9,9 @@ import { JOINT_PATTERNS, LEVEL, ISOLATION, NEEDS_BAR, NO_RACK, NOTES, NO_SPINE, 
 
 const URL_RAW = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json';
 const OUT = new URL('../src/2-training/2.1-exercise-library/exercises.json', import.meta.url);
+const OUT_STEPS = new URL('../src/2-training/2.1-exercise-library/instructions.json', import.meta.url);   // lazy-loaded: not in the main bundle
+// Boilerplate last steps that say nothing about the exercise.
+const FILLER = /^(repeat|perform)\b.*\b(recommended|desired|prescribed)\b.*\.?$/i;
 // Same name as another entry once case, punctuation and plurals are ignored: keep one.
 const DROP = new Set(['Squats - With Bands']);
 const KEEP = ['strength', 'powerlifting', 'olympic weightlifting'];
@@ -102,4 +105,7 @@ const missing = [...Object.keys(ALIASES), ...Object.keys(STAPLES)].filter((n) =>
 if (missing.length) throw new Error(`alias targets not in the dataset: ${missing.join(' | ')}`);
 rows.sort((a, b) => a.name.localeCompare(b.name));
 writeFileSync(OUT, JSON.stringify(rows.map(({ aliases, ...r }) => (aliases.length ? { ...r, aliases } : r))) + '\n');
-console.log(`${rows.length} exercises written`);
+const byId = new Map(raw.map((x) => [x.id, x]));
+const steps = Object.fromEntries(rows.map((r) => [r.id, (byId.get(r.id).instructions ?? []).map((t) => t.trim()).filter((t) => t && !FILLER.test(t))]).filter(([, s]) => s.length));
+writeFileSync(OUT_STEPS, JSON.stringify(steps) + '\n');
+console.log(`${rows.length} exercises written, ${Object.keys(steps).length} with instructions`);

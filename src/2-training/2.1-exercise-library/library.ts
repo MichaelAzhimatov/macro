@@ -106,8 +106,8 @@ function rank(e: ExerciseInfo, q: string, qw: string[]): number {
   return all([...near, ...e.secondary.flatMap(words)]) ? 4 : 9;
 }
 
-/** Best matches first: by rank, then shorter name, then alphabetical. Same query, same answer. */
-export function searchExercises(lib: Library, query: string, limit = 20): ExerciseInfo[] {
+/** Best matches first: the user's favourites, then by rank, shorter name, alphabetical. Same query, same answer. */
+export function searchExercises(lib: Library, query: string, limit = 20, favourites: ReadonlySet<string> = new Set()): ExerciseInfo[] {
   const q = norm(query);
   if (!q) return [];
   const qw = q.split(' ');
@@ -115,7 +115,7 @@ export function searchExercises(lib: Library, query: string, limit = 20): Exerci
     .map((e) => ({ e, r: rank(e, q, qw) }))
     .filter((x) => x.r < 9)
     .map((x) => ({ ...x, r: x.r >= 1 && x.r <= 2 && x.e.aliases?.length && qw.every((w) => words(x.e.name).includes(w)) ? 0.5 : x.r }))   // a staple (it has aliases) goes first when the query words are whole words of its name: "leg" is Leg Press, not Stiff-Legged
-    .sort((a, b) => a.r - b.r || a.e.name.length - b.e.name.length || a.e.name.localeCompare(b.e.name))
+    .sort((a, b) => +favourites.has(b.e.id) - +favourites.has(a.e.id) || a.r - b.r || a.e.name.length - b.e.name.length || a.e.name.localeCompare(b.e.name))
     .slice(0, limit)
     .map((x) => x.e);
 }

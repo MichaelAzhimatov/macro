@@ -3,3 +3,4 @@ export { BUNDLED, JOINTS, groupsOf, makeLibrary, searchExercises } from './libra
 export type { ExerciseInfo, Group, Joint, Kind, Library, Pattern, Resolved } from './library';
 export { resolveExercise, resolveWithVariant } from './resolve';
 export { norm } from './words';
+export { instructionsFor } from './instructions';
