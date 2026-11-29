@@ -42,7 +42,7 @@ function entries(v: unknown, warn: Warn, path: string): { item: Obj; i: number }
 
 const rev = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0);
 /** The id a meal or exercise already has, else one made from where it sits, so re-imports give the same ids. */
-const idOf = (v: unknown, prefix: string, seed: string): string => (typeof v === 'string' && v ? v : prefix + hash(seed));
+const idOf = (v: unknown, prefix: string, seed: string): string => (typeof v === 'string' && v && v.length <= 100 ? v : prefix + hash(seed));
 
 function meal(m: Obj, warn: Warn, p: string, seed: string): Meal {
   const mac = (k: string) => {
@@ -62,15 +62,17 @@ function meal(m: Obj, warn: Warn, p: string, seed: string): Meal {
 function exercise(e: Obj, warn: Warn, p: string, seed: string): Exercise {
   const sets: SetEntry[] = [];
   const raw = e.sets;
+  const id = idOf(e.id, 'x', `${seed}|${timeField(e.at, () => {}, '')}|${text(e.exercise, () => {}, '')}`);
   if (raw !== undefined && raw !== null && !Array.isArray(raw)) warn(`${p}.sets is not a list, dropped`);
   (Array.isArray(raw) ? raw : []).forEach((s, i) => {
     const [w, r] = Array.isArray(s) ? [Number(s[0]), Number(s[1])] : [NaN, NaN];
-    if (Number.isFinite(w) && Number.isFinite(r) && s[0] !== null && s[1] !== null) sets.push([w, r]);
+    // a set without an id gets one made from where it sits, once: an import gives the same ids every time (the app gives new sets fresh ids before this)
+    if (Number.isFinite(w) && Number.isFinite(r) && s[0] !== null && s[1] !== null) sets.push([w, r, typeof s[2] === 'string' && s[2] && s[2].length <= 100 ? s[2] : `s${hash(`${seed}|${id}|${i}`)}`]);
     else if (s !== null) warn(`${p}.sets[${i}] ${JSON.stringify(s)} is not [weight, reps], dropped`);
   });
   const at = timeField(e.at, warn, `${p}.at`), name = text(e.exercise, warn, `${p}.exercise`, true);
   const variant = text(e.variant, warn, `${p}.variant`).trim();
-  return { id: idOf(e.id, 'x', `${seed}|${at}|${name}`), rev: rev(e.rev), at, exercise: name, ...(variant ? { variant } : {}), sets };
+  return { id, rev: rev(e.rev), at, exercise: name, ...(variant ? { variant } : {}), sets };
 }
 
 function session(s: unknown, warn: Warn): Session | null {

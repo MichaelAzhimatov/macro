@@ -5,7 +5,7 @@ import { TABLES, mergeRows, rowsReader, type Row, type Table } from './rows';
 import type { Rows } from './day-view';
 
 const key = (t: Table, date: string) => `macro.v2.${t}.${date}`;
-const KEY_RE = /^macro\.v2\.(meals|workout_sets|sessions|weighins|sleep|body|notes)\.(\d{4}-\d{2}-\d{2})$/;
+const KEY_RE = /^macro\.v2\.(meals|workout_entries|workout_sets|sessions|weighins|sleep|body|notes)\.(\d{4}-\d{2}-\d{2})$/;
 
 export function rowStore(backend: Backend, io: Io) {
   /** Rows that could not be written because storage was full: they stay visible from memory until a later start moves them. */

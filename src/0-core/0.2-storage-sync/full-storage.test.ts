@@ -54,6 +54,28 @@ describe('migration when storage is full', () => {
   });
 });
 
+describe('migrating a day that was waiting to sync, on a full phone', () => {
+  it('keeps the old day mark until the row marks are written, in one step', () => {
+    const raw = memoryBackend();
+    raw.setItem('macro.v1.day.2030-01-01', JSON.stringify(day('2030-01-01', ['a'])));
+    raw.setItem('macro.v1.dirty', JSON.stringify({ n: 1, init: true, dirty: { 'day:2030-01-01': 1 }, seen: {} }));
+    let journalFull = true;                                           // the rows fit; the journal write is the one that fails
+    const b = { ...raw, setItem: (k: string, v: string) => { if (k === 'macro.v1.dirty' && journalFull) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); raw.setItem(k, v); } };
+    const s = localStore(b);
+    expect(() => s.loadDays()).not.toThrow();
+    expect(s.loadDays()).toHaveLength(1);
+    expect(JSON.parse(raw.getItem('macro.v1.dirty')!).dirty).toEqual({ 'day:2030-01-01': 1 });   // not half converted
+    expect(raw.getItem('macro.v2.migrated')).toBeNull();
+    expect(s.problems().join()).toContain('not moved yet');
+    journalFull = false;
+    const next = localStore(b);
+    next.loadDays();
+    expect(Object.keys(next.dirty())).toEqual(['meals:a@2030-01-01']);
+    expect(JSON.parse(raw.getItem('macro.v1.dirty')!).dirty['day:2030-01-01']).toBeUndefined();
+    expect(raw.getItem('macro.v2.migrated')).not.toBeNull();
+  });
+});
+
 describe('a repaired blob forgets its acknowledgement', () => {
   it('the same tear again, after the blob was repaired, is new damage', () => {
     const b = memoryBackend();

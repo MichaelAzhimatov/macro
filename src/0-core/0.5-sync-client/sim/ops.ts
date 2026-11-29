@@ -47,12 +47,11 @@ export function dayOps({ rand, o, nextId }: OpCtx): Record<string, Op> {
     weigh: (dev) => {
       const date = rand.pick(DATES)!, lb = value() / 10 + 100, day = load(dev, date);
       dev.store.saveDay({ ...day, weight: { lb, at: clock(dev) } });
-      o.write(`weight:${date}`, day.weight.lb, lb);
+      o.write(`weight:${date}`, dev.store.getRow('weighins', date, `weight-${date}`)?.deleted ? WIPED : day.weight.lb, lb);
     },
     wipeDay: (dev) => {
       const date = rand.pick(DATES)!, day = load(dev, date);
-      for (const m of day.meals) o.deleted.add(m.id!);
-      if (day.weight.lb !== null) o.write(`weight:${date}`, day.weight.lb, WIPED);
+      o.wipe(day);
       dev.store.deleteDay(date);
     },
     targets: (dev) => {

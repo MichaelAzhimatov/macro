@@ -108,7 +108,8 @@ date's rows from every table. One truth per fact.
 | Table | One row per | Key columns (besides `id`, `date`, `rev`, `deleted`) |
 |---|---|---|
 | `meals` | meal logged | at, name, cal … fiber, q |
-| `workout_sets` | set done (section 6) | exercise_id, set_no, load, reps |
+| `workout_entries` | exercise done in a day | at, exercise, variant |
+| `workout_sets` | set done (section 6) | entry, n (order), load, reps |
 | `sessions` | workout session | name, routine_id, start, end, minutes |
 | `weighins` | weigh-in | at, lb |
 | `sleep` | night | bed, wake, hours |
@@ -120,6 +121,8 @@ sync merges row by row — higher rev wins, ties by canonical JSON, no clocks. O
 these are IndexedDB stores indexed by `date` (and `workout_sets` by `exercise_id`); on the
 server, D1 tables of the same shape. `Day` (block 0.1) stays as the view the screens use,
 built by one function from the tables.
+
+Set ids are made when the set is created and stored on the set; they never depend on position (order is `n`). Deleting an entry tombstones the entry row and hides all its sets on every phone. **Undo of a delete makes a new id**: the tombstone stays, the restored item is a new row, so a stale copy of the old one can never bring it back.
 
 Meals store the expanded ingredient list and their macros at the time of logging, so later
 food-table edits never silently rewrite history.

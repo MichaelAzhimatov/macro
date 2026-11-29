@@ -9,6 +9,7 @@ import { rowStore } from './row-store';
 import { oneDay, rowMigration, rowsOfOldDay } from './migrate-rows';
 import { diffDay, dayOfRows } from './day-view';
 import { TABLES, isRow, tombstone, type Row, type Table } from './rows';
+import { newId } from '../0.1-data-model';
 import { DELETE_JUMP, mergeFoods, mergeTargets, normKey, type Revisioned } from './merge';
 import { stampFoods, stampTargets } from './stamp';
 
@@ -40,18 +41,21 @@ export function localStore(backend: Backend = globalThis.localStorage): Store {
     j.markMany(TABLES.flatMap((t) => rows[t].map((r) => rowKey(t, r))));
     for (const t of TABLES) rs.put(t, rows[t]);
   };
-  const edit = (date: string, day: Day) => {
+  /** A set the app made without an id gets a fresh one here (never one made from its position, which a deleted set may already hold). */
+  const withSetIds = (day: Day): Day => ({ ...day, training: day.training.map((e) => ({ ...e, sets: e.sets.map((s) => (s[2] ? s : [s[0], s[1], newId()] as typeof s)) })) });
+  const edit = (date: string, day: Day, cleared: string[] = []) => {
     migrate();
-    putRows(diffDay(normalizeDay(day), rs.rowsOf(date)));
+    putRows(diffDay(normalizeDay(withSetIds(day)), rs.rowsOf(date), cleared));
   };
 
   return {
     loadDays, loadFoods, loadTargets,
     saveDay: (day) => edit(day.date, day),
+    clearFields: (date, fields) => edit(date, loadDay(date) ?? normalizeDay({ date }), fields),
     deleteDay: (date) => {
       migrate();
       const rows = rs.rowsOf(date);
-      putRows(Object.fromEntries(TABLES.map((t) => [t, rows[t].filter((r) => !r.deleted).map((r) => tombstone(r, t === 'meals' || t === 'workout_sets'))])) as Record<Table, Row[]>);
+      putRows(Object.fromEntries(TABLES.map((t) => [t, rows[t].filter((r) => !r.deleted).map((r) => tombstone(r, t === 'meals' || t === 'workout_entries' || t === 'workout_sets'))])) as Record<Table, Row[]>);
     },
     absorbDay: (day) => { migrate(); const rows = rowsOfOldDay(normalizeDay(day)); for (const t of TABLES) rs.put(t, rows[t]); },
     absorbRows: (table, rows) => { migrate(); rs.put(table, rows.filter(isRow)); },
@@ -79,11 +83,11 @@ export function localStore(backend: Backend = globalThis.localStorage): Store {
     },
     oldCopies: () => listKeys(backend).filter((k) => k === KEY.days || /^macro\.v1\.day\.\d{4}-\d{2}-\d{2}$/.test(k)).sort(),
     dirty: () => j.read().dirty,
-    mark: j.mark, clean: j.clean, seen: (k) => j.read().seen[k], setSeen: j.setSeen,
+    mark: j.mark, clean: j.clean, reject: j.reject, seen: (k) => j.read().seen[k], setSeen: j.setSeen,
     initSync: () => { migrate(); j.init(() => [...rs.dates().flatMap((d) => TABLES.flatMap((t) => rs.load(t, d).map((r) => rowKey(t, r)))), ...(loadFoods().foods.length ? ['foods'] : []), ...(loadTargets() ? ['targets'] : [])]); },
     damaged: io.damaged,
-    acknowledgeProblems: () => io.acknowledge(() => [...rs.unreadable(), ...unreadableOldDays(), ...unreadableBlobs()]),
-    problems: () => [...new Set([...io.problems.values()].flat()), ...io.lasting().map((k) => `${k}: a damaged copy was kept here`)],
+    acknowledgeProblems: () => { j.clearRejected(); io.acknowledge(() => [...rs.unreadable(), ...unreadableOldDays(), ...unreadableBlobs()]); },
+    problems: () => [...new Set([...io.problems.values()].flat()), ...io.lasting().map((k) => `${k}: a damaged copy was kept here`), ...Object.entries(j.read().rejected).map(([k, why]) => `${k}: refused by the server (${why}), not sent`)],
   };
   function unreadableOldDays(): [string, string][] {
     return listKeys(backend).filter((k) => /^macro\.v1\.day\.\d{4}-\d{2}-\d{2}$/.test(k)).flatMap((k) => {

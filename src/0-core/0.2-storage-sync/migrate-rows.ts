@@ -15,19 +15,21 @@ export const oneDay: Reader<Day | undefined> = (text) => {
   return { value: r.value[0], errors: r.value.length ? r.errors : [...r.errors, 'unreadable day'] };
 };
 
-/** The rows of a whole old-style Day, including a tombstone for every id in its `deleted` list (those ids sit in both item tables:
+/** The rows of a whole old-style Day, including a tombstone for every id in its `deleted` list (those ids sit in the meal and entry tables:
  *  an id that belongs to no row is harmless, and the view lists it either way). A delete outranks every edit, as it did before. */
 export function rowsOfOldDay(day: Day): Rows {
   const rows = rowsOfDay(day);
   for (const id of day.deleted) {
     rows.meals.push({ id, date: day.date, rev: DELETE_JUMP, deleted: true });
-    rows.workout_sets.push({ id: `${id}.0`, entry: id, set_no: 0, date: day.date, rev: DELETE_JUMP, deleted: true });
+    rows.workout_entries.push({ id, date: day.date, rev: DELETE_JUMP, deleted: true });
   }
   return rows;
 }
 
 export interface RowIo { putOrKeep(t: (typeof TABLES)[number], rows: Row[]): number; rowsOf(date: string): Rows }
-export interface Marker { takeDayKeys(): string[]; markMany(keys: string[]): void }
+/** `convertDayKeys` does the whole change of the journal in one write: it drops the older "day:<date>" marks and adds the row marks that
+ *  `marksFor(dates)` names. If that write fails nothing changes, so the day marks are still there for the next start. */
+export interface Marker { convertDayKeys(marksFor: (dates: string[]) => string[]): void }
 
 /** Once per start. Every old day becomes rows and merges with the rows already there, so running it again is safe. The marker is
  *  set only when every row was written; if storage is full the rows not written stay visible from memory, the problem is shown,
@@ -55,9 +57,9 @@ export function rowMigration(backend: Backend, io: Io, rs: RowIo, j: Marker) {
     }
     let failed = 0;
     for (const [, rows] of byDate) for (const t of TABLES) failed += rs.putOrKeep(t, rows[t]);
-    const waiting = j.takeDayKeys();
-    const marks = waiting.flatMap((date) => TABLES.flatMap((t) => rs.rowsOf(date)[t].map((r) => `${t}:${r.id}@${date}`)));
-    if (marks.length) { try { j.markMany(marks); } catch { io.flag('days'); } }
+    try {
+      j.convertDayKeys((dates) => dates.flatMap((date) => TABLES.flatMap((t) => rs.rowsOf(date)[t].map((r) => `${t}:${r.id}@${date}`))));
+    } catch { failed++; }
     if (failed) {
       io.problems.set('macro.v2.migration', [`storage full — ${failed} table-days not moved yet; free space`]);
       io.flag('days');

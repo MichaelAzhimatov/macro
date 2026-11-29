@@ -29,6 +29,12 @@ async function pullTable(c: Ctx, t: Table) {
 }
 export const pullRows = async (c: Ctx) => { for (const t of TABLES) await pullTable(c, t); };
 
+/** `rejected: [{id, reason}]` in a PUT reply: rows the server will never take. */
+const refusals = (json: unknown): { id: string; reason: string }[] => {
+  const list = (json as { rejected?: unknown } | null)?.rejected;
+  return Array.isArray(list) ? list.flatMap((x) => (x && typeof x.id === 'string' ? [{ id: x.id, reason: String(x.reason ?? 'refused') }] : [])) : [];
+};
+
 /** Dirty rows, in batches per table. A row marked but gone from storage is just cleaned. Held while unreadable data is unacknowledged. */
 export async function pushRows(c: Ctx) {
   const dirty = Object.entries(c.store.dirty()).flatMap(([key, stamp]) => { const p = parse(key); return p ? [{ key, stamp, ...p }] : []; });
@@ -43,7 +49,11 @@ export async function pushRows(c: Ctx) {
     for (let i = 0; i < batch.length; i += BATCH) {
       const part = batch.slice(i, i + BATCH);
       const res = await call(c, 'PUT', `/api/data/rows/${t}`, { rows: part.map((x) => x.row) });
-      if (res.ok) { for (const x of part) c.store.clean(x.key, x.stamp); c.pushed += part.length; }
+      if (res.ok) {
+        const refused = new Map(refusals(res.json).map((x) => [x.id, x.reason]));
+        for (const x of part) { const why = refused.get(x.row.id); if (why === undefined) c.store.clean(x.key, x.stamp); else c.store.reject(x.key, x.stamp, why); }
+        c.pushed += part.length - refused.size;
+      }
       else if (res.status === 413) { c.tooLarge = true; return; }
       else c.bad = true;
     }

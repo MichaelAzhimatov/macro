@@ -29,16 +29,20 @@ export function finaleDuel(o: Oracle, devices: Device[], meals: string[]) {
   for (const v of [7, 8, 9]) edit(q, DATES[1]!, setCal(b, v));
   o.deleted.add(b);
   // 3. one phone clears the weigh-in of a day, another meanwhile saves the day with it: a cleared field stays cleared
-  edit(p, DATES[2]!, (d) => ({ ...d, weight: { lb: null, at: null } }));
+  p.store.clearFields(DATES[2]!, ['weight']);
   o.write(`weight:${DATES[2]}`, 150.05, WIPED);
   edit(p, DATES[2]!, (d) => ({ ...d, meals: d.meals.filter((m) => m.id !== c), deleted: [...d.deleted, c] }));
   o.deleted.add(c);
 }
 
 /** After the duel has synced: a phone that still holds the day as it was (before the meal was deleted) saves it with one change; the deleted meal must stay
- *  deleted. (A day's own weigh-in is a single field: saving it again is an edit that brings it back, so the stale copy leaves it blank here.) */
-export function finaleStale(devices: Device[], stale: Day | undefined) {
-  if (stale && devices[1]) devices[1].store.saveDay({ ...stale, weight: { lb: null, at: null }, notes: 'saved from an old copy' });
+ *  deleted. The copy still holds the weigh-in that was cleared since: saving it again sets it, which is an edit. */
+export function finaleStale(o: Oracle, devices: Device[], stale: Day | undefined) {
+  const d = devices[1];
+  if (!stale || !d) return;
+  const now = d.store.loadDays().find((x) => x.date === stale.date), base = /(\d+)$/.exec(now?.notes ?? '');
+  d.store.saveDay({ ...stale, notes: 'saved from an old copy 9998' });
+  o.write(`notes:${stale.date}`, d.store.getRow('notes', stale.date, `notes-${stale.date}`)?.rev === 0 ? null : base ? Number(base[1]) : null, 9998);
 }
 
 export function finaleWrite(rand: Rng, o: Oracle, devices: Device[], nextId: () => number): string[] {
@@ -72,15 +76,14 @@ export function finaleEdit(rand: Rng, o: Oracle, devices: Device[]) {
   const wipe = rand.pick(DATES)!;
   const w = dev(), cur = w.store.loadDays().find((x) => x.date === wipe) as Day | undefined;
   if (cur) {
-    for (const m of cur.meals) o.deleted.add(m.id!);
-    if (cur.weight.lb !== null) o.write(`weight:${wipe}`, cur.weight.lb, WIPED);
+    o.wipe(cur);
     w.store.deleteDay(wipe);
   }
   for (const date of DATES.filter((x) => x !== wipe)) {
     const d = dev(), day = d.store.loadDays().find((x) => x.date === date) ?? emptyDay(date);
     for (const m of day.meals) if (m.cal !== LOW) o.write(`meal:${m.id}`, m.cal, LOW);
     d.store.saveDay({ ...day, weight: { lb: 0.5, at: '00:00' }, meals: day.meals.map((m) => ({ ...m, cal: LOW })) });
-    o.write(`weight:${date}`, day.weight.lb ?? (o.versions.get(`weight:${date}`)?.seen.has(WIPED) ? WIPED : null), 0.5);
+    o.write(`weight:${date}`, d.store.getRow('weighins', date, `weight-${date}`)?.deleted ? WIPED : day.weight.lb, 0.5);
   }
   for (const food of devices[0]!.store.loadFoods().foods) {
     const d = dev(), cur2 = d.store.loadFoods().foods.find((f) => normKey(f.key) === normKey(food.key));
