@@ -59,3 +59,4 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 6.15 | health-screen | App | 1.8, 3.5, 4.5, 5.4, 6.0, 6.5 | done | B |
 | 6.16 | plan-screen | App | 0.3, 2.2, 5.3, 5.4, 6.0, 6.4, 6.5 | done | A |
 | 6.17 | food-coach | App | 5.5, 5.7, 6.0, 6.2, 6.5 | done | A |
+| 6.18 | muscle-map | App | 2.1, 3.7, 5.4, 6.0 | planned | A |
