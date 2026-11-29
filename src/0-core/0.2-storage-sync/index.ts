@@ -8,5 +8,6 @@ export { TABLES, DAY_TABLES, OWNED_TABLES, OWNED_DATE, isOwned, pickRow, mergeRo
 export { rowsOfDay, dayOfRows, diffDay, emptyRows, type Rows } from './day-view';
 export { memoryBackend } from './store';
 export { localStore } from './local-store';
+export { itemsOfRows, rowsOfItems } from './row-lists';
 export { eraseAll } from './erase';
 export { daysReader, foodsReader, targetsReader, listReader } from './readers';

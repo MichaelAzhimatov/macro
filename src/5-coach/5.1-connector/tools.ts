@@ -1,7 +1,7 @@
 // 5.1 connector — the tools Claude can call: thin wrappers over 1.x and 3.x, with the same validators the app uses
 import { emptyDay, newId, type Composite, type Day, type Food } from '../../0-core/0.1-data-model';
-import { normKey } from '../../0-core/0.2-storage-sync';
-import { getRow } from '../../0-core/0.4-sync-server';
+import { itemsOfRows, normKey, rowsOfItems, stampRow, type Row } from '../../0-core/0.2-storage-sync';
+import { allRows, getRow, MergeConflictError, putRows } from '../../0-core/0.4-sync-server';
 import { price } from '../../1-nutrition/1.1-parser';
 import { validateFoods } from '../../1-nutrition/1.2-food-table';
 import { dayTotals, itemisedShare, remaining } from '../../1-nutrition/1.3-day-totals';
@@ -54,7 +54,7 @@ function pickFood(raw: unknown): Food {
   };
 }
 const LISTS = { review: validateReviewItems, health: validateHealth, action: validateActions } as const;
-const LIST_NAME = { review: 'review', health: 'health', action: 'actions' } as const;
+const LIST_NAME = { review: 'review', action: 'actions' } as const;   // health is rows (DATA.md §9), like the phone's own lists
 type ListKind = keyof typeof LISTS;
 
 /** Foods the closer may combine until the owner has settings of their own; only those in the food table are used. */
@@ -65,7 +65,23 @@ export const DEFAULT_GRID: GridItem[] = [
 ];
 
 const modifyDay = (c: Ctx, change: (d: Day) => void) => modifyDayRows(c.db, c.date, change);
-const list = async (c: Ctx, kind: ListKind) => ((await getRow(c.db, 'list', LIST_NAME[kind]))?.value as unknown[] | undefined) ?? [];
+const list = async (c: Ctx, kind: ListKind) => kind === 'health' ? itemsOfRows('health', { health_entries: await allRows(c.db, 'health_entries') }) : ((await getRow(c.db, 'list', LIST_NAME[kind]))?.value as unknown[] | undefined) ?? [];
+
+/** Add or replace one health entry as a row, stamped like a phone's edit; the table merges it by the one rule. The count is the live entries after. */
+async function saveHealth(c: Ctx, item: Args & { id: string }): Promise<number> {
+  const stored = await allRows(c.db, 'health_entries');
+  const checked = validateHealth([...itemsOfRows('health', { health_entries: stored }).filter((x) => (x as { id: string }).id !== item.id), item]);
+  if (checked.errors.length) throw new ToolError('item not saved', { problems: checked.errors });
+  const want = rowsOfItems('health', [checked.items.find((x) => x.id === item.id)! as never])[0]![1];
+  try {
+    const { rejected } = await putRows(c.db, 'health_entries', [stampRow(want, stored.find((r) => r.id === item.id) as Row | undefined)]);
+    if (rejected.length) throw new ToolError(`item not saved: ${rejected[0]!.reason}`, { rejected });
+  } catch (e) {
+    if (e instanceof MergeConflictError) throw new ToolError('not saved: the log kept changing under me, try again');
+    throw e;
+  }
+  return itemsOfRows('health', { health_entries: await allRows(c.db, 'health_entries') }).length;
+}
 
 export const TOOLS: Tool[] = [
   {
@@ -156,7 +172,8 @@ export const TOOLS: Tool[] = [
       if (typeof a.kind !== 'string' || !Object.hasOwn(LISTS, a.kind)) throw new ToolError('kind must be review, health or action');
       const kind = a.kind as ListKind;
       const item = { id: crypto.randomUUID(), ...plainObject(a.item, 'item') } as Args & { id: string };
-      const saved = await modify<unknown[]>(c.db, 'list', LIST_NAME[kind], () => [], (items) => {
+      if (kind === 'health') return { saved: item.id, count: await saveHealth(c, item) };
+      const saved = await modify<unknown[]>(c.db, 'list', LIST_NAME[kind as 'review' | 'action'], () => [], (items) => {
         const checked = LISTS[kind]([...(items as { id: string }[]).filter((x) => x.id !== item.id), item]);
         if (checked.errors.length) throw new ToolError('item not saved', { problems: checked.errors });
         items.splice(0, items.length, ...checked.items);

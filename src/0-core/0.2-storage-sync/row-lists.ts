@@ -64,6 +64,9 @@ export const ADAPTERS: Record<string, Adapter> = {
   aliases: exercise('alias', (i) => row(`alias:${String(i.name).slice(0, 90)}`, { kind: 'alias', name: i.name, exerciseId: i.id }), (r) => ({ name: r.name, id: r.exerciseId })),
   exercises: exercise('custom', (i) => row(`custom:${i.id}`, { kind: 'custom', v: i }), (r) => r.v as Obj),
 };
+/** For code that has no store (the server's coach tools): the items a list's rows stand for, and the rows (rev 0) an item list stands for. */
+export const itemsOfRows = (name: string, rows: Partial<Record<OwnedTable, Row[]>>): Obj[] => { const a = ADAPTERS[name]!; return a.fromRows((t) => (rows[t] ?? []).filter((r) => !r.deleted && (!a.owns || a.owns(r)))); };
+export const rowsOfItems = (name: string, items: Obj[]): Want => ADAPTERS[name]!.toRows(items);
 export const isAdapted = (name: string) => Object.hasOwn(ADAPTERS, name);
 
 /** The rows an edit changes: new or changed ones with their rev stamped, and a tombstone for each stored live row that is no longer wanted. */
