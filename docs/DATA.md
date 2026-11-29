@@ -6,7 +6,7 @@ change can never touch a nutrition number.
 ```
  SHARED (same for everyone, rebuilt monthly)      PER USER (private)
  ┌──────────────┐                                 ┌──────────────┐     ┌───────────┐
- │ usda_foods   │──── copied once, confirmed ───▶ │ my_foods     │◀────│ prices    │
+ │ foods (one table: USDA rows + own rows, §8) │◀── names, meal items, prices link by id │
  └──────────────┘                                 └──────────────┘     └───────────┘
                                                     ▲      ▲                ▲
                                           composites┘      └ log (days,     │
@@ -36,7 +36,7 @@ monthly refresh. Macros are **per 100 g**.
 
 Plus a full-text index over name + brand.
 
-## 2. `my_foods` — the user's own food table (private)
+## 2. `my_foods` — the user's own foods (private; in storage v2 these are rows of the one `foods` table, §8)
 
 What the parser actually reads. Small (tens to hundreds of rows), fast, exact.
 A food enters here once — from USDA, a label photo, or the user's own measurement —
@@ -68,7 +68,7 @@ per food is the current price.
 | Column | Type | Example | Why |
 |---|---|---|---|
 | id | key | | |
-| food_key | → my_foods.key | greek | which food |
+| food_id | → foods.id | f-3c9e… | which food |
 | date | date | 2026-11-28 | when |
 | store | text | Lidl | prices differ by store |
 | price | number | 5.49 | what was paid |
@@ -161,7 +161,7 @@ everywhere that links to it.
 
 | Table | One row per | Links |
 |---|---|---|
-| `food_names` | spelling the parser accepts ("oats", "oatmeal") | food_id → `my_foods` |
+| `food_names` | spelling the parser accepts ("oats", "oatmeal") | food_id → `foods` (§8) |
 | `saved_meals` | meal or dish the user saved ("chicken pasta") | name, servings (default 1), note |
 | `saved_meal_items` | ingredient in a saved meal | meal_id → `saved_meals`, food_id → `foods` (§8), grams, position |
 | `meal_items` | ingredient in a logged meal | meal_id → `meals`, food_id → `foods` (§8), grams; saved_meal_id when logged from one |
@@ -169,7 +169,7 @@ everywhere that links to it.
 | `routine_exercises` | exercise slot in a routine | routine_id → `routines`, exercise_id → library, position, sets, reps, load, rest |
 | `sessions` (section 5) | workout done | routine_id → `routines` (null for an ad-hoc one) |
 | `workout_sets` (section 6) | set done | session_id → `sessions`, exercise_id → library |
-| `prices` (section 3) | price seen | food_id → `my_foods` |
+| `prices` (section 3) | price seen | food_id → `foods` (§8) |
 | `exercise_names` | confirmed alias / custom exercise | exercise_id → library |
 
 - Change a food's numbers → every saved meal using it, and its cost, is new at once.
