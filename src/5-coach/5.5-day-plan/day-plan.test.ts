@@ -1,0 +1,84 @@
+// 5.5 day-plan — tests: a full day from invented food tables
+import { describe, expect, it } from 'vitest';
+import { makeTable } from '../../1-nutrition/1.2-food-table';
+import { dayPlan } from './index';
+import { BALANCED, TARGETS, VEGAN } from './fixtures';
+
+const table = (foods = BALANCED) => makeTable(foods, []);
+const keys = (p: ReturnType<typeof dayPlan>) => p.meals.flatMap((m) => m.items.map((i) => i.key));
+
+describe('dayPlan', () => {
+  it('fills four meals by default that land the day inside the targets', () => {
+    const p = dayPlan(TARGETS, table(), {});
+    expect(p.message).toBeUndefined();
+    expect(p.meals).toHaveLength(4);
+    expect(Math.abs(p.totals.cal - TARGETS.cal)).toBeLessThanOrEqual(0.05 * TARGETS.cal);
+    expect(p.totals.protein).toBeGreaterThanOrEqual(TARGETS.protein - 5);
+    expect(p.totals.fat).toBeLessThanOrEqual(TARGETS.fat + 5);
+  });
+  it('spreads protein: every meal has at least 25 % of its share', () => {
+    const p = dayPlan(TARGETS, table(), { meals: 3 });
+    expect(p.meals).toHaveLength(3);
+    for (const m of p.meals) expect(m.macros.protein).toBeGreaterThanOrEqual(0.25 * TARGETS.protein / 3);
+  });
+  it('gives items as grams or units, from the table only', () => {
+    const p = dayPlan(TARGETS, table(), {});
+    for (const m of p.meals) for (const i of m.items) {
+      expect(BALANCED.find((f) => f.key === i.key)?.per).toBe(i.per);
+      if (i.per === 'unit') expect(Number.isInteger(i.qty)).toBe(true);
+    }
+  });
+  it('is the same plan for the same input', () => {
+    expect(dayPlan(TARGETS, table(), { meals: 5 })).toEqual(dayPlan(TARGETS, table(), { meals: 5 }));
+  });
+  it('plans a vegan day from a vegan table', () => {
+    const p = dayPlan(TARGETS, table(VEGAN), {});
+    expect(p.message).toBeUndefined();
+    expect(Math.abs(p.totals.cal - TARGETS.cal)).toBeLessThanOrEqual(0.08 * TARGETS.cal);
+    expect(keys(p).every((k) => VEGAN.some((f) => f.key === k))).toBe(true);
+  });
+  it('leaves out allergies and avoided foods, by key, alias or word', () => {
+    const p = dayPlan(TARGETS, table(), { allergies: ['eggs'], avoid: ['yogurt'] });
+    expect(keys(p)).not.toContain('egg');
+    expect(keys(p)).not.toContain('greek yogurt');
+    expect(keys(dayPlan(TARGETS, table(VEGAN), { allergies: ['peanut'] }))).not.toContain('peanut butter');
+  });
+  it('ranks cheaper foods first when prices are given', () => {
+    const cheap = dayPlan(TARGETS, table(), { prices: { egg: 0.2, 'chicken breast': 2, 'greek yogurt': 1 } });
+    expect(cheap.meals[0]!.items.map((i) => i.key)).toContain('egg');
+  });
+  it('says what to add when the table is too small', () => {
+    expect(dayPlan(TARGETS, table([BALANCED[3]!, BALANCED[4]!]), {}).message).toBe('Add a protein food to your table (chicken, eggs, tofu, lentils…).');
+    expect(dayPlan(TARGETS, table([BALANCED[0]!]), {}).message).toMatch(/Add a carb food/);
+    expect(dayPlan(TARGETS, table(), { avoid: ['chicken', 'egg', 'yogurt'] }).message).toMatch(/Add a protein food/);
+  });
+  it('words what the day misses', () => {
+    const p = dayPlan({ ...TARGETS, protein: 400 }, table(), {});
+    expect(p.misses.join(' ')).toMatch(/protein \d+ short/);
+  });
+  it('stays fast', () => {
+    const t0 = performance.now();
+    dayPlan(TARGETS, table(), { meals: 5 });
+    expect(performance.now() - t0).toBeLessThan(1000);
+  });
+});
+
+describe('nutrientNotes', () => {
+  it('names the top source from measured values only, up to 4, without a profile', () => {
+    const p = dayPlan(TARGETS, table(), {});
+    expect(p.nutrientNotes.length).toBeLessThanOrEqual(4);
+    for (const n of p.nutrientNotes) expect(n).toMatch(/^Adds [a-z0-9 -]+, mostly from [a-z ]+\.$/i);
+    expect(p.nutrientNotes).toContain('Adds vitamin C, mostly from orange.');
+  });
+  it('with a profile, only nutrients at 20 % of the reference or more, with the share', () => {
+    const p = dayPlan(TARGETS, table(), { profile: { sex: 'female', ageYears: 30 } });
+    for (const n of p.nutrientNotes) {
+      expect(n).toMatch(/^Adds (\d+) % of your [a-z0-9 -]+, mostly from [a-z ]+\.$/i);
+      expect(+/(\d+) %/.exec(n)![1]!).toBeGreaterThanOrEqual(20);
+    }
+  });
+  it('never guesses: foods without micros give no notes', () => {
+    const bare = BALANCED.map(({ micros: _m, ...f }) => f);
+    expect(dayPlan(TARGETS, table(bare), {}).nutrientNotes).toEqual([]);
+  });
+});
