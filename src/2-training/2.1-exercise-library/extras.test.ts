@@ -1,6 +1,6 @@
 // 2.1 exercise-library — tests: favourites rank first in search; step-by-step instructions load on demand
 import { describe, expect, it } from 'vitest';
-import { instructionsFor, makeLibrary, searchExercises } from './index';
+import { instructionsFor, makeInstructions, makeLibrary, searchExercises } from './index';
 
 const lib = makeLibrary();
 
@@ -26,5 +26,13 @@ describe('instructions', () => {
   });
   it('gives none for an unknown id', async () => {
     expect(await instructionsFor('made-up-exercise')).toEqual([]);
+  });
+  it('forgets a failed load (offline) and tries again next time', async () => {
+    let calls = 0;
+    const get = makeInstructions(async () => { calls++; if (calls === 1) throw new Error('offline'); return { a: ['step one'] }; });
+    await expect(get('a')).rejects.toThrow('offline');
+    expect(await get('a')).toEqual(['step one']);
+    expect(await get('a')).toEqual(['step one']);
+    expect(calls).toBe(2);
   });
 });
