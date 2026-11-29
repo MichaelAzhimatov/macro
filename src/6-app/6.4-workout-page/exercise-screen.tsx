@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Library } from '../../2-training/2.1-exercise-library/index';
 import {
-  addSet, completeSet, currentPosition, editSet, moveExercise, restAfter, skipExercise, supersetNext, uncompleteSet, type Session,
+  addSet, completeSet, currentPosition, editSet, moveExercise, restFor, skipExercise, supersetNext, uncompleteSet, type Session,
 } from '../../2-training/2.3-live-session/index';
 import { unlockAudio } from '../../2-training/2.4-rest-timer/index';
 import type { Day } from '../../0-core/0.1-data-model/index';
@@ -34,8 +34,9 @@ export function ExerciseScreen({ session, lib, days, at, setAt, act, addAfter, o
     const next = completeSet(session, at, j, { weight: s.weight, reps: s.reps }, new Date());
     act(() => next);
     unlockAudio();   // phones allow sound only after a tap, and this is that tap
-    if (restAfter(next, at)) setRest({ seconds: e!.target.restSec, startedAt: Date.now() });   // in a superset, only after the last exercise of the group
-    const mate = supersetNext(next, at);
+    const secs = restFor(next, at, j);   // a warm-up row: a short rest; in a superset: only after the last exercise of the group
+    if (secs !== null) setRest({ seconds: secs, startedAt: Date.now() });
+    const mate = supersetNext(next, at, j);
     if (mate !== null) setAt(mate);   // the next exercise of the superset
     else if (next.exercises[at]!.sets.every((r) => r.done)) open(next);   // last set done: the next exercise opens by itself
   };
@@ -58,7 +59,7 @@ export function ExerciseScreen({ session, lib, days, at, setAt, act, addAfter, o
         {e?.skipped && <div><Label>Skipped</Label> <Button ghost onTap={() => act((s) => skipExercise(s, at, false))}>Undo skip</Button></div>}
         {e && e.group !== undefined && <div><Label>Superset {e.group}</Label></div>}
         {e && e.sets.map((s, j) => (e.skipped && !s.done ? null : (
-          <SetLine key={j} n={j} label={setLabel(e.sets, j)} hint={j === e.sets.findIndex((r) => !r.warmup) ? hintLine(days, lib, e) : null} set={s} bodyweight={!!e.bodyweight}
+          <SetLine key={j} n={j} label={setLabel(e.sets, j)} hint={j === e.sets.findIndex((r) => !r.warmup) ? hintLine(days, lib, e) : null} set={s} bodyweight={!!e.bodyweight} plates={!!e.barbell}
             onChange={(v) => act((x) => editSet(x, at, j, v))} onDone={() => done(j)} />
         )))}
         {e && !e.skipped && <Button ghost onTap={() => act((s) => addSet(s, at))}>+ Add set</Button>}

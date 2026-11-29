@@ -111,6 +111,13 @@ describe('6.5 merging workouts and validating a stored session', () => {
   it('rejects malformed stored sessions', () => {
     expect(validateSession([{ name: 'x' }]).items).toEqual([]);
     expect(validateSession([{ name: 'x', startedAt: 'nope', exercises: [] }]).errors).toHaveLength(1);
+    const ex = (more: object) => [{ name: 'x', startedAt: '2026-01-05T18:00:00.000Z', exercises: [{ exerciseId: 'a', name: 'A', target: { sets: 1, reps: 5, restSec: 60 }, sets: [{ weight: 1, reps: 1, done: false }], ...more }] }];
+    expect(validateSession(ex({ note: 'seat 4', group: 2 })).errors).toEqual([]);
+    for (const bad of [{ note: 5 }, { note: 'x'.repeat(201) }, { group: 0 }, { group: 1.5 }, { group: '1' }]) {
+      const r = validateSession(ex(bad));
+      expect(r.items, JSON.stringify(bad).slice(0, 30)).toEqual([]);
+      expect(r.errors, JSON.stringify(bad).slice(0, 30)).toHaveLength(1);
+    }
     const ok = { name: 'x', startedAt: '2026-01-05T18:00:00.000Z', exercises: [{ exerciseId: 'a', name: 'A', target: { sets: 1, reps: 5, restSec: 60 }, sets: [{ weight: 1, reps: 5, done: false }] }] };
     expect(validateSession([ok]).items).toHaveLength(1);
     expect(validateSession([{ ...ok, exercises: [{ ...ok.exercises[0], sets: [{ weight: 'x' }] }] }]).errors).toHaveLength(1);

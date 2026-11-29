@@ -8,6 +8,8 @@ function exercise(r: unknown) {
   const e = asObj(r), t = asObj(e.target);
   if (typeof e.exerciseId !== 'string' || typeof e.name !== 'string') throw new Error('exercise needs exerciseId and name');
   if (!fin(t.sets) || !fin(t.restSec) || !(fin(t.reps) || typeof t.reps === 'string')) throw new Error('bad target');
+  if (e.note !== undefined && (typeof e.note !== 'string' || e.note.length > 200)) throw new Error('note must be text of at most 200 characters');
+  if (e.group !== undefined && !(Number.isInteger(e.group) && (e.group as number) > 0)) throw new Error('group must be a positive whole number');
   if (!Array.isArray(e.sets) || !e.sets.every((s) => fin(asObj(s).weight) && fin(asObj(s).reps) && typeof asObj(s).done === 'boolean')) throw new Error('bad sets');
 }
 

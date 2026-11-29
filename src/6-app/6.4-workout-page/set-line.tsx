@@ -4,9 +4,9 @@ import { plateText, type SessionSet } from '../../2-training/2.3-live-session/in
 import { Button, Field, Label, Note } from '../6.0-design/index';
 import { setLine } from './workout-view';
 
-interface Props { n: number; label?: string; hint?: string | null; set: SessionSet; bodyweight: boolean; onChange: (v: { weight?: number; reps?: number }) => void; onDone: () => void }   // onDone toggles the tick
+interface Props { n: number; plates?: boolean; label?: string; hint?: string | null; set: SessionSet; bodyweight: boolean; onChange: (v: { weight?: number; reps?: number }) => void; onDone: () => void }   // onDone toggles the tick
 
-export function SetLine({ n, label, hint, set, bodyweight, onChange, onDone }: Props) {
+export function SetLine({ n, plates, label, hint, set, bodyweight, onChange, onDone }: Props) {
   const [editing, setEditing] = useState<'weight' | 'reps' | null>(null);
   const edit = (k: 'weight' | 'reps') => (text: string) => {
     const v = Number(text);
@@ -25,7 +25,7 @@ export function SetLine({ n, label, hint, set, bodyweight, onChange, onDone }: P
         <>
         <Field label={editing === 'weight' ? (bodyweight ? 'added load (lb)' : 'weight (lb)') : 'reps'}
           value={String(set[editing])} inputMode="decimal" onInput={edit(editing)} />
-        {editing === 'weight' && !bodyweight && <Note>{plateText(set.weight)}</Note>}
+        {editing === 'weight' && plates && <Note>{plateText(set.weight)}</Note>}
         </>
       )}
       {hint && <Note>{hint}</Note>}

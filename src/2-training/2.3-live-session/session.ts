@@ -11,6 +11,7 @@ export interface SessionExercise {
   bodyweight?: true;   // shown as reps; any weight is added load
   assisted?: true;     // the weight is assistance: less is better
   skipped?: true;
+  barbell?: true;   // a barbell lift: the plate line and warm-up rows are offered only for these
   note?: string;    // this session's note for the exercise ("seat 4, grip wide"); saved on the day's entry
   group?: number;   // exercises with the same number are a superset: the rest timer starts after the last of them
 }
@@ -26,6 +27,7 @@ export function makeEntry(lib: Library, exerciseId: string, target: Target, vari
   return {
     exerciseId, name: info?.name ?? exerciseId, ...(variant ? { variant } : {}), target,
     sets: Array.from({ length: target.sets }, () => row(target.load ?? 0, lowEnd(target.reps))),
+    ...(info?.equipment === 'barbell' ? { barbell: true as const } : {}),
     ...(info?.kind === 'bodyweight' ? { bodyweight: true as const } : {}),
     ...(info?.kind === 'assisted' ? { assisted: true as const } : {}),
   };
