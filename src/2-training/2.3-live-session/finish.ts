@@ -9,7 +9,12 @@ const hhmm = (iso: string) => {
 };
 const active = (s: Session) => s.exercises.filter((e) => !e.skipped);
 /** Rows the user kept: the routine's number of rows, plus any extra row that was actually done (untouched extras do not count). */
-const kept = (e: SessionExercise) => e.sets.filter((r) => r.t !== 'w').filter((r, j) => r.done || j < e.target.sets).length;   // warm-up rows are not part of the routine
+/** The routine's set count after this workout: working rows (done, or within the routine's number). Warm-ups never count, and turning a working row into a warm-up
+ *  never cuts the routine: a warm-up fills a shortfall below the routine's number (a removed row still counts as removed). */
+const kept = (e: SessionExercise) => {
+  const work = e.sets.filter((r) => r.t !== 'w'), base = work.filter((r, j) => r.done || j < e.target.sets).length;
+  return base + Math.min(e.sets.length - work.length, Math.max(0, e.target.sets - base));
+};
 
 /** Did the workout's plan change (exercises, order, skips, number of sets) compared with the saved routine? */
 export function routineChanged(routine: Routine | undefined, s: Session): boolean {
