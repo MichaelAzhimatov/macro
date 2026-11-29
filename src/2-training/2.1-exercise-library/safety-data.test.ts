@@ -116,4 +116,19 @@ describe('2.1 safety data', () => {
     for (const n of ['Reverse Flyes', 'Reverse Flyes With External Rotation']) expect(joints(n), n).toEqual(expect.arrayContaining(['spine-load', 'hip']));
     expect(joints('Reverse Machine Flyes')).not.toContain('spine-load');
   });
+
+  it('has hand-tagged home and bodyweight staples with a pattern for each basic movement', () => {
+    const hand = (name: string) => BUNDLED.find((e) => e.name === name)!;
+    const home: Record<string, string> = {
+      'Bodyweight Squat': 'squat', 'Bodyweight Walking Lunge': 'lunge', 'Inverted Row': 'h-pull', 'Bench Dips': 'h-push',
+      'Single Leg Glute Bridge': 'hip-ext', Plank: 'core', 'Band Pull Apart': 'h-pull', 'Stiff-Legged Dumbbell Deadlift': 'hinge',
+      'Calf Raise On A Dumbbell': 'calf', Crunches: 'core', 'Seated Dumbbell Press': 'v-push',
+    };
+    for (const [name, pattern] of Object.entries(home)) {
+      expect(hand(name), name).toMatchObject({ tagSource: 'hand', pattern });
+      expect(hand(name).joints, name).toBeDefined();
+    }
+    expect(hand('Bodyweight Squat').level).toBe(1);
+    expect(BUNDLED.filter((e) => e.tagSource === 'hand').length).toBeGreaterThanOrEqual(75);
+  });
 });

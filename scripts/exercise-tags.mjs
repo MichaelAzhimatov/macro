@@ -63,6 +63,18 @@ export const STAPLES = {
   'Hyperextensions (Back Extensions)': [['spine-load'], 1, false, 'hinge'],
   'One-Arm Kettlebell Swings': [['spine-load', 'hip'], 2, false, 'hinge', 'Barbell Hip Thrust'],
   'Ab Roller': [['spine-load', 'shoulder'], 3, false, 'core', 'Ab Crunch Machine'],
+  // for home and bodyweight plans (no aliases: these are not in the short-name table)
+  'Bodyweight Squat': [['knee', 'hip', 'ankle'], 1, false, 'squat'],
+  'Bodyweight Walking Lunge': [['knee', 'hip', 'ankle'], 1, false, 'lunge'],
+  'Inverted Row': [['shoulder', 'elbow'], 1, false, 'h-pull'],
+  'Bench Dips': [['elbow', 'shoulder'], 1, false, 'h-push', 'Machine Bench Press'],
+  'Single Leg Glute Bridge': [['hip'], 1, false, 'hip-ext'],
+  'Plank': [['shoulder', 'wrist'], 1, false, 'core'],
+  'Band Pull Apart': [['shoulder'], 1, false, 'h-pull'],
+  'Stiff-Legged Dumbbell Deadlift': [['spine-load', 'hip'], 2, false, 'hinge', 'Single Leg Glute Bridge'],
+  'Calf Raise On A Dumbbell': [['ankle'], 1, false, 'calf'],
+  Crunches: [['spine-load'], 1, false, 'core'],
+  'Seated Dumbbell Press': [['shoulder-overhead', 'shoulder', 'elbow'], 1, false, 'v-push', 'Side Lateral Raise'],
   'Upright Barbell Row': [['shoulder-overhead', 'shoulder', 'wrist', 'elbow', 'neck'], 2, false, 'v-pull', 'Side Lateral Raise'],
 };
 
