@@ -38,7 +38,7 @@ Status: ✅ have · 🔨 building · ⬜ planned (wave)
 | Vitamins and minerals with honest coverage | — | ✅ (1.8/6.15) |
 | Day plan from targets | MacroFactor (coach) | ✅ (5.5/6.17) |
 | **Adaptive targets**: estimate real energy use from intake + weight trend, adjust weekly | MacroFactor | ✅ (5.7/6.17 weekly check-in) |
-| Copy a past meal or a whole day; frequent foods first | MacroFactor | ⬜ wave 1 |
+| Copy a past meal or a whole day; frequent foods first | MacroFactor | ✅ (6.6/6.2) |
 | Barcode scan | MacroFactor | ⬜ wave 2 (4.3, Open Food Facts 4.2) |
 | Label photo → food (read by the user's Claude chat, confirmed) | MacroFactor | ⬜ wave 2 |
 | Recipe import from a link | MacroFactor | ⬜ wave 3 |
