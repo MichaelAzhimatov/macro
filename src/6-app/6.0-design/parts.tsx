@@ -112,3 +112,11 @@ export const Meters = ({ children }: Kids) => <div class="meters">{children}</di
 
 /** A heading with a small action on the right (e.g. "Home" + Settings). */
 export const HeadRow = ({ children }: Kids) => <div class="head-row">{children}</div>;
+
+/** Plain small text for a sentence of detail (not a label: normal case, readable). */
+export const Note = ({ children }: Kids) => <p class="note">{children}</p>;
+
+/** A short status word with a tone, e.g. a vitamin verdict. */
+export const Badge = ({ text, tone }: { text: string; tone: 'good' | 'low' | 'high' | 'muted' }) => (
+  <span class={`badge ${tone}`}>{text}</span>
+);
