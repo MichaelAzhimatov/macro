@@ -8,7 +8,7 @@ export interface WorkoutSummary { date: string; name: string; minutes: number; s
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
-const working = (e: SessionExercise) => e.sets.filter((s) => s.done && !s.warmup);
+const working = (e: SessionExercise) => e.sets.filter((s) => s.done && s.t !== 'w');
 
 /** How a record is measured, by kind: weight lifts by weight × reps, bodyweight by reps, timed by seconds. Assisted lifts have none. */
 type Measure = 'weight' | 'reps' | 'seconds' | null;

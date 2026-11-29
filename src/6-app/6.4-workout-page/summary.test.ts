@@ -11,7 +11,7 @@ const history = [
   day('2026-02-20', [['Barbell Squat', [[225, 5], [235, 3]]], ['Pullups', [[0, 10]]], ['Plank', [[0, 60]]]]),
   day('2026-02-24', [['Barbell Squat', [[220, 6]]]]),
 ];
-const set = (weight: number, reps: number, warmup = false) => ({ weight, reps, done: true, ...(warmup && { warmup: true as const }) });
+const set = (weight: number, reps: number, warmup = false) => ({ weight, reps, done: true, ...(warmup && { t: 'w' as const }) });
 const session: Session = {
   name: 'Legs A', startedAt: new Date(2026, 2, 1, 9, 0).toISOString(),
   exercises: [
