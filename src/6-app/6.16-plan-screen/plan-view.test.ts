@@ -12,15 +12,18 @@ const option = {
     { id: 'three-day-1', name: 'Full body A', exercises: [{ exerciseId: 'squat-x', sets: 3, reps: '8-12', restSec: 120 }] },
     { id: 'three-day-2', name: 'Full body B', exercises: [{ exerciseId: 'row-y', sets: 2, reps: 10, restSec: 90 }] },
   ],
-  weeklySets: { legs: 9, back: 6 }, why: ['Three days fit your week.'],
+  weeklySets: { legs: 9, back: 6 }, why: ['Three days fit your week.', 'Weekly sets: legs 9, back 6.', 'Below the usual 10–16 weekly sets for back (to fit 45 minutes).'],
   facts: { frequency: 'At least 2 days a week.', rest: 'Rest days: Tue, Thu, Sat, Sun.' },
-  findings: [{ rule: 'r', severity: 'warn' as const, where: 'Full body A', reason: 'Grip work first', fix: 'move it later' }],
+  findings: [{ rule: 'r', severity: 'warn' as const, where: 'Full body A', reason: 'Grip work first', fix: 'move it later' },
+    { rule: 'weekly-sets', severity: 'warn' as const, where: 'back', reason: '6 weekly sets for back is below the 10–16 range.' },
+    { rule: 'weekly-sets', severity: 'warn' as const, where: 'legs', reason: '9 weekly sets for legs is below the 10–16 range.' }],
 };
 
 describe('limitView', () => {
   it('shows each joint with where it came from, a shoulder as one line', () => {
     const v = limitView([entry('Sore knee'), entry('Left shoulder')], today);
     expect(v.lines.map((l) => l.text)).toEqual(["knee — from 'Sore knee'", "shoulder — from 'Left shoulder'"]);
+    expect(v.lines.every((l) => !l.unknown)).toBe(true);
     expect(v.lines[1]!.joints).toEqual(['shoulder', 'shoulder-overhead']);
     expect(v.doctor).toBeUndefined();
   });
@@ -29,7 +32,10 @@ describe('limitView', () => {
     expect(v.lines.map((l) => l.joints)).toEqual([['knee'], ['shoulder', 'shoulder-overhead']]);
   });
   it('asks which joint for an injury it cannot place', () => {
-    expect(limitView([entry('Pulled thing')], today).unmatched).toEqual(["Pulled thing: which joint? — set it in Health"]);
+    const [l] = limitView([entry('Pulled thing')], today).lines;
+    expect(l).toEqual({ key: '?|Pulled thing', text: 'Pulled thing: which joint? — set it in Health', joints: [], unknown: true });
+    expect(ready([l!], {})).toBe(false);   // held back until set in Health or ignored
+    expect(ready([l!], { [l!.key]: 'ignore' })).toBe(true);
   });
   it('gives only the doctor message for a red flag', () => {
     const v = limitView([entry('Chest pain on stairs', 'illness'), entry('Sore knee')], today);
@@ -66,9 +72,14 @@ describe('optionCards', () => {
   it('turns an option into text lines and exercise rows', () => {
     const [c] = optionCards({ options: [option], dropped: [] } as never, lib).cards;
     expect(c!.summary).toBe('Mon/Wed/Fri · 4 rest days · ~48 min');
-    expect(c!.sets).toBe('Weekly sets: legs 9, back 6');
+    expect(c!.sets).toBe('Weekly sets: legs 9, back 6.');
+    expect(c!.why).toEqual(['Three days fit your week.', 'Below the usual 10–16 weekly sets for back (to fit 45 minutes).']);   // the sets line once, on the card
     expect(c!.facts).toEqual(['At least 2 days a week.', 'Rest days: Tue, Thu, Sat, Sun.', 'Every 6th week, half the sets.']);
-    expect(c!.warnings).toEqual(['Full body A: Grip work first — move it later']);
+    expect(c!.warnings).toEqual(['Full body A: Grip work first — move it later']);   // the low-volume why line already says it
+  });
+  it('keeps one low-volume warning when no why line covers it', () => {
+    const [c] = optionCards({ options: [{ ...option, why: ['Weekly sets: legs 9, back 6.'] }], dropped: [] } as never, lib).cards;
+    expect(c!.warnings).toEqual(['Full body A: Grip work first — move it later', 'back: 6 weekly sets for back is below the 10–16 range.']);
     expect(c!.routines[0]).toEqual({ name: 'Full body A', days: 'Mon/Fri', rows: [{ text: 'Made-up squat', meta: '3 × 8-12 · rest 120 s' }] });
     expect(c!.routines[1]!.rows[0]!.text).toBe('row-y');
   });
@@ -101,7 +112,11 @@ describe('adoptPlan', () => {
     expect(r.plan).toBeUndefined();
     expect(r.error).toBe('storage full — saved so far: Full body A');
   });
+  const plan = { id: 'plan' as const, optionId: 'o', title: '3-day full body', createdAt: 'now', schedule: { mon: ['a'], wed: ['b'] } };
   it('the Home line shows the title and weekdays', () => {
-    expect(homeLine({ id: 'plan', optionId: 'o', title: '3-day full body', createdAt: 'now', schedule: { mon: ['a'], wed: ['b'] } })).toBe('3-day full body · Mon/Wed');
+    expect(homeLine(plan, ['a', 'b', 'other'])).toBe('3-day full body · Mon/Wed');
+  });
+  it('the Home line says the plan changed when one of its routines is gone', () => {
+    expect(homeLine(plan, ['a'])).toBe('3-day full body — changed, rebuild?');
   });
 });

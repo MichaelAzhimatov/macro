@@ -8,7 +8,8 @@ type Lib = Parameters<typeof planOptions>[2];
 type Health = Parameters<typeof limitsFromHealth>[0];
 type Joint = Profile['limits']['joints'][number];
 export type Answer = 'use' | 'ignore';
-export interface JointLine { key: string; text: string; joints: Joint[] }
+/** A joint to confirm, or (`unknown`) an injury with no joint: set it in Health or ignore it. */
+export interface JointLine { key: string; text: string; joints: Joint[]; unknown?: true }
 
 export const GOALS = ['lose', 'maintain', 'gain', 'strength', 'fitness'] as const;
 export const EQUIPMENT = ['gym', 'home', 'bodyweight'] as const;
@@ -18,12 +19,11 @@ export type Form = { goal: string; days: string; minutes: string; equipment: str
 const day = (d: string) => d[0]!.toUpperCase() + d.slice(1);
 const daysOf = (s: Schedule, pick: (ids: string[]) => boolean = () => true) => WEEK.filter((d) => s[d]?.length && pick(s[d]!)).map(day).join('/');
 
-/** Joints from Health, one line per entry (a shoulder's two limits together), to confirm one by one. A red flag gives only the doctor. */
+/** Joints from Health, one line per entry (a shoulder's two limits together), then injuries with no joint. A red flag gives only the doctor. */
 export function limitView(entries: Health, today: string) {
   const l = limitsFromHealth(entries, today);
-  const unmatched = l.unmatched.map((u) => `${u.from}: which joint? — set it in Health`);
   if (l.redFlags.length) {
-    return { doctor: `${l.redFlags.map((f) => `${f.flag} (from '${f.from}')`).join(', ')}: speak with a doctor first.`, lines: [] as JointLine[], unmatched: [] as string[] };
+    return { doctor: `${l.redFlags.map((f) => `${f.flag} (from '${f.from}')`).join(', ')}: speak with a doctor first.`, lines: [] as JointLine[] };
   }
   const lines: JointLine[] = [];
   for (const { joint, from } of l.joints) {
@@ -31,10 +31,11 @@ export function limitView(entries: Health, today: string) {
     if (same) same.joints.push(joint);
     else lines.push({ key: `${joint}|${from}`, text: `${joint} — from '${from}'`, joints: [joint] });
   }
-  return { lines, unmatched };
+  for (const { from } of l.unmatched) lines.push({ key: `?|${from}`, text: `${from}: which joint? — set it in Health`, joints: [], unknown: true });
+  return { lines };
 }
 
-/** Every detected joint needs a tap, use or ignore: none is applied or skipped silently. */
+/** Every line needs a tap (use or ignore; an unknown one is ignored or fixed in Health): none is applied or skipped silently. */
 export const ready = (lines: JointLine[], answers: Record<string, Answer>) => lines.every((l) => answers[l.key]);
 
 export const profileFrom = (r: TrainingIntake, lines: JointLine[], answers: Record<string, Answer>): Profile => ({
@@ -50,15 +51,24 @@ export function parseIntake(f: Form): { intake?: TrainingIntake; error?: string 
   return { intake: { goal: f.goal, days, minutes, equipment: f.equipment, experience: f.experience } as TrainingIntake };
 }
 
+const LOW_WHY = /^Below the usual/, SETS_WHY = /^Weekly sets:/;
+const isLow = (f: PlanOption['findings'][number]) => f.rule === 'weekly-sets' && / below /.test(f.reason);
+
+/** Warnings in words; low volume is said at most once (a why line, else the first such finding). */
+function warnings(o: PlanOption) {
+  const low = o.why.some((w) => LOW_WHY.test(w)) ? [] : o.findings.filter(isLow).slice(0, 1);
+  return [...o.findings.filter((f) => !isLow(f)), ...low].map((f) => `${f.where}: ${f.reason}${f.fix ? ` — ${f.fix}` : ''}`);
+}
+
 function card(o: PlanOption, lib: Lib) {
   const name = (id: string) => lib.byId.get(id)?.name ?? id;
   return {
     id: o.id, title: o.title,
     summary: `${daysOf(o.schedule)} · ${o.restDays} rest days · ~${o.minutes} min`,
-    sets: `Weekly sets: ${Object.entries(o.weeklySets).map(([g, n]) => `${g} ${n}`).join(', ')}`,
+    sets: o.why.find((w) => SETS_WHY.test(w)) ?? `Weekly sets: ${Object.entries(o.weeklySets).map(([g, n]) => `${g} ${n}`).join(', ')}.`,
     facts: [o.facts.frequency, o.facts.rest, o.facts.cardio, o.deload].filter((x): x is string => !!x),
-    why: o.why,
-    warnings: o.findings.map((f) => `${f.where}: ${f.reason}${f.fix ? ` — ${f.fix}` : ''}`),
+    why: o.why.filter((w) => !SETS_WHY.test(w)),
+    warnings: warnings(o),
     routines: o.routines.map((r) => ({
       name: r.name, days: daysOf(o.schedule, (ids) => ids.includes(r.id)),
       rows: r.exercises.map((e) => ({ text: name(e.exerciseId), meta: `${e.sets} × ${e.reps} · rest ${e.restSec} s` })),
@@ -87,5 +97,9 @@ export function adoptPlan(o: PlanOption, save: Save, now: string): { plan?: Plan
   return { plan: { id: 'plan', optionId: o.id, title: o.title, schedule, createdAt: now } };
 }
 
-/** The Home Plan card line: title and weekdays. */
-export const homeLine = (p: Plan) => `${p.title} · ${daysOf(p.schedule)}`;
+/** The Home Plan card line: title and weekdays, or a nudge to rebuild once one of its routines is gone. */
+export function homeLine(p: Plan, routineIds: string[]) {
+  const have = new Set(routineIds);
+  const stale = Object.values(p.schedule).some((ids) => ids!.some((id) => !have.has(id)));
+  return stale ? `${p.title} — changed, rebuild?` : `${p.title} · ${daysOf(p.schedule)}`;
+}
