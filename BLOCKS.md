@@ -38,7 +38,7 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 5.2 | intake | Coach | 0.1 | done | C |
 | 5.3 | plan-builder | Coach | 2.1, 2.2, 5.4 | done | A |
 | 5.4 | safety-rules | Coach | 2.1, 2.2, 3.5 | done | A |
-| 5.5 | day-plan | Coach | 0.1, 1.2, 1.5, 4.5, 5.2 | building | A |
+| 5.5 | day-plan | Coach | 0.1, 1.1, 1.2, 1.5, 4.5 | building | A |
 | 5.6 | coach-tools | Coach | 5.1, 5.3, 5.4, 1.8 | planned | |
 | 6.0 | design | App | — | done | controller |
 | 6.1 | two-page-swipe | App | 6.0 | done | A |
