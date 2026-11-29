@@ -10,7 +10,7 @@ export type Values = { weight: number; reps: number };
 
 /** Mark a set done with the weight and reps actually used. */
 export const completeSet = (s: Session, i: number, j: number, v: Values, now: Date): Session =>
-  onSet(s, i, j, () => ({ ...v, done: true, at: now.toISOString() }));
+  onSet(s, i, j, (r) => ({ ...r, ...v, done: true, at: now.toISOString() }));   // keeps the row's other marks (warm-up)
 
 /** Take a tick back (a set ticked by mistake); its numbers stay. */
 export const uncompleteSet = (s: Session, i: number, j: number): Session =>

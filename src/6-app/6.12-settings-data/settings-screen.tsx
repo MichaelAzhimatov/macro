@@ -7,10 +7,12 @@ import { ImportLog } from './import-log';
 import { NamesSection } from './names-screen';
 import { SyncSection, type SyncWiring } from '../6.14-sync-settings/index';
 import { exportFileName } from './preview';
+import { EraseSection } from './erase-section';
+import type { Backend } from '../../0-core/0.2-storage-sync/index';
 
-interface Props { snapshot: Snapshot; app: App; onChange: () => void; onTargets: () => void; onBack: () => void; sync?: SyncWiring }
+interface Props { snapshot: Snapshot; app: App; onChange: () => void; onTargets: () => void; onBack: () => void; sync?: SyncWiring; backend?: Backend }
 
-export function SettingsScreen({ snapshot: s, app, onChange, onTargets, onBack, sync }: Props) {
+export function SettingsScreen({ snapshot: s, app, onChange, onTargets, onBack, sync, backend }: Props) {
   return (
     <main>
       <Button ghost onTap={onBack}>← Back</Button>
@@ -25,6 +27,7 @@ export function SettingsScreen({ snapshot: s, app, onChange, onTargets, onBack, 
         <Button onTap={() => downloadText(exportFileName(s.today), app.exportAll())}>Export all data</Button>
         <Button ghost onTap={onTargets}>Targets</Button>
       </Card>
+      {backend && <EraseSection backend={backend} backup={() => downloadText(exportFileName(s.today), app.exportAll())} />}
     </main>
   );
 }

@@ -4,7 +4,7 @@ import { emptyDay, type Day } from '../../0-core/0.1-data-model/index';
 import { makeLibrary, resolveWithVariant } from '../../2-training/2.1-exercise-library/index';
 import type { Routine } from '../../2-training/2.2-routines/index';
 import { completeSet, makeEntry, newSession, skipExercise, startSession } from '../../2-training/2.3-live-session/index';
-import { coverView, exerciseHeader, noteOf, routineView, searchRows, setLine, summaryView } from './index';
+import { coverView, exerciseHeader, hintLine, noteOf, routineView, setLabel, searchRows, setLine, summaryView } from './index';
 
 const lib = makeLibrary();
 const SQUAT = resolveWithVariant(lib, 'squat')!.id, BIKE = resolveWithVariant(lib, 'air bike')!.id;
@@ -71,5 +71,23 @@ describe('6.4 searchRows', () => {
     expect(rows.length).toBeGreaterThan(0);
     expect(rows[0]).toMatchObject({ id: expect.any(String), text: expect.any(String), meta: expect.any(String) });
     expect(searchRows(lib, '')).toEqual([]);
+  });
+});
+
+describe('6.4 warm-ups and the next-load hint', () => {
+  const row = (weight: number, warmup?: true) => ({ weight, reps: 5, done: true, ...(warmup ? { warmup } : {}) });
+  it('numbers working sets only, and calls warm-up rows warm-ups', () => {
+    const sets = [row(45, true), row(95, true), row(135), row(135)];
+    expect(sets.map((_, j) => setLabel(sets, j))).toEqual(['Warm-up', 'Warm-up', 'Set 1', 'Set 2']);
+  });
+  it('leaves warm-ups out of the workout volume', () => {
+    const e = { ...makeEntry(lib, SQUAT, { sets: 2, reps: 5, load: 100, restSec: 60 }), sets: [row(45, true), row(100)] };
+    expect(summaryView({ ...newSession('T', new Date()), exercises: [e] }).volume).toBe(500);
+  });
+  it('shows the hint only once two sessions are logged, with its reason', () => {
+    const e = makeEntry(lib, SQUAT, { sets: 3, reps: '8-12', load: 100, restSec: 60 });
+    const day = (date: string): Day => ({ ...emptyDay(date), training: [{ at: null, exercise: e.name, sets: [[100, 12], [100, 12], [100, 12]] }] });
+    expect(hintLine([day('2026-01-01')], lib, e)).toBeNull();
+    expect(hintLine([day('2026-01-01'), day('2026-01-05')], lib, e)).toMatch(/^Next: add load — /);
   });
 });

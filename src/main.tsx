@@ -81,7 +81,7 @@ function Home() {
             onDelete={(k) => { app.deleteFood(k); change(); }} />
         </>
       )}
-      {view === 'settings' && <SettingsScreen snapshot={s} app={app} onChange={change} onTargets={() => setView('targets')} onBack={back} sync={{ sync, store, backend: localStorage }} />}
+      {view === 'settings' && <SettingsScreen snapshot={s} app={app} onChange={change} onTargets={() => setView('targets')} onBack={back} sync={{ sync, store, backend: localStorage }} backend={localStorage} />}
       {view === 'review' && <ReviewScreen items={s.review} onBack={back} />}
       {view === 'health' && <HealthScreen snapshot={s} app={app} onChange={change} onBack={back} />}
       {view === 'progress' && <ProgressScreen days={s.days} actions={s.actions} today={s.today} targets={s.targets} lib={s.lib} routines={s.routines} onBack={back} />}
