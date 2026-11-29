@@ -229,3 +229,12 @@ table, grams). Logging "chicken pasta" (or "half chicken pasta", or 1 of 4 servi
 `meals` row with `meal_items` copied from the saved meal, scaled by the portion — still
 links to foods with grams, so a food correction re-counts it. Editing the saved meal later
 (more pasta) changes future logs only; past days keep the grams actually eaten.
+
+## 9. Data the phone owns syncs as rows too (2026-11-29)
+
+Coach lists (review items, action items) are written by the coach and only pulled by
+phones. Everything the **user** enters on the phone must sync both ways as row tables
+(id, rev, deleted, same merge rule): `health_entries` (injuries, illnesses, protocols — the
+coach can add rows too), `labs`, `context` (one row), `routines` + `routine_exercises`,
+`exercise_names` (aliases and custom exercises), `profile` (one row). Until storage v2
+carries them, these stay on the phone only. **Deploy is blocked until they do.**

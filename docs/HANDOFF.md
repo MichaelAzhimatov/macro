@@ -86,6 +86,6 @@ In progress (branches pushed to GitHub as `lane-a` … `lane-d`):
 2. (done) Lane C: sync redesign merged. Next: lane D wires sync into the app (settings screen: server URL + key, status, review-and-confirm damaged data). Then storage v2 (lane C): one table per kind, rows linked by id (DATA.md §5–7; owner decisions recorded there). Plan for an async IndexedDB store (in-memory copy, write-behind).
 3. (done) Lane A: 2.1/2.2 merged (private check: 52 exact all correct, 11 suggested, 3 multi-exercise unresolved).
 4. (done) Workout side: 2.3, 6.4 (one-line sets, rest timer, auto-advance, restore), 2.4 rest timer, 3.2 lift progress. Remaining: routine editor screen, custom exercises + confirming suggested names.
-5. Deploy (needs the owner's free Cloudflare account): follow docs/DEPLOY.md, then add the
+5. Deploy — BLOCKED until storage v2 syncs phone-owned data as rows (DATA.md §9). Then (needs the owner's free Cloudflare account): follow docs/DEPLOY.md, then add the
    connector in claude.ai.
 6. Phase 5: sharing with other people (per-user auth, onboarding for newcomers).
