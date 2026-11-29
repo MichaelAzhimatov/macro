@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import type { LabResult } from '../../3-progress/3.5-health/index';
 import type { App } from '../6.5-app-state/index';
-import { Button, Card, Field, Flag, Heading, Label, Row } from '../6.0-design/index';
+import { Button, Card, Field, Flag, Heading, Note, Row } from '../6.0-design/index';
 import { blankLab, labFromForm, labRows } from './health-view';
 
 export function LabsCard({ labs, today, app, onChange }: { labs: LabResult[]; today: string; app: App; onChange: () => void }) {
@@ -20,7 +20,7 @@ export function LabsCard({ labs, today, app, onChange }: { labs: LabResult[]; to
   return (
     <Card>
       <Heading>Lab results</Heading>
-      {rows.length === 0 && <div><Label>No results yet. Add a blood test (vitamin D 25-OH, ferritin, B12 ...) and it replaces the food estimate for that nutrient.</Label></div>}
+      {rows.length === 0 && <Note>No results yet. Add a blood test (vitamin D 25-OH, ferritin, B12 ...) and it replaces the food estimate for that nutrient.</Note>}
       {rows.map((r) => (
         <div key={r.id}>
           <Row text={r.title} meta={r.meta} />

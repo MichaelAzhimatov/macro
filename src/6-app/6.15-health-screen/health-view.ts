@@ -31,7 +31,7 @@ export function vitaminRows(rows: HealthRow[]) {
     const m = Math.round(r.coverage.measured * 100), e = Math.round(r.coverage.estimated * 100);
     const confirm = r.confirm.slice(0, MAX_CONFIRM).map((c) => REASON[c.reason](c.name));
     return {
-      nutrient: r.nutrient, label: MICROS[r.nutrient].label,
+      nutrient: r.nutrient, label: MICROS[r.nutrient].label, key: r.verdict,
       verdict: r.verdict === 'over-limit' && r.limitName === 'CDRR' ? 'Over the CDRR' : WORD[r.verdict],
       range, coverage: `measured ${m} % · estimated ${e} % · unknown ${100 - m - e} %`,
       confirm, moreConfirm: Math.max(0, r.confirm.length - MAX_CONFIRM),

@@ -21,7 +21,7 @@ export interface NutrientRow {
   ul?: number;               // the upper limit, when one applies to food (sodium: the CDRR, see `limitName`)
   limitName?: 'UL' | 'CDRR';
   verdict: Verdict;
-  confirm: { name: string; reason: Reason }[];   // what would fix an unknown, most energy first: link a food to a USDA look-alike, add grams per item, or add a food the meal text did not match
+  confirm: { name: string; reason: Reason; cal: number }[];   // what would fix an unknown, most energy first: link a food to a USDA look-alike, add grams per item, or add a food the meal text did not match
   foods: string[];           // up to 3 of your own foods that have it: eaten in the window first, then richest per calorie
   note?: string;
 }
@@ -75,7 +75,7 @@ export function nutrientReport(days: Day[], table: FoodTable, profile: Profile, 
       nutrient: k, floor, likely, coverage, reference: ref?.value ?? null, ear: ref?.ear ?? null,
       ...(ul === undefined ? {} : { ul, limitName: ref!.limitName }), ...(ref?.note ? { note: ref.note } : {}),
       verdict: ref && floor !== null && likely !== null ? judge(floor, likely, coverage, ref) : 'cant-tell',
-      confirm: [...t.unknown].sort((a, b) => b[1].cal - a[1].cal || a[0].localeCompare(b[0])).map(([name, x]) => ({ name, reason: x.reason })),
+      confirm: [...t.unknown].sort((a, b) => b[1].cal - a[1].cal || a[0].localeCompare(b[0])).map(([name, x]) => ({ name, reason: x.reason, cal: x.cal })),
       foods: topFoods(table, k, got.eaten),
     };
   });

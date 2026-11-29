@@ -1,24 +1,30 @@
-// 6.15 health-screen — the vitamins and minerals report: a verdict, a range and where the numbers come from, per nutrient
-import { Card, Heading, Label, Row } from '../6.0-design/index';
-import type { vitaminRows } from './health-view';
+// 6.15 health-screen — vitamins and minerals: what to confirm once, then one compact row per nutrient that can be judged (tap for details)
+import { useState } from 'preact/hooks';
+import { Badge, Card, Heading, Note } from '../6.0-design/index';
+import type { vitaminView } from './vitamin-view';
 
-type VRow = ReturnType<typeof vitaminRows>[number];
-const Line = ({ text }: { text: string | null }) => (text ? <div><Label>{text}</Label></div> : null);
-
-export function VitaminsCard({ rows, empty }: { rows: VRow[] | null; empty: string | null }) {
+export function VitaminsCard({ view, empty }: { view: ReturnType<typeof vitaminView> | null; empty: string | null }) {
+  const [open, setOpen] = useState<string | null>(null);
   return (
-    <Card>
+    <>
       <Heading>Vitamins and minerals</Heading>
-      <Line text={empty} />
-      {rows?.map((r) => (
-        <div key={r.nutrient}>
-          <Row text={`${r.label}: ${r.verdict}`} meta={`${r.range} · ${r.coverage}`} />
-          <Line text={r.lab} />
-          <Line text={r.context} />
-          <Line text={r.confirm.length ? `To confirm: ${r.confirm.join(' · ')}${r.moreConfirm ? ` · and ${r.moreConfirm} more` : ''}` : null} />
-          <Line text={r.confirmEmpty} />
-        </div>
+      {empty && <Note>{empty}</Note>}
+      {view?.see && (
+        <Card>
+          <Heading>To see your vitamins</Heading>
+          {view.see.note && <Note>{view.see.note}</Note>}
+          {view.see.items.map((t) => <Note key={t}>{t}</Note>)}
+          {view.see.more > 0 && <Note>and {view.see.more} more</Note>}
+        </Card>
+      )}
+      {view?.rows.map((r) => (
+        <Card key={r.nutrient} onTap={() => setOpen(open === r.nutrient ? null : r.nutrient)}>
+          <div><b>{r.label}</b> <Badge text={r.badge.text} tone={r.badge.tone} /></div>
+          <Note>{r.range}</Note>
+          {open === r.nutrient && r.details.map((d) => <Note key={d}>{d}</Note>)}
+        </Card>
       ))}
-    </Card>
+      {view?.undecided && <Note>{view.undecided}</Note>}
+    </>
   );
 }
