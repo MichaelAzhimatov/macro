@@ -160,3 +160,33 @@ describe('6.7 usdaLine', () => {
     expect(usdaLine({ ...base, serving_g: 150 })).toBe('93 cal · 7.3 g protein · per 100 g · serving 150 g');
   });
 });
+
+describe('6.7 vitamins, minerals and the confirmed look-alike survive editing', () => {
+  const old: Food = {
+    key: 'yogurt', per: 'g', source: 'usda', macros: { cal: 0.6, protein: 0.1, carb: 0.05, fat: 0.03, sugar: 0.04, fiber: 0 },
+    micros: { calcium: 1.2, b12: 0.005 }, ref: { fdcId: 170903, name: 'Yogurt, Greek, plain', micros: { zinc: 0.009 } }, fdc_id: 1, note: 'n',
+  };
+  it('keeps micros and ref when only a macro is edited', () => {
+    const f = ok({ ...fromFood(old), cal: '70' }, old);
+    expect(f.micros).toEqual({ calcium: 1.2, b12: 0.005 });
+    expect(f.ref).toEqual(old.ref);
+    expect(f.macros.cal).toBe(0.7);
+  });
+  it('keeps them when saving unchanged', () => {
+    expect(ok(fromFood(old), old)).toEqual(old);
+  });
+  it('drops them when the basis changes (per gram to per item), because they cannot be converted', () => {
+    const f = ok({ ...fromFood(old), per: 'unit' }, old);
+    expect(f.micros).toBeUndefined();
+    expect(f.ref).toBeUndefined();
+  });
+  it('a USDA import keeps the micros USDA reported', () => {
+    const row: UsdaRow = { fdc_id: 9, name: 'Eggs', brand: null, barcode: null, dataset: 'foundation', category: null, serving_g: null, serving_text: null,
+      usda_date: '2026-10-29', cal: 143, protein: 12.6, carb: 0.7, fat: 9.5, sugar: 0.4, fiber: 0, kind: 'generic', iron: 1.75, vitD: 2, vitC: null };
+    const d = fromUsda(row);
+    const r = toFood(d.values, undefined, d.origin);
+    if ('error' in r) throw new Error(r.error);
+    expect(r.food.micros).toEqual({ iron: 0.0175, vitD: 0.02 });
+  });
+});
+

@@ -1,5 +1,5 @@
 // 6.7 my-foods — pure form logic: label numbers (per 100 g or per item) to and from a Food
-import type { Food, Macros, Provenance } from '../../0-core/0.1-data-model';
+import type { Food, Macros, Micros, Provenance } from '../../0-core/0.1-data-model';
 import { toFood as usdaToFood, type UsdaRow } from '../../4-food-data/4.1-usda/4.1.2-client';
 import { validateFoods } from '../../1-nutrition/1.2-food-table';
 
@@ -18,7 +18,7 @@ export const sourceOptions = (old?: Food): Provenance[] =>
   old?.source === 'usda' ? ['label', 'measured', 'reference', 'usda'] : ['label', 'measured', 'reference'];
 
 /** Where an imported food came from; `missing` names the nutrients USDA did not report. */
-export interface UsdaOrigin { fdc_id: number; barcode?: string; missing?: string[] }
+export interface UsdaOrigin { fdc_id: number; barcode?: string; missing?: string[]; micros?: Micros }   // micros: the vitamins and minerals USDA reported
 export interface UsdaDraft { values: FormValues; missing: string[]; origin: UsdaOrigin }
 
 const clean = (x: number) => String(+x.toFixed(4));
@@ -39,7 +39,7 @@ export function fromUsda(row: UsdaRow): UsdaDraft {
   const values = fromFood(food);
   for (const m of missing) values[m as (typeof NUMS)[number]] = '';
   const barcode = row.barcode && /^\d{6,14}$/.test(row.barcode) ? { barcode: row.barcode } : {};
-  return { values, missing, origin: { fdc_id: row.fdc_id, ...barcode, missing } };
+  return { values, missing, origin: { fdc_id: row.fdc_id, ...barcode, missing, ...(food.micros ? { micros: food.micros } : {}) } };
 }
 
 /** A Food ready to save, or the first problem in plain words (1.2's own checks included). `origin` marks a USDA import. */
@@ -64,8 +64,12 @@ export function toFood(v: FormValues, old?: Food, origin?: UsdaOrigin): { food: 
   const blanks = (origin?.missing ?? []).filter((m) => v[m as (typeof NUMS)[number]]?.trim() === '');
   const note = blanks.length ? `USDA did not report ${blanks.join(', ')} (counted as 0)` : old?.note;
   const ids = origin ?? old;   // a USDA import, or the ids an imported food already carries
+  const basisKept = !old || old.per === v.per;   // vitamins and minerals share the macros' basis: a changed basis cannot carry them over
+  const micros = origin?.micros ?? (basisKept ? old?.micros : undefined);
+  const ref = basisKept ? old?.ref : undefined;
   const food: Food = {
     key, per: v.per, macros, source: v.source,
+    ...(micros ? { micros } : {}), ...(ref ? { ref } : {}),
     ...(bare ? { bare } : {}), ...(aliases.length ? { aliases } : {}), ...(note ? { note } : {}),
     ...(ids?.fdc_id ? { fdc_id: ids.fdc_id } : {}), ...(ids?.barcode ? { barcode: ids.barcode } : {}),
   };
