@@ -20,6 +20,9 @@ import type { Routine } from '../../2-training/2.2-routines/index';
 import type { Session } from '../../2-training/2.3-live-session/index';
 import { cleanWeights, localDate } from './state';
 
+/** A backup copies a list as it is stored: any object rows, nothing checked or dropped. */
+const asStored = (raw: unknown) => ({ items: (Array.isArray(raw) ? raw : []).filter((r): r is object => typeof r === 'object' && r !== null), errors: [] as string[] });
+
 export interface Snapshot {
   days: Day[]; table: FoodTable; targets: Targets; today: string;
   review: ReviewItem[]; health: HealthEntry[]; actions: ActionItem[]; labs: LabResult[]; context: HealthContext; problems: string[];
@@ -87,7 +90,8 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
     labs: store.loadList('labs', validateLabs), context: store.loadList('context', validateContext)[0] ?? {},
     aliases: store.loadList('aliases', validateAliases), customExercises: store.loadList('exercises', validateCustom),
     session: store.loadList('session', validateSession)[0] ?? null,
-    kept: store.kept(['days', 'foods', 'targets', 'profile', 'routines', 'session', 'review', 'health', 'actions', 'labs', 'context', 'aliases', 'exercises']),
+    plan: store.loadList('plan', asStored)[0] ?? null,   // 6.16's plan row, as stored; 6.16 checks it when it loads
+    kept: store.kept(['days', 'foods', 'targets', 'profile', 'routines', 'session', 'review', 'health', 'actions', 'labs', 'context', 'aliases', 'exercises', 'plan']),
   }, null, 2);
   return { snapshot, logMeal, deleteMeal, logWeight, saveFood, deleteFood, saveTargets, reload, syncNow, workout: w, health: hl, importDays, importFoods, exportAll, confirmAlias: names.confirmAlias, removeAlias: names.removeAlias, addCustomExercise: names.addCustomExercise };
 }
