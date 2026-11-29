@@ -23,7 +23,7 @@ const NEED = {
   carb: 'Add a carb food to your table (rice, oats, bread, potatoes…).',
 } as const;
 /** Protein stays within this share of its running target; more crowds out carbs and costs money. */
-const PROTEIN_MAX = 1.2, CANDIDATES = 20;
+const PROTEIN_MAX = 1.2;
 const fail = (message: string, skipped: Skipped[]): DayPlan => ({ meals: [], totals: { ...ZERO }, misses: [], nutrientNotes: [], skipped, message });
 
 /** Targets for the first k of n meals: the day's, times k/n (sugar cap and fiber floor too). */
@@ -51,9 +51,9 @@ function build(targets: Targets, table: FoodTable, prefs: DayPrefs): DayPlan {
   for (let k = 1; k <= n; k++) {
     const goal = upTo(targets, k, n);
     let found: ReturnType<typeof closers>;
-    try { found = closers(sofar, goal, table, mealGrid(r, k - 1, k === n), CANDIDATES); }   // best first
+    try { found = closers(sofar, goal, table, mealGrid(r, k - 1, k === n), 1, { proteinMax: PROTEIN_MAX * goal.protein }); }
     catch (e) { return fail(`Couldn't plan meal ${k}: ${(e as Error).message}.`, skipped); }   // never throw on a valid table
-    const best = found.find((c) => c.end.protein <= PROTEIN_MAX * goal.protein) ?? found[0];
+    const best = found[0];
     if (!best) return fail(`No mix of your foods fits meal ${k} of ${n}. Add more foods to your table, or try ${n === 3 ? 4 : n - 1} meals.`, skipped);
     const items = best.parts.map((part) => {
       const [, q, key] = /^(\d+(?:\.\d+)?)g? (.+)$/.exec(part)!;
@@ -66,6 +66,8 @@ function build(targets: Targets, table: FoodTable, prefs: DayPrefs): DayPlan {
   }
   const floor = (0.25 * targets.protein) / n;
   const low = meals.flatMap((m, i) => (m.macros.protein < floor ? [`meal ${i + 1} protein ${m.macros.protein} g, under ${Math.round(floor)} g`] : []));
+  const kcal = 4 * targets.protein + 4 * targets.carb + 9 * targets.fat, gap = targets.cal - kcal;
+  const sums = Math.abs(gap) > 0.05 * targets.cal ? [`your protein, carb and fat targets add up to ${Math.round(kcal)} kcal, ${Math.round(Math.abs(gap))} ${gap > 0 ? 'under' : 'over'} ${targets.cal} — something has to ${gap > 0 ? 'go over' : 'fall short'}`] : [];
   const over = sofar.protein > PROTEIN_MAX * targets.protein ? [`protein ${sofar.protein} g, over your ${targets.protein} g target`] : [];
-  return { meals, totals: sofar, misses: [...last, ...over, ...low], nutrientNotes: nutrientNotes(used, prefs.profile), skipped };
+  return { meals, totals: sofar, misses: [...sums, ...last, ...over, ...low], nutrientNotes: nutrientNotes(used, prefs.profile), skipped };
 }

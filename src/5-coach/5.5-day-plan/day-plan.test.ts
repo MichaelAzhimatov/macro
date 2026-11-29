@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeTable } from '../../1-nutrition/1.2-food-table';
 import { ALLERGY_NOTE, dayPlan } from './day-plan';
-import { BALANCED, TARGETS, VEGAN } from './fixtures';
+import { BALANCED, BIG, BREADY, TARGETS, VEGAN } from './fixtures';
 
 const table = (foods = BALANCED) => makeTable(foods, []);
 const keys = (p: ReturnType<typeof dayPlan>) => p.meals.flatMap((m) => m.items.map((i) => i.key));
@@ -66,6 +66,21 @@ describe('dayPlan', () => {
       expect(Math.abs(p.totals.cal - TARGETS.cal)).toBeLessThanOrEqual(0.03 * TARGETS.cal);
       for (const i of p.meals.at(-1)!.items) expect(i.per === 'unit' ? Number.isInteger(i.qty) : (i.qty * 10) % 25 === 0).toBe(true);
     }
+  });
+  it('trades carbs off on a bread-heavy table: light fats carry their share, protein stays under its ceiling', () => {
+    for (const meals of [3, 4, 5]) {
+      const t0 = performance.now();
+      const p = dayPlan(BIG, table(BREADY), { meals });
+      expect(performance.now() - t0).toBeLessThan(500);
+      expect(Math.abs(p.totals.cal - BIG.cal)).toBeLessThanOrEqual(0.03 * BIG.cal);
+      expect(p.totals.carb).toBeLessThanOrEqual(1.12 * BIG.carb);
+      expect(p.totals.protein).toBeLessThanOrEqual(1.2 * BIG.protein + 2);
+      expect(p.totals.fat).toBeGreaterThanOrEqual(0.9 * BIG.fat);
+    }
+  });
+  it('says when the macro targets do not add up to the calories', () => {
+    expect(dayPlan(BIG, table(BREADY), {}).misses).toContain('your protein, carb and fat targets add up to 2645 kcal, 255 under 2900 — something has to go over');
+    expect(dayPlan(TARGETS, table(), {}).misses.join(' ')).not.toMatch(/add up to/);
   });
   it('ranks cheaper foods first when prices are given', () => {
     const cheap = dayPlan(TARGETS, table(), { prices: { egg: 0.2, 'chicken breast': 2, 'greek yogurt': 1 } });

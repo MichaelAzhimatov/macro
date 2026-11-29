@@ -14,11 +14,12 @@ describe('roles and grid', () => {
     expect(r.fat.map((f) => f.key)).toEqual(['olive oil']);
     expect(r.produce.map((f) => f.key)).toEqual(['broccoli', 'orange']);
   });
-  it('uses unit counts for per-unit foods and small steps for fats', () => {
+  it('uses unit counts for per-unit foods and gram steps set by kcal', () => {
     const grid = mealGrid(r, 0);
     expect(mealGrid(r, 1).find((x) => x.key === 'orange')?.qty).toEqual([0, 1, 2, 3]);
     expect(grid.find((x) => x.key === 'olive oil')?.qty).toEqual([0, 5, 10, 15, 20]);
-    expect(grid.find((x) => x.key === 'chicken breast')?.qty).toEqual([0, 50, 100, 150, 200]);
+    expect(grid.find((x) => x.key === 'chicken breast')?.qty).toEqual([0, 60, 120, 180, 240]);   // 400 kcal cap
+    expect(mealGrid(r, 0, true).find((x) => x.key === 'chicken breast')?.qty).toHaveLength(9);   // finer for the last meal
   });
   it('rotates the protein and carb foods from meal to meal', () => {
     expect(mealGrid(r, 0).map((x) => x.key)).not.toEqual(mealGrid(r, 1).map((x) => x.key));

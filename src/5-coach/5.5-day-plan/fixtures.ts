@@ -27,3 +27,18 @@ export const VEGAN: Food[] = [
 ];
 
 export const TARGETS = { cal: 2000, protein: 140, carb: 210, fat: 65, sugarMax: 60, fiberMin: 25 };
+
+/** Shaped like a real bread-heavy table: breads per g, eggs and bananas per unit, lean meats, small fats. */
+export const BREADY: Food[] = [
+  g('bread', m(2.65, 0.09, 0.49, 0.032, 0.05, 0.027)),
+  g('bagel', m(2.57, 0.1, 0.5, 0.016, 0.06, 0.02)),
+  g('ciabatta', m(2.7, 0.09, 0.5, 0.035, 0.02, 0.02)),
+  u('egg', m(72, 6.3, 0.4, 4.8), { aliases: ['eggs'] }),
+  u('banana', m(105, 1.3, 27, 0.4, 14, 3.1)),
+  g('chicken breast', m(1.65, 0.31, 0, 0.036)),
+  g('lean beef', m(1.37, 0.21, 0, 0.05)),
+  g('cottage cheese', m(0.98, 0.11, 0.034, 0.043, 0.027)),
+  g('avocado', m(1.6, 0.02, 0.085, 0.147, 0.007, 0.067)),
+  g('chia seeds', m(4.86, 0.17, 0.42, 0.31, 0, 0.34)),
+];
+export const BIG = { cal: 2900, protein: 170, carb: 300, fat: 85, sugarMax: 60, fiberMin: 30 };
