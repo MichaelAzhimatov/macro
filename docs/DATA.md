@@ -211,9 +211,10 @@ card C folds them into one:
 
 - **"My foods" is not a second table:** it is the user's `food_names` rows (their word →
   food id). Picking a USDA food adds a name that links to the USDA row; nothing is copied.
-- **Fixing a food:** the user's own row is edited in place. A USDA row is never edited; a
-  correction makes the user's own row with `replaced_by` set on nothing and the name moved
-  to it (the USDA row stays for everyone else).
+- **Fixing a food:** the user's own row is edited in place. A shared USDA row is never
+  edited (other users rely on it); correcting one creates the user's own row with the right
+  numbers and moves the user's names to it, so from then on that row is the one truth for
+  this user.
 - **Phone offline:** the phone keeps the rows it links to, under the same ids, as a cache it
   never edits and refreshes on sync. It is not a second truth.
 - **Prices** stay in their own table and link by food id (§3).
