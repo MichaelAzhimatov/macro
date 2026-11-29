@@ -1,6 +1,6 @@
 // 0.2 storage-sync — one validator per row table: what counts as a row of that table; unknown fields are dropped
 import { isValidIso } from '../0.3-import-export';
-import type { Row, Table } from './rows';
+import type { OwnedTable, Row, Table } from './rows';
 
 type Check = (v: unknown) => boolean;
 const text = (max: number, min = 0): Check => (v) => typeof v === 'string' && v.length >= min && v.length <= max;
@@ -13,7 +13,25 @@ interface Spec { required: Record<string, Check>; optional?: Record<string, Chec
 
 const MACRO = num(1_000_000);
 /** Every table must have one: adding a table to 0.2's TABLES fails the build here until its validator is written. */
+const iso: Check = (v) => typeof v === 'string' && isValidIso(v);
+const oneOf = (...ok: string[]): Check => (v) => typeof v === 'string' && ok.includes(v);
+const obj = (maxBytes: number): Check => (v) => typeof v === 'object' && v !== null && !Array.isArray(v) && JSON.stringify(v).length <= maxBytes;
+/** The rows the user keeps outside any day (DATA.md §9). A kind with one row keeps the whole thing in `v` (its own block checks it when it loads). */
+const OWNED: Record<OwnedTable, Spec> = {
+  health_entries: { required: { kind: oneOf('injury', 'illness', 'protocol'), title: text(500), status: oneOf('active', 'closed'), start: iso, notes: text(10_000) }, optional: { end: iso, joint: text(40) } },
+  labs: { required: { test: text(200), value: num(1e9), unit: text(40), on: iso, note: text(2_000) } },
+  context: { required: { v: obj(2_000) } },
+  routines: { required: { name: text(200) }, optional: { pos: int(100_000) } },
+  routine_exercises: { required: { routine: text(100, 1), n: int(1_000), exerciseId: text(100, 1), sets: int(20), reps: (v) => text(20, 1)(v) || num(100, 1)(v), restSec: int(600) }, optional: { load: num(10_000) } },
+  exercise_names: { required: { kind: oneOf('alias', 'custom') }, optional: { name: text(200, 1), exerciseId: text(100, 1), v: obj(5_000) },
+    check: (r) => (r.kind === 'alias' ? (r.name !== undefined && r.exerciseId !== undefined ? null : 'an alias needs name and exerciseId') : r.v !== undefined ? null : 'a custom exercise needs v') },
+  profile: { required: { v: obj(5_000) } },
+  plan: { required: { v: obj(15_000) } },
+  food_prefs: { required: { v: obj(5_000) } },
+  favourites: { required: {} },
+};
 const SPEC: Record<Table, Spec> = {
+  ...OWNED,
   meals: { required: { at: orNull(time), name: text(500), cal: MACRO, protein: MACRO, carb: MACRO, fat: MACRO, sugar: MACRO, fiber: MACRO, q: num(100) } },
   workout_entries: { required: { at: orNull(time), exercise: text(200, 1) }, optional: { variant: text(80), note: text(200) } },   // one exercise done on a date; its sets are rows that point at it
   workout_sets: { required: { entry: text(100, 1), n: int(10_000), load: num(10_000), reps: num(100_000) } },

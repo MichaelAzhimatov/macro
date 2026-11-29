@@ -1,6 +1,6 @@
 // 5.1 connector — what every tool needs: the database, the owner's local date/time, and loaders
 import type { Day, Targets } from '../../0-core/0.1-data-model';
-import { stampFoods, dayOfRows, diffDay, emptyRows, TABLES, type FoodsRecord } from '../../0-core/0.2-storage-sync';
+import { stampFoods, dayOfRows, diffDay, emptyRows, DAY_TABLES, type FoodsRecord } from '../../0-core/0.2-storage-sync';
 import { dayView, daysView, getRow, MergeConflictError, putRow, putRows, rowsOfDates, TooLargeError, type Db } from '../../0-core/0.4-sync-server';
 import { makeTable, validateFoods, type FoodTable } from '../../1-nutrition/1.2-food-table';
 import type { Composite, Food } from '../../0-core/0.1-data-model';
@@ -41,7 +41,7 @@ export async function modifyDay(db: Db, date: string, change: (d: Day) => void):
   change(day);
   const changed = diffDay(day, stored);
   try {
-    for (const t of TABLES) {
+    for (const t of DAY_TABLES) {
       const { rejected } = changed[t].length ? await putRows(db, t, changed[t]) : { rejected: [] };
       if (rejected.length) throw new ToolError(`not saved: ${rejected[0]!.reason}`, { rejected });   // the tables refused a row: say so, never drop it silently
     }

@@ -1,6 +1,7 @@
 // 6.5 app-state — tests: Health entries, lab results and context
 import { describe, expect, it } from 'vitest';
 import { localStore, memoryBackend, type Backend } from '../../0-core/0.2-storage-sync/index';
+import { validateHealth } from '../../3-progress/3.5-health/index';
 import { createApp } from './index';
 
 const at = () => new Date('2030-02-01T09:00:00');
@@ -37,7 +38,7 @@ describe('6.5 health entries', () => {
     const id = app.snapshot().health[0]!.id;
     expect(app.health.closeHealth(id, '2030-01-01').error).toMatch(/end is before start/);
     expect(app.snapshot().health[0]!.status).toBe('active');
-    expect(JSON.parse(backend.getItem('macro.v1.health')!)).toHaveLength(1);
+    expect(localStore(backend).loadList('health', validateHealth)).toHaveLength(1);
   });
   it('re-reads the store first, so another tab\'s entry is not lost', () => {
     const { backend, app } = fresh();

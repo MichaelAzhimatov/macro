@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { emptyDay, type Food } from '../../0-core/0.1-data-model/index';
 import { localStore, memoryBackend } from '../../0-core/0.2-storage-sync/index';
 import { cleanWeights, createApp } from './index';
+import { validateProfile } from './targets';
 
 const at = () => new Date('2026-01-05T09:00:00');
 const macros = { cal: 1, protein: 0, carb: 0, fat: 0, sugar: 0, fiber: 0 };
@@ -136,7 +137,7 @@ describe('6.5 exportAll', () => {
     const intake = { weightKg: 80, heightCm: 178, ageYears: 35, sex: 'male', activity: 'moderate', goal: 'maintain' };
     backend.setItem('macro.v1.profile', JSON.stringify([intake]));
     const app = createApp(localStore(backend), at);
-    backend.setItem('macro.v1.profile', JSON.stringify([{ ...intake, goal: 'lose' }]));   // changed after start-up
+    localStore(backend).saveList('profile', [{ ...intake, goal: 'lose' } as never], validateProfile);   // changed after start-up, by another tab
     expect(JSON.parse(app.exportAll()).profile.goal).toBe('lose');
     backend.setItem('macro.v1.profile.corrupt.0', '[broken');
     expect(JSON.parse(app.exportAll()).kept['profile.corrupt.0']).toBe('[broken');

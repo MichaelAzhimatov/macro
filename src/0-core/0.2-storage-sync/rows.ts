@@ -2,8 +2,16 @@
 import { DELETE_JUMP, canon } from './merge';
 import type { Reader } from './readers';
 
-export const TABLES = ['meals', 'workout_entries', 'workout_sets', 'sessions', 'weighins', 'sleep', 'body', 'notes'] as const;
+/** The tables a Day is a view of: their rows carry a real date. */
+export const DAY_TABLES = ['meals', 'workout_entries', 'workout_sets', 'sessions', 'weighins', 'sleep', 'body', 'notes'] as const;
+/** What the user (or the coach) keeps outside any day (DATA.md §9): their rows all carry the one bucket date below. */
+export const OWNED_TABLES = ['health_entries', 'labs', 'context', 'routines', 'routine_exercises', 'exercise_names', 'profile', 'plan', 'food_prefs', 'favourites'] as const;
+export const TABLES = [...DAY_TABLES, ...OWNED_TABLES] as const;
 export type Table = (typeof TABLES)[number];
+export type DayTable = (typeof DAY_TABLES)[number];
+export type OwnedTable = (typeof OWNED_TABLES)[number];
+export const OWNED_DATE = '2000-01-01';
+export const isOwned = (t: string): t is OwnedTable => (OWNED_TABLES as readonly string[]).includes(t);
 /** Ids are unique within a table (the server merges by table and id across all dates). */
 export interface Row { id: string; date: string; rev: number; deleted?: true; [field: string]: unknown }
 

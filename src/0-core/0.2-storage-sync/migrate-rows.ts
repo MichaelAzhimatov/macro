@@ -1,6 +1,6 @@
 // 0.2 storage-sync — the move from whole days (the old single blob, then one key per date) to rows; the old copies are never deleted
 import { dayOfRows, emptyRows, rowsOfDay, type Rows } from './day-view';
-import { TABLES, mergeRows, type Row } from './rows';
+import { DAY_TABLES, mergeRows, type Row } from './rows';
 import { DELETE_JUMP } from './merge';
 import { daysReader, type Reader } from './readers';
 import { KEY, listKeys, type Io } from './io';
@@ -26,7 +26,7 @@ export function rowsOfOldDay(day: Day): Rows {
   return rows;
 }
 
-export interface RowIo { putOrKeep(t: (typeof TABLES)[number], rows: Row[]): number; rowsOf(date: string): Rows }
+export interface RowIo { putOrKeep(t: (typeof DAY_TABLES)[number], rows: Row[]): number; rowsOf(date: string): Rows }
 /** `convertDayKeys` does the whole change of the journal in one write: it drops the older "day:<date>" marks and adds the row marks that
  *  `marksFor(dates)` names. If that write fails nothing changes, so the day marks are still there for the next start. */
 export interface Marker { convertDayKeys(marksFor: (dates: string[]) => string[]): void }
@@ -42,7 +42,7 @@ export function rowMigration(backend: Backend, io: Io, rs: RowIo, j: Marker) {
     const byDate = new Map<string, Rows>();
     const add = (day: Day) => {
       const have = byDate.get(day.date) ?? emptyRows(), next = rowsOfOldDay(day);
-      byDate.set(day.date, Object.fromEntries(TABLES.map((t) => [t, mergeRows(have[t], next[t])])) as Rows);
+      byDate.set(day.date, Object.fromEntries(DAY_TABLES.map((t) => [t, mergeRows(have[t], next[t])])) as Rows);
     };
     const blob = backend.getItem(KEY.days);
     if (blob !== null) {
@@ -56,9 +56,9 @@ export function rowMigration(backend: Backend, io: Io, rs: RowIo, j: Marker) {
       if (day) add(day);
     }
     let failed = 0;
-    for (const [, rows] of byDate) for (const t of TABLES) failed += rs.putOrKeep(t, rows[t]);
+    for (const [, rows] of byDate) for (const t of DAY_TABLES) failed += rs.putOrKeep(t, rows[t]);
     try {
-      j.convertDayKeys((dates) => dates.flatMap((date) => TABLES.flatMap((t) => rs.rowsOf(date)[t].map((r) => `${t}:${r.id}@${date}`))));
+      j.convertDayKeys((dates) => dates.flatMap((date) => DAY_TABLES.flatMap((t) => rs.rowsOf(date)[t].map((r) => `${t}:${r.id}@${date}`))));
     } catch { failed++; }
     if (failed) {
       io.problems.set('macro.v2.migration', [`storage full — ${failed} table-days not moved yet; free space`]);
