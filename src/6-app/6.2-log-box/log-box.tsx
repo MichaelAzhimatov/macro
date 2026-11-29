@@ -7,7 +7,7 @@ import { prepareMeal } from './prepare-meal';
 import type { Prepared } from './prepare-meal';
 
 /** `onLog` returns false when the meal could not be saved (the phone is full): the text and preview stay so nothing typed is lost, and `error` is shown. */
-interface Props { table: FoodTable; onLog: (meal: Meal) => void | boolean; error?: string | null; now?: () => Date; onAddFood?: (key: string) => void }
+interface Props { table: FoodTable; onLog: (meal: Meal) => void | boolean; error?: string | null; now?: () => Date; onAddFood?: (key: string) => void; frequent?: string[] }
 
 function Preview({ p, onLog }: { p: Prepared; onLog: () => void }) {
   const { meal, sources, unknown } = p;
@@ -28,16 +28,18 @@ function Preview({ p, onLog }: { p: Prepared; onLog: () => void }) {
   );
 }
 
-export function LogBox({ table, onLog, error, now = () => new Date(), onAddFood }: Props) {
+export function LogBox({ table, onLog, error, now = () => new Date(), onAddFood, frequent = [] }: Props) {
   const [text, setText] = useState('');
+  const [fill, setFill] = useState({ text: '', n: 0 });   // a chip tapped: put its text in the box (not logged), so grams can be edited
   const result = text ? prepareMeal(text, table, now()) : null;
   return (
     // typing bubbles up here: any edit drops the old preview or flag
     <div onInput={() => setText('')}>
-      <TextBox
+      <TextBox key={fill.n} initial={fill.text}
         placeholder="what did you eat?"
         onSubmit={(t) => { setText(t); return 'meal' in prepareMeal(t, table, now()); }}
       />
+      {frequent.length > 0 && <div>{frequent.map((f) => <Button key={f} ghost onTap={() => { setText(''); setFill({ text: f, n: fill.n + 1 }); }}>{f}</Button>)}</div>}
       {result && 'unmatched' in result && (
         <>
           <Flag>Not in your foods: {result.unmatched.join(', ') || text}</Flag>

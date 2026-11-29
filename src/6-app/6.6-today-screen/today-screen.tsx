@@ -4,6 +4,7 @@ import type { Meal } from '../../0-core/0.1-data-model/index';
 import { validWeight, type Snapshot } from '../6.5-app-state/index';
 import { Button, Card, Flag, Heading, Label, Row, Stat, StatGrid, TextBox } from '../6.0-design/index';
 import { DayDetail, mealMeta, todayRows } from '../6.10-day-detail/index';
+import { copyToToday } from './copy';
 import { historyRows } from './history';
 
 interface Props {
@@ -13,9 +14,10 @@ interface Props {
   onWeigh: (lb: number) => void;
   onMyFoods: () => void;
   onTargets: () => void;
+  onLog: (meal: Meal) => boolean | void;   // logs a meal (app.logMeal plus the refresh); false when the phone is full
 }
 
-export function TodayScreen({ snapshot: s, onBack, onDelete, onWeigh, onMyFoods, onTargets }: Props) {
+export function TodayScreen({ snapshot: s, onBack, onDelete, onWeigh, onMyFoods, onTargets, onLog }: Props) {
   const [sure, setSure] = useState<number | null>(null);   // meal index waiting for its second tap
   const [bad, setBad] = useState(false);
   const [stale, setStale] = useState(false);
@@ -56,7 +58,7 @@ export function TodayScreen({ snapshot: s, onBack, onDelete, onWeigh, onMyFoods,
       {history.map((h) => (
         <Card key={h.date} onTap={() => setOpen(open === h.date ? null : h.date)}>
           <Row text={`${open === h.date ? '▾' : '▸'} ${h.date}`} meta={h.meta} />
-          {open === h.date && <DayDetail day={h.day} targets={s.targets} />}
+          {open === h.date && <DayDetail day={h.day} targets={s.targets} onCopy={(meals) => copyToToday(meals, s.table, new Date(), onLog)} />}
         </Card>
       ))}
     </main>
