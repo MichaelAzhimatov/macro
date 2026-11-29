@@ -5,6 +5,11 @@ import { bagKey, looseKey, norm, words } from './words';
 
 export type Kind = 'weight' | 'bodyweight' | 'assisted' | 'timed';
 
+/** The joints a lift can stress, for the safety rules. */
+export type Joint = 'spine-load' | 'shoulder-overhead' | 'shoulder' | 'knee' | 'hip' | 'ankle' | 'elbow' | 'wrist' | 'neck';
+/** The movement, for finding a stand-in that does the same job. */
+export type Pattern = 'squat' | 'hinge' | 'lunge' | 'h-push' | 'v-push' | 'h-pull' | 'v-pull' | 'curl' | 'tri-ext' | 'leg-curl' | 'leg-ext' | 'calf' | 'core' | 'carry' | 'cardio' | 'raise' | 'shrug' | 'hip-ext' | 'abduct';
+
 export interface ExerciseInfo {
   id: string;
   name: string;
@@ -13,6 +18,14 @@ export interface ExerciseInfo {
   secondary: string[];
   equipment: string;
   kind: Kind;
+  // Safety data (see scripts/exercise-tags.mjs). Absent means unknown, and the rules then act cautiously and say so.
+  joints?: Joint[];       // [] = known to stress none
+  level?: 1 | 2 | 3;      // 1 easy to learn ... 3 technical
+  compound?: boolean;     // false = isolation
+  rack?: boolean;         // needs a rack or a spotter
+  swap?: string;          // name of a safer exercise with the same job
+  pattern?: Pattern;      // hand-tagged exercises only
+  tagSource?: 'hand' | 'derived';   // only hand tags can certify an exercise as safe
 }
 
 /** A logged name resolved: `exact` is safe to prefill from; `suggested` needs the user to confirm it once. */
@@ -28,6 +41,15 @@ export interface Library {
   errors: string[];             // extra exercises that were skipped, and why
   cache: Map<string, Resolved | null>;   // resolved names (the list never changes after makeLibrary)
 }
+
+export type Group = 'chest' | 'back' | 'legs' | 'shoulders' | 'arms' | 'core';
+const GROUP: Record<string, Group> = {
+  chest: 'chest', lats: 'back', 'middle back': 'back', 'lower back': 'back', traps: 'back',
+  quadriceps: 'legs', hamstrings: 'legs', glutes: 'legs', calves: 'legs', adductors: 'legs', abductors: 'legs',
+  shoulders: 'shoulders', neck: 'shoulders', biceps: 'arms', triceps: 'arms', forearms: 'arms', abdominals: 'core',
+};
+/** The main muscle groups an exercise works (from its primary muscles), without repeats. */
+export const groupsOf = (e: ExerciseInfo): Group[] => [...new Set(e.primary.flatMap((m) => (GROUP[m] ? [GROUP[m]] : [])))];
 
 /** The slimmed free-exercise-db list (Unlicense; see README) plus our own staples (additions.ts). */
 export const BUNDLED = [...(raw as unknown as ExerciseInfo[]), ...ADDITIONS];
