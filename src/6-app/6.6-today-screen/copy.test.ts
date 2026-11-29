@@ -41,7 +41,7 @@ describe('6.6 copyToToday', () => {
     const msg = copyToToday([old('50g oats and 1 banana'), old('1 egg')], gone, now, (m) => { logged.push(m); });
     expect(logged).toHaveLength(1);
     expect(msg).toMatch(/^Copied 1 of 2 meals to today\./);
-    expect(msg).toMatch(/can't copy '50g oats and 1 banana': .*banana.* is no longer in your foods/);
+    expect(msg).toMatch(/can't copy '50g oats and 1 banana': '.*banana.*' can't be counted from your foods/);
   });
 
   it('stops when the phone is full', () => {

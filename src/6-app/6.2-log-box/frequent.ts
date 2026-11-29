@@ -1,8 +1,8 @@
 // 6.2 log-box — the meals logged most often lately, as text to put back in the log box
 import type { Day } from '../../0-core/0.1-data-model';
 
-/** The meal text without the "(not counted: …)" note the log box adds, so it can be priced again. */
-export const plainName = (name: string): string => name.replace(/\s*\(not counted: [^)]*\)\s*$/, '').trim();
+/** The meal text without the "(not counted: …)" note the log box adds, so it can be priced again, with inner spaces collapsed. */
+export const plainName = (name: string): string => name.replace(/\s*\(not counted: [^)]*\)\s*$/, '').replace(/\s+/g, ' ').trim();
 
 const daysBefore = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 

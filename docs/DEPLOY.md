@@ -73,5 +73,10 @@ Run each from the repo root; `DB` is your user-data database name. Clean up at t
    then `select * from probe_w`. Expect seq **1** for `a` and **2** for `b`.
 4. **No read replicas for this database** (a replica could serve an older counter than the rows). `npx wrangler d1 info DB --json`: read replication must be off or absent (also check the dashboard setting).
 
-Clean up: `npx wrangler d1 execute DB --remote --command "drop table probe_a; drop table probe_b; drop table probe_c; drop table probe_w"`.
+**Easier, and closer to the real thing: the probe.** Checks 1 to 3 above use `wrangler d1 execute`, which is not the Worker's `env.DB.batch()`. After deploying, run the throw-away probe once (it uses random `probe_*` tables and drops them itself):
+1. `npx wrangler secret put PROBE` and enter `1` (the route is off unless it is exactly `1`), then `npx wrangler deploy` if wrangler asks.
+2. `curl -X POST -H "Authorization: Bearer <token>" https://<worker>/api/data/_probe` returns `{"pass":true,"rollback":{...},"returning":{...},"counter":{...}}`. Any `"pass":false` names what went wrong: do not rely on the row tables.
+3. **Then switch it off:** `npx wrangler secret delete PROBE`. Check 4 (read replicas) is still manual. Keep checks 1 to 3 as the fallback if the probe cannot run.
+
+Clean up (only if you ran checks 1 to 3 by hand): `npx wrangler d1 execute DB --remote --command "drop table probe_a; drop table probe_b; drop table probe_c; drop table probe_w"`.
 
