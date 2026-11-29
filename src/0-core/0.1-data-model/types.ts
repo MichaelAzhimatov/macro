@@ -16,7 +16,7 @@ export type MicroKey = (typeof MICRO_KEYS)[number];
 /** A key that is absent means unknown, never 0. */
 export type Micros = Partial<Record<MicroKey, number>>;
 
-/** A cached copy of shared read-only USDA data (same basis as the food's macros). Never measured: values from it are estimates. */
+/** A cached copy of shared read-only USDA data. `micros` are always PER GRAM, whatever the food's own basis. Never measured: values from it are estimates. */
 export interface FoodRef { fdcId: number; name: string; micros: Micros }
 
 /** Where a food's numbers came from, most trusted first. */
@@ -32,6 +32,7 @@ export interface Food {
   source: Provenance;
   aliases?: string[];     // other names for the same food, e.g. a brand ("chobani")
   bare?: number;          // grams assumed when named without a quantity ("tomato")
+  unit_g?: number;        // grams in one item, for per-unit foods: lets a per-gram look-alike (`ref`) fill the vitamins
   note?: string;
   rev?: number;           // bumped on each edit (sync)
   fdc_id?: number;        // USDA FoodData Central id, when the numbers came from there
