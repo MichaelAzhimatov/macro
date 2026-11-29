@@ -35,7 +35,11 @@ describe('weeklyAdjustment', () => {
     const low = { ...targets, cal: 1600, carb: 150 };
     const a = weeklyAdjustment(est(1650), low, who({ sex: 'male', rate: 0.5 }));
     expect(a.targets!.cal).toBe(1500);
-    expect(a.reason).toMatch(/1,500 \(raised to the 1,500 kcal minimum\)/);
+    expect(a.reason).toMatch(/: 1,500 — at the 1,500 minimum you'd lose about 0\.3 lb a week\./);
+  });
+  it('holds the target in a noisy week', () => {
+    const a = weeklyAdjustment({ ...est(2750), noisy: true }, targets, who());
+    expect(a).toEqual({ targets, change: 0, reason: 'Weight moved a lot — holding your target this week.' });
   });
   it('refuses a lose goal with no safe room above the floor', () => {
     const a = weeklyAdjustment(est(1550), targets, who());
