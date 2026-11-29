@@ -41,7 +41,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) sync
 function Workout() {
   const [s, setS] = useState(app.snapshot());
   useEffect(() => { const f = () => setS(app.snapshot()); listeners.add(f); return () => void listeners.delete(f); }, []);
-  return <WorkoutPage snapshot={s} workout={app.workout} onChange={() => { refreshAll(); sync.schedule(); }}
+  return <WorkoutPage snapshot={s} workout={app.workout} onChange={() => { refreshAll(); sync.schedule(); }} onStar={(id) => app.toggleFavourite(id)}
     restTimer={(seconds, dismiss, startedAt) => <RestTimer key={startedAt} seconds={seconds} startedAt={startedAt} onDone={dismiss} />} />;
 }
 

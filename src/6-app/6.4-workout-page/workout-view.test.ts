@@ -72,6 +72,13 @@ describe('6.4 searchRows', () => {
     expect(rows[0]).toMatchObject({ id: expect.any(String), text: expect.any(String), meta: expect.any(String) });
     expect(searchRows(lib, '')).toEqual([]);
   });
+  it('puts favourites first, starred', () => {
+    const plain = searchRows(lib, 'squat');
+    const fav = plain[3]!.id;
+    const rows = searchRows(lib, 'squat', new Set([fav]));
+    expect(rows[0]).toMatchObject({ id: fav, fav: true });
+    expect(rows.slice(1).every((r) => !r.fav)).toBe(true);
+  });
 });
 
 describe('6.4 warm-ups and the next-load hint', () => {

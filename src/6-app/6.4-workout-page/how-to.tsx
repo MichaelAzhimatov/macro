@@ -1,0 +1,24 @@
+// 6.4 workout-page — "How to do it": the exercise's steps from the library, fetched the first time they are opened
+import { useEffect, useState } from 'preact/hooks';
+import { instructionsFor } from '../../2-training/2.1-exercise-library/index';
+import { Block, Button, Note } from '../6.0-design/index';
+
+export function HowTo({ id }: { id: string }) {
+  const [open, setOpen] = useState(false);
+  const [steps, setSteps] = useState<string[] | null>(null);
+  useEffect(() => { setOpen(false); setSteps(null); }, [id]);
+  useEffect(() => {
+    if (!open || steps) return;
+    let live = true;
+    instructionsFor(id).then((s) => { if (live) setSteps(s); }, () => { if (live) setSteps([]); });
+    return () => { live = false; };
+  }, [open, id, steps]);
+  return (
+    <Block>
+      <Button ghost onTap={() => setOpen(!open)}>{open ? 'Hide how to' : 'How to do it'}</Button>
+      {open && !steps && <Note>Loading…</Note>}
+      {open && steps?.length === 0 && <Note>No instructions for this exercise.</Note>}
+      {open && steps?.map((s, i) => <Note key={i}>{`${i + 1}. ${s}`}</Note>)}
+    </Block>
+  );
+}

@@ -60,5 +60,9 @@ export function summaryView(s: Session) {
   return { exercises: used.length, sets: sets.length, volume: sets.reduce((v, r) => v + r.weight * r.reps, 0) };
 }
 
-export const searchRows = (lib: Library, q: string) =>
-  searchExercises(lib, q, 8).map((e) => ({ id: e.id, text: e.name, meta: `${e.equipment} · ${e.primary.join(', ')}` }));
+/** Search results for the add-exercise list; the user's favourites first. */
+export const searchRows = (lib: Library, q: string, favourites: ReadonlySet<string> = new Set()) =>
+  searchExercises(lib, q, 8, favourites).map((e) => ({ id: e.id, text: e.name, meta: `${e.equipment} · ${e.primary.join(', ')}`, fav: favourites.has(e.id) }));
+
+/** The user's favourite exercises and how to star one; passed down to the screens that show a star. */
+export interface Stars { ids: ReadonlySet<string>; toggle: (id: string) => void }

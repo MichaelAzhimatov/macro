@@ -12,7 +12,8 @@ import { ExerciseProgress } from '../6.13-exercise-progress/index';
 import { AddExercise } from './add-exercise';
 import { SetLine } from './set-line';
 import { ExerciseExtras } from './extras';
-import { exerciseHeader, hintLine, noteOf, setLabel } from './workout-view';
+import { HowTo } from './how-to';
+import { exerciseHeader, hintLine, noteOf, setLabel, type Stars } from './workout-view';
 
 interface Props {
   session: Session; lib: Library; days: Day[]; at: number; setAt: (i: number) => void;
@@ -21,9 +22,10 @@ interface Props {
   /** The rest clock (2.4): gets the rest seconds, a way to dismiss itself, and when the set was ticked. */
   restTimer?: (seconds: number, dismiss: () => void, startedAt: number) => ComponentChildren;
   rest: { seconds: number; startedAt: number } | null; setRest: (r: { seconds: number; startedAt: number } | null) => void;   // kept by the page, so leaving this screen never restarts the clock
+  stars?: Stars;
 }
 
-export function ExerciseScreen({ session, lib, days, at, setAt, act, addAfter, onFinish, restTimer, rest, setRest }: Props) {
+export function ExerciseScreen({ session, lib, days, at, setAt, act, addAfter, onFinish, restTimer, rest, setRest, stars }: Props) {
   const [adding, setAdding] = useState(false);
   const [viewing, setViewing] = useState(false);   // this exercise's Progress; the rest clock stays mounted above it
   const n = session.exercises.length, e = session.exercises[at];
@@ -56,6 +58,8 @@ export function ExerciseScreen({ session, lib, days, at, setAt, act, addAfter, o
         {e && <Heading>{exerciseHeader(e)}</Heading>}
         {e && noteOf(lib, e) && <Note>{noteOf(lib, e)}</Note>}
         {e && <Button ghost onTap={() => setViewing(true)}>Progress</Button>}
+        {e && stars && <Button ghost onTap={() => stars.toggle(e.exerciseId)}>{stars.ids.has(e.exerciseId) ? '★ Favourite' : '☆ Favourite'}</Button>}
+        {e && <HowTo id={e.exerciseId} />}
         {e?.skipped && <div><Label>Skipped</Label> <Button ghost onTap={() => act((s) => skipExercise(s, at, false))}>Undo skip</Button></div>}
         {e && e.group !== undefined && <div><Label>Superset {e.group}</Label></div>}
         {e && e.sets.map((s, j) => (e.skipped && !s.done ? null : (
@@ -68,7 +72,7 @@ export function ExerciseScreen({ session, lib, days, at, setAt, act, addAfter, o
         {e && at > 0 && <Button ghost onTap={() => move(at - 1)}>Move up</Button>}
         {e && at < n - 1 && <Button ghost onTap={() => move(at + 1)}>Move down</Button>}
         {adding
-          ? <AddExercise lib={lib} onPick={(id) => { addAfter(id, at + 1); setAdding(false); setAt(at + 1); }} onCancel={() => setAdding(false)} />
+          ? <AddExercise lib={lib} stars={stars} onPick={(id) => { addAfter(id, at + 1); setAdding(false); setAt(at + 1); }} onCancel={() => setAdding(false)} />
           : <Button ghost onTap={() => setAdding(true)}>+ Add exercise</Button>}
         {!currentPosition(session) && n > 0 && <div><Label>All sets done</Label></div>}
         <Button onTap={onFinish}>Finish workout</Button>

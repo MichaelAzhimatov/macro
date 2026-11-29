@@ -4,6 +4,7 @@ import type { Library } from '../../2-training/2.1-exercise-library/index';
 import type { Routine } from '../../2-training/2.2-routines/index';
 import { Button, Card, Heading, Label, Row, Stat, StatGrid } from '../6.0-design/index';
 import { AddExercise } from './add-exercise';
+import type { Stars } from './workout-view';
 import { coverView, routineView } from './workout-view';
 import type { Day } from '../../0-core/0.1-data-model/index';
 import { ExerciseProgress } from '../6.13-exercise-progress/index';
@@ -26,8 +27,8 @@ export function Cover({ routines, days, today, onOpen, onNew, onNewRoutine }: {
 }
 
 /** `extras` are exercises added for this session only (offered for saving at the end). */
-export function RoutineScreen({ routine, lib, days, extras, onAdd, onStart, onEdit, onBack }: {
-  routine: Routine; lib: Library; days: Day[]; extras: string[]; onAdd: (id: string) => void; onStart: () => void; onEdit: () => void; onBack: () => void;
+export function RoutineScreen({ routine, lib, days, extras, onAdd, onStart, onEdit, onBack, stars }: {
+  routine: Routine; lib: Library; days: Day[]; extras: string[]; onAdd: (id: string) => void; onStart: () => void; onEdit: () => void; onBack: () => void; stars?: Stars;
 }) {
   const [adding, setAdding] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);   // an exercise's Progress; Back returns here
@@ -41,7 +42,7 @@ export function RoutineScreen({ routine, lib, days, extras, onAdd, onStart, onEd
       ))}
       {extras.map((id, i) => <Row key={`x${i}`} text={lib.byId.get(id)?.name ?? id} meta="added for today" />)}
       {adding
-        ? <AddExercise lib={lib} onPick={(id) => { onAdd(id); setAdding(false); }} onCancel={() => setAdding(false)} />
+        ? <AddExercise lib={lib} stars={stars} onPick={(id) => { onAdd(id); setAdding(false); }} onCancel={() => setAdding(false)} />
         : <Button ghost onTap={() => setAdding(true)}>+ Add exercise</Button>}
       <Button onTap={onStart}>Start</Button>
       <Button ghost onTap={onEdit}>Edit</Button>
