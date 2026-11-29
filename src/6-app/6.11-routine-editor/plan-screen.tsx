@@ -4,13 +4,14 @@ import type { Routine } from '../../2-training/2.2-routines/index';
 import { Button, Card, Heading, Label, Row } from '../6.0-design/index';
 import { planView } from './plan-view';
 
-export function PlanScreen({ routines, lib, onBack, onBuild }: { routines: Routine[]; lib: Library; onBack: () => void; onBuild?: () => void }) {
+export function PlanScreen({ routines, lib, onBack, onBuild, onFood }: { routines: Routine[]; lib: Library; onBack: () => void; onBuild?: () => void; onFood?: () => void }) {
   const v = planView(routines, lib);
   return (
     <main>
       <Button ghost onTap={onBack}>← Back</Button>
       <Heading>Plan</Heading>
       {onBuild && <Button onTap={onBuild}>Build my plan</Button>}
+      {onFood && <Button ghost onTap={onFood}>Food plan</Button>}
       {v.empty && <Label>{v.empty}</Label>}
       {v.rows.map((r) => (
         <Card key={r.id}>

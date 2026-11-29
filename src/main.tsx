@@ -12,6 +12,7 @@ import { ProgressScreen, ReviewScreen } from './6-app/6.8-section-screens/index'
 import { HealthScreen } from './6-app/6.15-health-screen/index';
 import { PlanScreen } from './6-app/6.11-routine-editor/index';
 import { BuildPlanScreen, homeLine, loadPlan, savePlan } from './6-app/6.16-plan-screen/index';
+import { FoodScreen, loadFoodPrefs, saveFoodPrefs } from './6-app/6.17-food-coach/index';
 import { MyFoods } from './6-app/6.7-my-foods/index';
 import { Onboarding } from './6-app/6.9-onboarding/index';
 import { RestTimer } from './2-training/2.4-rest-timer/index';
@@ -46,8 +47,9 @@ function Workout() {
 
 function Home() {
   const [s, setS] = useState(app.snapshot());
-  const [view, setView] = useState<'cover' | 'today' | 'review' | 'health' | 'progress' | 'plan' | 'build' | 'foods' | 'targets' | 'settings'>('cover');
+  const [view, setView] = useState<'cover' | 'today' | 'review' | 'health' | 'progress' | 'plan' | 'build' | 'food' | 'foods' | 'targets' | 'settings'>('cover');
   const [plan, setPlan] = useState(() => loadPlan(store));
+  const [foodPrefs, setFoodPrefs] = useState(() => loadFoodPrefs(store));
   const [prefill, setPrefill] = useState<string | undefined>();   // a food name from the log box's "Not in your foods"   // book model: cover, then one level in
   const back = () => setView('cover');
   const change = () => { app.reload(); refreshAll(); sync.schedule(); };   // also shows what really is on disk after a refused delete
@@ -85,7 +87,10 @@ function Home() {
       {view === 'review' && <ReviewScreen items={s.review} onBack={back} />}
       {view === 'health' && <HealthScreen snapshot={s} app={app} onChange={change} onBack={back} />}
       {view === 'progress' && <ProgressScreen days={s.days} actions={s.actions} today={s.today} targets={s.targets} lib={s.lib} routines={s.routines} onBack={back} />}
-      {view === 'plan' && <PlanScreen routines={s.routines} lib={s.lib} onBack={back} onBuild={() => setView('build')} />}
+      {view === 'plan' && <PlanScreen routines={s.routines} lib={s.lib} onBack={back} onBuild={() => setView('build')} onFood={() => setView('food')} />}
+      {view === 'food' && <FoodScreen snapshot={s} prefs={foodPrefs} onPrefs={(p) => { saveFoodPrefs(store, p); setFoodPrefs(p); }} onBack={() => setView('plan')}
+        onLog={(m) => { const saved = app.logMeal(m); refreshAll(); if (saved !== false) sync.schedule(); return saved; }}
+        onApply={(t) => { app.saveTargets(t, s.profile ?? undefined); change(); }} onTargets={() => setView('targets')} />}
       {view === 'build' && <BuildPlanScreen entries={s.health} today={s.today} lib={s.lib} saveRoutine={app.workout.saveRoutine}
         onUsed={(p) => { savePlan(store, p); setPlan(p); change(); }} onBack={() => setView('plan')} onHealth={() => setView('health')} />}
       {view === 'cover' && (

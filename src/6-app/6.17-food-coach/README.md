@@ -1,0 +1,3 @@
+Food coach: the "Food plan" screen — today's plan from the user's own foods (5.5) with "Log this meal", and the weekly check-in (5.7) that suggests new targets.
+In: the 6.5 snapshot (table, targets, profile, days, today), the stored food prefs, onLog(meal), onApply(targets), onPrefs(prefs). Out: meals logged after re-pricing their text through 6.2 `prepareMeal`; new targets only when the user taps "Apply"; one phone-owned `foodPrefs` row {meals, allergies, avoid, lastCheckIn}.
+Allergies are matched by food name only, and the screen says so. The check-in is due once a week; "Keep my targets" also counts. Logic is pure in `food-view.ts`.
