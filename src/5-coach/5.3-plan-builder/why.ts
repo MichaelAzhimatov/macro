@@ -14,7 +14,7 @@ export function describePlan(sessions: { items: Item[] }[], days: Weekday[]): st
   if (freq.length && freq.every((x) => x.n === freq[0]!.n)) lines.push(`${label(list(freq.map((x) => x.g)))} ${freq.length > 1 ? 'are each' : 'is'} trained ${freq[0]!.n} times a week.`);
   else if (freq.length) lines.push(`Times a week: ${freq.map((x) => `${x.g} ${x.n}`).join(', ')}.`);
   const heavy = days.filter((_, n) => sessions[n]!.items.some((i) => i.tier === 'main' && i.need === 'lower'));
-  if (heavy.length) lines.push(`The heavy lower-body lifts are on ${list(heavy.map(label))}${heavy.some((d) => heavy.includes(nextDay(d))) ? '' : ', never on back-to-back days'}.`);
+  if (heavy.length) lines.push(`The heavy lower-body lifts are on ${list(heavy.map(label))}${heavy.length >= 2 && !heavy.some((d) => heavy.includes(nextDay(d))) ? ', never on back-to-back days' : ''}.`);
   return lines;
 }
 
