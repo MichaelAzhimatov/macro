@@ -8,6 +8,7 @@ import { blankEntry, entryFromForm, JOINTS, jointSuggestion } from './health-vie
 const KINDS = ['injury', 'illness', 'protocol'] as const;
 
 export function EntryForm({ today, app, onChange }: { today: string; app: App; onChange: () => void }) {
+  const [adding, setAdding] = useState(false);   // the form opens in place; Add or Cancel closes it
   const [f, setF] = useState(blankEntry(today));
   const [error, setError] = useState('');
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v } as typeof f);
@@ -15,8 +16,9 @@ export function EntryForm({ today, app, onChange }: { today: string; app: App; o
   const add = () => {
     const r = app.health.addHealth(entryFromForm(f));
     setError(r.error ?? '');
-    if (!r.error) { setF(blankEntry(today)); onChange(); }
+    if (!r.error) { setF(blankEntry(today)); setAdding(false); onChange(); }
   };
+  if (!adding) return <Button ghost onTap={() => setAdding(true)}>+ Add entry</Button>;
   return (
     <div>
       <Choice options={[...KINDS]} value={f.kind} onPick={(k) => setF({ ...f, kind: k as typeof f.kind, joint: '' })} />
@@ -36,7 +38,8 @@ export function EntryForm({ today, app, onChange }: { today: string; app: App; o
         </div>
       )}
       {error && <Flag>{error}</Flag>}
-      <Button onTap={add}>Add</Button>
+      <Button onTap={add}>Save</Button>
+      <Button ghost onTap={() => { setAdding(false); setError(''); }}>Cancel</Button>
     </div>
   );
 }

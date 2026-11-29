@@ -1,6 +1,6 @@
 // 6.15 health-screen — vitamins and minerals: what to confirm once, then one compact row per nutrient that can be judged (tap for details)
 import { useState } from 'preact/hooks';
-import { Badge, Card, Heading, Note } from '../6.0-design/index';
+import { Badge, Block, Card, Heading, Note } from '../6.0-design/index';
 import type { vitaminView } from './vitamin-view';
 
 export function VitaminsCard({ view, empty }: { view: ReturnType<typeof vitaminView> | null; empty: string | null }) {
@@ -12,9 +12,11 @@ export function VitaminsCard({ view, empty }: { view: ReturnType<typeof vitaminV
       {view?.see && (
         <Card>
           <Heading>To see your vitamins</Heading>
-          {view.see.note && <Note>{view.see.note}</Note>}
-          {view.see.items.map((t) => <Note key={t}>{t}</Note>)}
-          {view.see.more > 0 && <Note>and {view.see.more} more</Note>}
+          <Block>
+            {view.see.note && <Note>{view.see.note}</Note>}
+            {view.see.items.map((t) => <Note key={t}>{t}</Note>)}
+            {view.see.more > 0 && <Note>and {view.see.more} more</Note>}
+          </Block>
         </Card>
       )}
       {view?.rows.map((r) => (
