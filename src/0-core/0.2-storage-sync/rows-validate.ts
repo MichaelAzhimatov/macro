@@ -24,12 +24,12 @@ const OWNED: Record<OwnedTable, Spec> = {
   context: { required: { v: obj(2_000) } },
   routines: { required: { name: text(200) }, optional: { pos: int(100_000) } },
   routine_exercises: { required: { routine: text(100, 1), n: int(1_000), exerciseId: text(100, 1), sets: int(20), reps: (v) => text(20, 1)(v) || num(100, 1)(v), restSec: int(600) }, optional: { load: num(10_000) } },
-  exercise_names: { required: { kind: oneOf('alias', 'custom') }, optional: { name: text(200, 1), exerciseId: text(100, 1), v: obj(5_000) },
+  exercise_names: { required: { kind: oneOf('alias', 'custom') }, optional: { name: text(200, 1), exerciseId: text(100, 1), v: obj(5_000), pos: int(100_000) },
     check: (r) => (r.kind === 'alias' ? (r.name !== undefined && r.exerciseId !== undefined ? null : 'an alias needs name and exerciseId') : r.v !== undefined ? null : 'a custom exercise needs v') },
   profile: { required: { v: obj(5_000) } },
   plan: { required: { v: obj(15_000) } },
   food_prefs: { required: { v: obj(5_000) } },
-  favourites: { required: {} },
+  favourites: { required: {}, optional: { pos: int(100_000) } },
 };
 const SPEC: Record<Table, Spec> = {
   ...OWNED,
