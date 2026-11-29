@@ -2,7 +2,8 @@
 import { emptyDay } from '../0.1-data-model';
 import { isValidIso } from './validate';
 import { hash } from './hash';
-import type { Day, Meal, Exercise, SetEntry, Session } from '../0.1-data-model';
+import { makeSet, SET_TYPES, validRpe } from '../0.1-data-model';
+import type { Day, Meal, Exercise, SetEntry, SetExtra, Session } from '../0.1-data-model';
 
 type Obj = Record<string, unknown>;
 type Warn = (msg: string) => void;
@@ -59,6 +60,14 @@ function meal(m: Obj, warn: Warn, p: string, seed: string): Meal {
   };
 }
 
+/** A set's type and RPE, or undefined; a bad value is dropped with a warning. */
+function extra(v: unknown, warn: Warn, p: string): SetExtra | undefined {
+  if (!isObj(v)) return undefined;
+  const t = SET_TYPES.includes(v.t as 'w') ? (v.t as 'w' | 'd' | 'f') : undefined, rpe = validRpe(v.rpe) ? v.rpe : undefined;
+  if ((v.t !== undefined && !t) || (v.rpe !== undefined && rpe === undefined)) warn(`${p} has a bad set type or RPE, dropped`);
+  return t || rpe !== undefined ? { ...(t ? { t } : {}), ...(rpe !== undefined ? { rpe } : {}) } : undefined;
+}
+
 function exercise(e: Obj, warn: Warn, p: string, seed: string): Exercise {
   const sets: SetEntry[] = [];
   const raw = e.sets;
@@ -67,7 +76,8 @@ function exercise(e: Obj, warn: Warn, p: string, seed: string): Exercise {
   (Array.isArray(raw) ? raw : []).forEach((s, i) => {
     const [w, r] = Array.isArray(s) ? [Number(s[0]), Number(s[1])] : [NaN, NaN];
     // a set without an id gets one made from where it sits, once: an import gives the same ids every time (the app gives new sets fresh ids before this)
-    if (Number.isFinite(w) && Number.isFinite(r) && s[0] !== null && s[1] !== null) sets.push([w, r, typeof s[2] === 'string' && s[2] && s[2].length <= 100 ? s[2] : `s${hash(`${seed}|${id}|${i}`)}`]);
+    const x = extra(s?.[3], warn, `${p}.sets[${i}]`);
+    if (Number.isFinite(w) && Number.isFinite(r) && s[0] !== null && s[1] !== null) sets.push(makeSet(w, r, typeof s[2] === 'string' && s[2] && s[2].length <= 100 ? s[2] : `s${hash(`${seed}|${id}|${i}`)}`, x));
     else if (s !== null) warn(`${p}.sets[${i}] ${JSON.stringify(s)} is not [weight, reps], dropped`);
   });
   const at = timeField(e.at, warn, `${p}.at`), name = text(e.exercise, warn, `${p}.exercise`, true);

@@ -7,7 +7,7 @@ interface Props { session: Session; at: number; act: (f: (s: Session) => Session
 export function ExerciseExtras({ session, at, act }: Props) {
   const e = session.exercises[at];
   if (!e) return null;
-  const canWarm = !e.skipped && !!e.barbell && !e.sets.some((r) => r.warmup) && e.sets.some((r) => r.weight > 0);
+  const canWarm = !e.skipped && !!e.barbell && !e.sets.some((r) => r.t === 'w') && e.sets.some((r) => r.weight > 0);
   return (
     <>
       <Field label="Note for this exercise" value={e.note ?? ''} hint="seat 4, grip wide" onInput={(v) => act((s) => setNote(s, at, v))} />

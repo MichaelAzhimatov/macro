@@ -10,9 +10,9 @@ const MAX_NOTE = 200;
 
 /** Put warm-up rows before the sets (bar x 10, 50 %, 70 %, 85 % of the first working load). Barbell lifts only, and only once. */
 export const addWarmups = (s: Session, i: number): Session => on(s, i, (e) => {
-  const first = e.sets.find((r) => !r.warmup);
-  if (!first || !e.barbell || e.sets.some((r) => r.warmup)) return e;
-  return { ...e, sets: [...warmupSets(first.weight).map((w): SessionExercise['sets'][number] => ({ ...w, done: false, warmup: true })), ...e.sets] };
+  const first = e.sets.find((r) => r.t !== 'w');
+  if (!first || !e.barbell || e.sets.some((r) => r.t === 'w')) return e;
+  return { ...e, sets: [...warmupSets(first.weight).map((w): SessionExercise['sets'][number] => ({ ...w, done: false, t: 'w' })), ...e.sets] };
 });
 
 export const setNote = (s: Session, i: number, note: string): Session =>
@@ -41,7 +41,7 @@ export function ungroup(s: Session, i: number): Session {
   return { ...s, exercises: s.exercises.map((e, k) => { const { group, ...rest } = e; return k === i || (left < 2 && group === g) ? rest : e; }) };
 }
 
-const hasWork = (e: SessionExercise) => !e.skipped && e.sets.some((r) => !r.done && !r.warmup);   // warm-ups are not part of the superset
+const hasWork = (e: SessionExercise) => !e.skipped && e.sets.some((r) => !r.done && r.t !== 'w');   // warm-ups are not part of the superset
 
 /** True when the rest timer starts after the last working set of exercise `i`'s turn: it is not in a superset, or no later exercise of its group has working sets left. */
 export const restAfter = (s: Session, i: number): boolean => {
@@ -52,13 +52,13 @@ export const restAfter = (s: Session, i: number): boolean => {
 /** Rest in seconds after ticking row `j` of exercise `i`: a warm-up row gets a short rest, a superset gives none until its last exercise, else the exercise's own rest. */
 export const restFor = (s: Session, i: number, j: number): number | null => {
   const e = s.exercises[i];
-  return !e ? null : e.sets[j]?.warmup ? WARMUP_REST_SEC : restAfter(s, i) ? e.target.restSec : null;
+  return !e ? null : e.sets[j]?.t === 'w' ? WARMUP_REST_SEC : restAfter(s, i) ? e.target.restSec : null;
 };
 
 /** In a superset, the next exercise of the group with working sets left (after `i`, wrapping round). Null for a warm-up row (stay and finish the warm-ups), outside a superset, or when nothing is left. */
 export function supersetNext(s: Session, i: number, j?: number): number | null {
   const g = s.exercises[i]?.group;
-  if (g === undefined || (j !== undefined && s.exercises[i]!.sets[j]?.warmup)) return null;
+  if (g === undefined || (j !== undefined && s.exercises[i]!.sets[j]?.t === 'w')) return null;
   const n = s.exercises.length;
   for (let d = 1; d < n; d++) {
     const k = (i + d) % n, e = s.exercises[k]!;

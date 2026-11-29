@@ -56,7 +56,9 @@ export interface Meal extends Macros {
 
 /** One set. The third item is the set's own id, made when the set is created and never changed, so concurrent edits and deletes
  *  of sets on two phones reach the right set whatever its position. */
-export type SetEntry = [weight: number, reps: number, id?: string];
+/** Set type (absent = a working set: 'w' warm-up, 'd' drop set, 'f' to failure) and effort (RPE 5-10 in steps of 0.5); both optional. */
+export interface SetExtra { t?: 'w' | 'd' | 'f'; rpe?: number }
+export type SetEntry = [weight: number, reps: number, id?: string, extra?: SetExtra];
 
 export interface Exercise {
   id?: string;

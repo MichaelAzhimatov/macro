@@ -1,5 +1,5 @@
 // 2.3 live-session — finishing: the day-log entries, whether the routine changed, and saving changes back
-import type { Exercise, Session as DaySession } from '../../0-core/0.1-data-model/index';
+import { makeSet, type Exercise, type Session as DaySession } from '../../0-core/0.1-data-model/index';
 import type { Routine } from '../2.2-routines/index';
 import type { Session, SessionExercise } from './session';
 
@@ -9,7 +9,7 @@ const hhmm = (iso: string) => {
 };
 const active = (s: Session) => s.exercises.filter((e) => !e.skipped);
 /** Rows the user kept: the routine's number of rows, plus any extra row that was actually done (untouched extras do not count). */
-const kept = (e: SessionExercise) => e.sets.filter((r) => !r.warmup).filter((r, j) => r.done || j < e.target.sets).length;   // warm-up rows are not part of the routine
+const kept = (e: SessionExercise) => e.sets.filter((r) => r.t !== 'w').filter((r, j) => r.done || j < e.target.sets).length;   // warm-up rows are not part of the routine
 
 /** Did the workout's plan change (exercises, order, skips, number of sets) compared with the saved routine? */
 export function routineChanged(routine: Routine | undefined, s: Session): boolean {
@@ -24,7 +24,7 @@ export function finishSession(s: Session, routine: Routine | undefined, now: Dat
   const training: Exercise[] = s.exercises.flatMap((e) => {
     const done = e.sets.filter((r) => r.done);
     return done.length
-      ? [{ at: done[0]!.at ? hhmm(done[0]!.at) : null, exercise: e.name, ...(e.variant ? { variant: e.variant } : {}), ...(e.note?.trim() ? { note: e.note.trim() } : {}), sets: done.map((r): [number, number] => [r.weight, r.reps]) }]
+      ? [{ at: done[0]!.at ? hhmm(done[0]!.at) : null, exercise: e.name, ...(e.variant ? { variant: e.variant } : {}), ...(e.note?.trim() ? { note: e.note.trim() } : {}), sets: done.map((r) => makeSet(r.weight, r.reps, undefined, { t: r.t, rpe: r.rpe })) }]
       : [];
   });
   const end = now.toISOString();
