@@ -1,7 +1,8 @@
 // 6.4 workout-page — the plain-text summary after Finish: date, routine, duration, working sets, volume, records stated plainly
 import type { Day, SetEntry } from '../../0-core/0.1-data-model/index';
-import type { Library } from '../../2-training/2.1-exercise-library/index';
+import { resolveExercise, type Library } from '../../2-training/2.1-exercise-library/index';
 import type { Session, SessionExercise } from '../../2-training/2.3-live-session/index';
+import { volumeOf } from '../../3-progress/3.2-lift-progress/index';
 
 export interface WorkoutSummary { date: string; name: string; minutes: number; sets: number; volume: number; records: string[] }
 
@@ -32,17 +33,25 @@ function record(e: SessionExercise, m: Measure, prior: SetEntry[]): string | nul
   return top ? `${e.name}: ${top.weight} × ${top.reps}, best so far.` : null;
 }
 
+const pairs = (e: SessionExercise): SetEntry[] => working(e).map((x) => [x.weight, x.reps]);
+/** Lifted load (3.2's volumeOf on weighted lifts); assisted, bodyweight and timed lifts add none. */
+const lifted = (e: SessionExercise, lib: Library) => {
+  const v = volumeOf(lib.byId.get(e.exerciseId)?.kind ?? 'weight', pairs(e), null);
+  return v.volumeBasis === 'load' && !e.assisted && !e.bodyweight ? v.volume : 0;
+};
+
+/** History is matched through the library, so a set logged as "squat" counts for Barbell Squat. */
 export function workoutSummary(s: Session, priorDays: Day[], lib: Library, end: Date): WorkoutSummary {
-  const prior = (name: string) => priorDays.flatMap((d) => d.training ?? []).filter((x) => x.exercise === name).flatMap((x) => x.sets);
+  const prior = (e: SessionExercise) => priorDays.flatMap((d) => d.training ?? []).filter((x) => resolveExercise(lib, x.exercise) === e.exerciseId).flatMap((x) => x.sets);
   const sets = s.exercises.flatMap(working);
   return {
     date: `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}`, name: s.name,
     minutes: Math.max(0, Math.round((end.getTime() - new Date(s.startedAt).getTime()) / 60_000)),
-    sets: sets.length, volume: sets.reduce((v, x) => v + x.weight * x.reps, 0),
-    records: s.exercises.flatMap((e) => { const r = record(e, measure(e, lib), prior(e.name)); return r ? [r] : []; }),
+    sets: sets.length, volume: s.exercises.reduce((v, e) => v + lifted(e, lib), 0),
+    records: s.exercises.flatMap((e) => { const r = record(e, measure(e, lib), prior(e)); return r ? [r] : []; }),
   };
 }
 
 export const summaryText = (w: WorkoutSummary) => [
-  `Workout — ${w.date}`, `${w.name} · ${w.minutes} min`, `${w.sets} working sets · ${fmt(w.volume)} lb volume (warm-ups not counted)`, ...w.records,
+  `Workout — ${w.date}`, `${w.name} · ${w.minutes} min`, `${w.sets} working ${w.sets === 1 ? 'set' : 'sets'} · ${fmt(w.volume)} lb lifted on weighted lifts (warm-ups not counted)`, ...w.records,
 ].join('\n');

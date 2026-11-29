@@ -38,9 +38,24 @@ describe('workoutSummary', () => {
     const t = workoutSummary({ ...session, exercises: [{ ...session.exercises[0]!, sets: [set(225, 5), set(220, 6)] }] }, history, lib, end);
     expect(t.records).toEqual([]);
   });
+  it('matches history through the library: "squat" counts against Barbell Squat', () => {
+    const past = [day('2026-02-10', [['squat', [[140, 5]]]])];
+    const today = { ...session, exercises: [{ ...session.exercises[0]!, sets: [set(120, 5)] }] };
+    expect(workoutSummary(today, past, lib, end).records).toEqual([]);
+  });
+  it('counts lifted load on weighted lifts only: assisted and bodyweight add none', () => {
+    const assisted = { exerciseId: 'Band_Assisted_Pull-Up', name: 'Band Assisted Pull-Up', assisted: true as const, target: { sets: 1, reps: 8, restSec: 60 }, sets: [set(50, 8)] };
+    const t = workoutSummary({ ...session, exercises: [...session.exercises, assisted] }, history, lib, end);
+    expect(t.volume).toBe(3260);
+    expect(t.sets).toBe(8);
+  });
+  it('says "1 working set"', () => {
+    const one = workoutSummary({ ...session, exercises: [{ ...session.exercises[3]!, sets: [set(40, 12)] }] }, history, lib, end);
+    expect(summaryText(one).split('\n')[2]).toBe('1 working set · 480 lb lifted on weighted lifts (warm-ups not counted)');
+  });
   it('reads as plain text', () => {
     expect(summaryText(s)).toBe([
-      'Workout — 2026-03-01', 'Legs A · 52 min', '7 working sets · 3,260 lb volume (warm-ups not counted)',
+      'Workout — 2026-03-01', 'Legs A · 52 min', '7 working sets · 3,260 lb lifted on weighted lifts (warm-ups not counted)',
       'Barbell Squat: 230 × 5, best so far.', 'Pullups: 12 reps, most so far.', 'Plank: 90 s, longest so far.', 'Face Pull: first time.',
     ].join('\n'));
   });
