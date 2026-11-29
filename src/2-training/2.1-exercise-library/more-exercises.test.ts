@@ -41,6 +41,13 @@ describe('2.1 more exercises', () => {
     }
   });
 
+  it('every hand-tagged swap in the whole library has the same pattern, except three deliberate stress-avoiding pairs', () => {
+    const OK: Record<string, string[]> = { hinge: ['hip-ext'], 'v-push': ['raise'], 'v-pull': ['h-pull', 'raise'] };   // hinge -> hip thrust (no spine load); press -> raise and pulldown -> row (no overhead)
+    const hand = BUNDLED.filter((e) => e.tagSource === 'hand' && e.swap);
+    expect(hand.length).toBeGreaterThan(30);
+    for (const e of hand) expect([e.pattern, ...(OK[e.pattern!] ?? [])], `${e.name} -> ${e.swap}`).toContain(get(e.swap!).pattern);
+  });
+
   it('keeps tags consistent: isolation work is not compound, neck and hip are tagged where they load', () => {
     for (const n of ['Dead Bug', 'Bodyweight Glute Bridge']) expect(get(n).compound, n).toBe(false);
     expect(get('Side Plank').level).toBe(1);

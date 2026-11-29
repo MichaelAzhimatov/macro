@@ -48,7 +48,7 @@ function OptionView({ c, open, onToggle, onUse }: { c: OptionCard; open: Open; o
         {open.exercises && c.routines.map((r) => (
           <Block key={r.name}>
             <Label>{`${r.name} · ${r.days}`}</Label>
-            {r.rows.map((x, i) => <Row key={i} text={x.text} meta={x.meta} />)}
+            {r.rows.map((x, i) => <div key={i}><Row text={x.text} meta={x.meta} />{'note' in x && <Note>{x.note}</Note>}</div>)}
           </Block>
         ))}
       </Card>

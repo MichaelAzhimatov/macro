@@ -36,6 +36,9 @@ export const setLine = (s: SessionSet, j: number, bodyweight: boolean): string =
   return `Set ${j + 1} · ${load}${s.done ? ' · ✓' : ''}`;
 };
 
+/** What the exercise needs, from the library (e.g. an inverted row: a sturdy bar or low solid table), if it says. */
+export const noteOf = (lib: Library, e: SessionExercise): string | undefined => lib.byId.get(e.exerciseId)?.note;
+
 export const exerciseHeader = (e: SessionExercise): string => (e.variant ? `${e.name} (${e.variant})` : e.name);
 
 /** Exercises with a done set (skipped ones keep what they did), done sets, and volume (weight × reps over done sets). */

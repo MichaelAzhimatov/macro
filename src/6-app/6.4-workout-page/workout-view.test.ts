@@ -4,7 +4,7 @@ import { emptyDay, type Day } from '../../0-core/0.1-data-model/index';
 import { makeLibrary, resolveWithVariant } from '../../2-training/2.1-exercise-library/index';
 import type { Routine } from '../../2-training/2.2-routines/index';
 import { completeSet, makeEntry, newSession, skipExercise, startSession } from '../../2-training/2.3-live-session/index';
-import { coverView, exerciseHeader, routineView, searchRows, setLine, summaryView } from './index';
+import { coverView, exerciseHeader, noteOf, routineView, searchRows, setLine, summaryView } from './index';
 
 const lib = makeLibrary();
 const SQUAT = resolveWithVariant(lib, 'squat')!.id, BIKE = resolveWithVariant(lib, 'air bike')!.id;
@@ -46,6 +46,9 @@ describe('6.4 setLine', () => {
     expect(setLine({ weight: 25, reps: 8, done: false }, 2, true)).toBe('Set 3 · +25 lb × 8');
   });
   it('names the exercise with its variant', () => {
+    const row = resolveWithVariant(lib, 'inverted row')!.id;
+    expect(noteOf(lib, makeEntry(lib, row, { sets: 1, reps: 5, restSec: 60 }))).toMatch(/never a chair/);
+    expect(noteOf(lib, makeEntry(lib, SQUAT, { sets: 1, reps: 5, restSec: 60 }))).toBeUndefined();
     expect(exerciseHeader({ ...makeEntry(lib, SQUAT, { sets: 1, reps: 5, restSec: 60 }), variant: 'tempo' })).toBe(`${lib.byId.get(SQUAT)!.name} (tempo)`);
   });
 });

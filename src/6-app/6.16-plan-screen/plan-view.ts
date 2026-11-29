@@ -62,6 +62,7 @@ function warnings(o: PlanOption) {
 
 function card(o: PlanOption, lib: Lib) {
   const name = (id: string) => lib.byId.get(id)?.name ?? id;
+  const note = (id: string) => lib.byId.get(id)?.note;   // e.g. what an inverted row needs
   return {
     id: o.id, title: o.title,
     summary: `${daysOf(o.schedule)} · ${o.restDays} rest days · ~${o.minutes} min`,
@@ -71,7 +72,7 @@ function card(o: PlanOption, lib: Lib) {
     warnings: warnings(o),
     routines: o.routines.map((r) => ({
       name: r.name, days: daysOf(o.schedule, (ids) => ids.includes(r.id)),
-      rows: r.exercises.map((e) => ({ text: name(e.exerciseId), meta: `${e.sets} × ${e.reps} · rest ${e.restSec} s` })),
+      rows: r.exercises.map((e) => ({ text: name(e.exerciseId), meta: `${e.sets} × ${e.reps} · rest ${e.restSec} s`, ...(note(e.exerciseId) && { note: note(e.exerciseId)! }) })),
     })),
   };
 }

@@ -7,11 +7,11 @@ import {
 } from '../../2-training/2.3-live-session/index';
 import { unlockAudio } from '../../2-training/2.4-rest-timer/index';
 import type { Day } from '../../0-core/0.1-data-model/index';
-import { Button, Heading, Label } from '../6.0-design/index';
+import { Button, Heading, Label, Note } from '../6.0-design/index';
 import { ExerciseProgress } from '../6.13-exercise-progress/index';
 import { AddExercise } from './add-exercise';
 import { SetLine } from './set-line';
-import { exerciseHeader } from './workout-view';
+import { exerciseHeader, noteOf } from './workout-view';
 
 interface Props {
   session: Session; lib: Library; days: Day[]; at: number; setAt: (i: number) => void;
@@ -50,6 +50,7 @@ export function ExerciseScreen({ session, lib, days, at, setAt, act, addAfter, o
           <Button ghost onTap={() => setAt(Math.min(n - 1, at + 1))}>›</Button>
         </div>
         {e && <Heading>{exerciseHeader(e)}</Heading>}
+        {e && noteOf(lib, e) && <Note>{noteOf(lib, e)}</Note>}
         {e && <Button ghost onTap={() => setViewing(true)}>Progress</Button>}
         {e?.skipped && <div><Label>Skipped</Label> <Button ghost onTap={() => act((s) => skipExercise(s, at, false))}>Undo skip</Button></div>}
         {e && e.sets.map((s, j) => (e.skipped && !s.done ? null : (
