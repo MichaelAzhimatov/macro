@@ -129,6 +129,9 @@ describe('2.1 safety data', () => {
       expect(hand(name).joints, name).toBeDefined();
     }
     expect(hand('Bodyweight Squat').level).toBe(1);
+    expect(hand('Bench Dips').level).toBe(2);
+    expect(hand('Bench Dips').swap).toBeUndefined();
+    expect(hand('Dumbbell Lunges').joints).toContain('spine-load');
     expect(BUNDLED.filter((e) => e.tagSource === 'hand').length).toBeGreaterThanOrEqual(75);
   });
 });
