@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeLibrary, resolveWithVariant } from '../2.1-exercise-library/index';
 import {
-  addWarmups, canSupersetWithNext, nextSetType, setRpe, setType, completeSet, finishSession, makeEntry, newSession, platesPerSide, plateText, restAfter, restFor, setNote, supersetNext, supersetWithNext, ungroup, warmupSets,
+  addWarmups, applyToRoutine, canSupersetWithNext, removeSet, routineChanged, nextSetType, setRpe, setType, completeSet, finishSession, makeEntry, newSession, platesPerSide, plateText, restAfter, restFor, setNote, supersetNext, supersetWithNext, ungroup, warmupSets,
   type Session,
 } from './index';
 
@@ -149,5 +149,27 @@ describe('2.3 set types and RPE', () => {
     expect(logged[0]).toEqual([45, 10, undefined, { t: 'w' }]);
     expect(logged[4]).toEqual([135, 5]);
     expect(logged[5]).toEqual([135, 5, undefined, { t: 'f', rpe: 9.5 }]);
+  });
+});
+
+describe('2.3 warm-ups and the routine\'s set count', () => {
+  const r = { id: 'a', name: 'A', exercises: [{ exerciseId: id('squat'), sets: 3, reps: 5, load: 135, restSec: 120 }] };
+  const one = (sets = 3): Session => ({ ...newSession('T', NOW), exercises: [makeEntry(lib, id('squat'), { sets, reps: 5, load: 135, restSec: 120 })] });
+  const full = (s: Session): Session => ({ ...s, exercises: s.exercises.map((e) => ({ ...e, sets: e.sets.map((x) => ({ ...x, done: true })) })) });
+  it('turning a working set into a warm-up is not a routine change and does not cut the sets', () => {
+    const s = setType(full(one()), 0, 0, 'w');
+    expect(routineChanged(r, s)).toBe(false);
+    expect(applyToRoutine(r, s).exercises[0]!.sets).toBe(3);
+  });
+  it('adding warm-up rows is not a change either, and a type change on top of them changes nothing', () => {
+    const s = setType(addWarmups(full(one()), 0), 0, 4, 'w');
+    expect(routineChanged(r, s)).toBe(false);
+    expect(applyToRoutine(r, s).exercises[0]!.sets).toBe(3);
+  });
+  it('removing a row or doing an extra working set still is a change', () => {
+    expect(routineChanged(r, removeSet(full(one()), 0, 2))).toBe(true);
+    const more = full(one()); more.exercises[0]!.sets.push({ weight: 135, reps: 5, done: true });
+    expect(routineChanged(r, more)).toBe(true);
+    expect(applyToRoutine(r, more).exercises[0]!.sets).toBe(4);
   });
 });

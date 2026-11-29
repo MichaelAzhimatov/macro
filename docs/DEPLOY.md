@@ -30,6 +30,9 @@ Nothing here is automated, and no real ids or tokens ever go into git.
    `curl -H "Authorization: Bearer <token>" https://<worker>/api/data/days` returns `{"updated_at":null,"value":[]}`;
    without the header it returns 401.
 
+## Deploy order
+Deploy the server first, then update every phone before relying on set types/RPE — an older app strips fields it doesn't know.
+
 ## How the data routes behave
 - All of `/api/data/*` needs `Authorization: Bearer <OWNER_TOKEN>`; `/api/usda/*` is public reference data.
 - The client sends the **whole** record (a full Day, the whole foods blob, a whole list). The server validates it with
