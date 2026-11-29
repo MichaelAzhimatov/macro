@@ -4,6 +4,7 @@ import type { Store } from '../../0.2-storage-sync';
 import { listOk } from './net';
 import type { Day } from '../../0.1-data-model';
 import { WIPED, type Oracle } from './oracle';
+import { judgeOwned } from './owned-ops';
 
 const num = (t: string | null | undefined) => { const m = /(\d+(?:\.\d+)?)$/.exec(t ?? ''); return m ? Number(m[1]) : null; };
 /** The value of one single field of a day (notes, sleep, session, a body site), or null when it is blank. `key` is the date, and for body `<date>:<site>`. */
@@ -41,6 +42,7 @@ export function judge(view: Store, o: Oracle): string[] {
     else if (!foods.has(key)) bad.push(`food ${key} was lost`);
   }
   for (const [record] of o.versions) {
+    if (record.startsWith('own:')) continue;   // judged by judgeOwned
     const [kind, key] = record.split(/:(.*)/s);
     const dayOfRecord = kind === 'set' ? o.mealDate.get(key!) : kind === 'body' ? key!.split(':')[0] : key;
     if ((kind === 'meal' && lossyMeal(key!)) || (kind !== 'meal' && kind !== 'food' && kind !== 'targets' && o.lossy.has(`day:${dayOfRecord}`)) || (kind === 'food' && o.lossy.has('foods')) || (kind === 'targets' && o.lossy.has('targets'))) continue;
@@ -54,6 +56,7 @@ export function judge(view: Store, o: Oracle): string[] {
     const ok = o.leaves(record);
     if (actual === undefined || !(ok.includes(actual as number) || (actual === null && ok.includes(WIPED)))) bad.push(`${record} is ${actual}; the latest writes were ${ok.join(' or ')}`);
   }
+  bad.push(...judgeOwned(view, o));
   const review = view.loadList('review', listOk).map((x) => (x as { id: string }).id).sort().join();
   if (review !== [...o.lists].sort().join()) bad.push('coach list differs from what the coach wrote');
   return bad;

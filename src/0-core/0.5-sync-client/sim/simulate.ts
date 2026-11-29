@@ -1,5 +1,5 @@
 // 0.5 sync-client — test support: seeded multi-device simulation; returns what went wrong (empty = sync is sound)
-import { localStore, memoryBackend } from '../../0.2-storage-sync';
+import { canon as stable, localStore, memoryBackend } from '../../0.2-storage-sync';
 import type { Store } from '../../0.2-storage-sync';
 import { fakeServer, type SimServer } from './servers';
 import type { Rng } from './prng';
@@ -12,12 +12,13 @@ import { foodOps } from './food-ops';
 import { liftOps } from './lift-ops';
 import { chaosOps } from './chaos-ops';
 import { duelOps } from './duel-ops';
+import { finaleOwned, OWNED_LISTS, ownedOps } from './owned-ops';
 import { finaleSetsDelete, finaleSetsStale, finaleSetsWrite, SET_FINALE_DATE } from './finale-sets';
 import { finaleDuel, finaleEdit, finaleStale, finaleWrite } from './finale';
 import { DATES } from './ops';
 
 /** What every phone must agree on: every day (the whole history syncs), foods, targets, the coach's list. */
-const canon = (s: Store) => JSON.stringify({ days: s.loadDays(), foods: s.loadFoods(), targets: s.loadTargets(), review: s.loadList('review', listOk) });
+const canon = (s: Store) => JSON.stringify({ days: s.loadDays(), foods: s.loadFoods(), targets: s.loadTargets(), review: s.loadList('review', listOk), owned: OWNED_LISTS.map((l) => stable(s.loadList(l, listOk))) });
 
 /** The server's rows read through a fresh store, so they are compared in the same normalised form as the phones. */
 function serverView(rows: Map<string, { body: unknown }>): Store {
@@ -68,11 +69,11 @@ export async function simulate(seed: number, steps: number, env: SimEnv): Promis
     await server.putList('review', [...o.lists].map((x) => ({ id: x })));
   };
   const table: Record<string, (dev: Device) => void | Promise<void>> = {
-    ...dayOps(ctx), ...liftOps(ctx), ...duelOps(ctx), ...foodOps(ctx), ...chaosOps(ctx, (d, b) => net.install(d, b ?? memoryBackend(), base), busy), coach,
+    ...dayOps(ctx), ...liftOps(ctx), ...duelOps(ctx), ...ownedOps(ctx), ...foodOps(ctx), ...chaosOps(ctx, (d, b) => net.install(d, b ?? memoryBackend(), base), busy), coach,
   };
   const conn = env.extra?.(rand, o, () => ++id) ?? null;
   /** Edits, weigh-ins and target changes are where a missing rev hides, so they come up more often than the rest. */
-  const heavy: Record<string, number> = { edit: 4, weigh: 3, targets: 3, editFood: 3, staleEdit: 2, delete: 2, staleSave: 3, setDuel: 3 };
+  const heavy: Record<string, number> = { edit: 4, weigh: 3, targets: 3, editFood: 3, staleEdit: 2, delete: 2, staleSave: 3, setDuel: 3, ownedAdd: 2, ownedEdit: 4, ownedDelete: 2, ownedDuel: 3 };
   const base0 = [...Object.keys(table).filter((n) => !env.drop?.includes(n)), ...(conn?.names ?? [])];
   const names = base0.flatMap((n) => Array(heavy[n] ?? 1).fill(n) as string[]);
   const log: string[] = [];
@@ -128,6 +129,12 @@ export async function simulate(seed: number, steps: number, env: SimEnv): Promis
   finaleEdit(rand, o, net.devices);
   await converge();
   await check('after editing');
+  const own = finaleOwned(rand, o, net.devices, ctx.nextId);   // the user-owned lists: a record of every kind, an edit of each, then deletes
+  for (const [what, act] of [['writing', own.write], ['editing', own.edit], ['deleting', own.remove]] as const) {
+    act();
+    await converge();
+    await check(`after ${what} owned lists`);
+  }
   const sf = finaleSetsWrite(o, net.devices, ctx.nextId);   // workouts: delete a set and an exercise, then a phone saves its copy from before
   if (sf) {
     await converge();

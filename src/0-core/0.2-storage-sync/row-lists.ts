@@ -78,7 +78,7 @@ export function diffOwned(want: Row[], stored: Row[]): Row[] {
     const s = have.get(w.id), next = stampRow(w, s);
     if (!s || canon(next) !== canon(s)) out.push(next);
   }
-  for (const s of stored) if (!s.deleted && !ids.has(s.id)) out.push(tombstone(s));
+  for (const s of stored) if (!s.deleted && !ids.has(s.id)) out.push(tombstone(s, true));
   return out;
 }
 

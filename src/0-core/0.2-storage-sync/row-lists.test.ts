@@ -1,5 +1,6 @@
 // 0.2 storage-sync — tests for the phone-owned lists kept as rows: same saveList/loadList calls, per-item merge, one-off move of old blobs
 import { describe, expect, it } from 'vitest';
+import { DELETE_JUMP } from './merge';
 import { localStore, memoryBackend, validateRow, OWNED_DATE, OWNED_TABLES, TABLES, type Row, type Table } from './index';
 
 const pass = <T>(raw: unknown) => ({ items: (Array.isArray(raw) ? raw : []) as T[], errors: [] as string[] });
@@ -54,10 +55,10 @@ describe('edits are per item: stamped, tombstoned, mergeable', () => {
     expect(s.getRow('health_entries', OWNED_DATE, 'h1')).toMatchObject({ rev: 1, title: 'ankle' });
     expect(s.getRow('health_entries', OWNED_DATE, 'h2')!.rev).toBe(0);
     s.saveList('health', [health('h1', { title: 'ankle' })], pass);
-    expect(s.getRow('health_entries', OWNED_DATE, 'h2')).toMatchObject({ rev: 1, deleted: true });
+    expect(s.getRow('health_entries', OWNED_DATE, 'h2')).toMatchObject({ rev: DELETE_JUMP, deleted: true });   // a delete outranks any run of edits, as for a meal
     expect(s.loadList('health', pass)).toHaveLength(1);
     s.saveList('health', [health('h1', { title: 'ankle' }), health('h2')], pass);
-    expect(s.getRow('health_entries', OWNED_DATE, 'h2')).toMatchObject({ rev: 2 });
+    expect(s.getRow('health_entries', OWNED_DATE, 'h2')).toMatchObject({ rev: DELETE_JUMP + 1 });
     expect(s.getRow('health_entries', OWNED_DATE, 'h2')!.deleted).toBeUndefined();
   });
   it('every edit marks the changed rows for sync, and only those', () => {
@@ -79,6 +80,20 @@ describe('edits are per item: stamped, tombstoned, mergeable', () => {
     c.saveList('labs', [lab('l1'), lab('l2', { note: 'fasting' })], pass);
     for (const id of ['l1', 'l2']) { const x = c.getRow('labs', OWNED_DATE, id)!, y = a.getRow('labs', OWNED_DATE, id)!; a.absorbRows('labs', [x]); c.absorbRows('labs', [y]); }
     for (const s of [a, c]) expect(s.loadList('labs', pass)).toEqual([lab('l1', { value: 99 }), lab('l2', { note: 'fasting' })]);
+  });
+  it('a delete on one phone outranks a run of edits on another, and a later re-add goes above the delete', () => {
+    const [, a] = pair(), [, c] = pair();
+    a.saveList('favourites', [{ id: 'sq' }], pass);
+    a.saveList('labs', [lab('l1', { value: 1 })], pass);
+    c.absorbRows('labs', [a.getRow('labs', OWNED_DATE, 'l1')!]);
+    a.saveList('labs', [], pass);
+    for (const v of [2, 3, 4]) c.saveList('labs', [lab('l1', { value: v })], pass);
+    a.absorbRows('labs', [c.getRow('labs', OWNED_DATE, 'l1')!]); c.absorbRows('labs', [a.getRow('labs', OWNED_DATE, 'l1')!]);
+    expect(a.loadList('labs', pass)).toEqual([]);
+    expect(c.loadList('labs', pass)).toEqual([]);
+    c.saveList('labs', [lab('l1', { value: 9 })], pass);   // someone who has seen the delete puts it back on purpose
+    a.absorbRows('labs', [c.getRow('labs', OWNED_DATE, 'l1')!]);
+    expect(a.loadList('labs', pass)).toEqual([lab('l1', { value: 9 })]);
   });
   it('a routine whose exercises are all gone disappears, and exercises of a deleted routine are not shown', () => {
     const [, s] = pair();
