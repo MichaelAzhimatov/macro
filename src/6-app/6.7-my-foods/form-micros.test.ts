@@ -41,13 +41,13 @@ describe('6.7 vitamins, minerals and the confirmed look-alike survive editing', 
     const egg: Food = { key: 'egg', per: 'unit', source: 'label', macros: { cal: 72, protein: 6, carb: 0, fat: 5, sugar: 0, fiber: 0 }, micros: { b12: 0.5 }, unit_g: 50 };
     const f = ok({ ...fromFood(egg), per: 'g' }, egg);
     expect(f.micros).toEqual({ b12: 0.01 });
-    expect(f.unit_g).toBeUndefined();
+    expect(f.unit_g).toBe(50);   // kept, so the basis can be switched back
     expect(ok(fromFood(egg), egg)).toEqual(egg);   // unchanged: identical, grams per item kept
   });
-  it('rejects a bad grams-per-item, only checked for per-item foods', () => {
-    expect(err({ ...fromFood(old), per: 'unit', unitG: '0' }, old)).toMatch(/Grams per item/);
-    expect(err({ ...fromFood(old), per: 'unit', unitG: 'abc' }, old)).toMatch(/Grams per item/);
-    expect(ok({ ...fromFood(old), per: 'g', unitG: 'abc' }, old).unit_g).toBeUndefined();
+  it('rejects a bad grams-in-one-item', () => {
+    expect(err({ ...fromFood(old), per: 'unit', unitG: '0' }, old)).toMatch(/Grams in one item/);
+    expect(err({ ...fromFood(old), per: 'unit', unitG: 'abc' }, old)).toMatch(/Grams in one item/);
+    expect(err({ ...fromFood(old), per: 'g', unitG: 'abc' }, old)).toMatch(/Grams in one item/);
   });
   it('a USDA import keeps the micros USDA reported', () => {
     const row: UsdaRow = { fdc_id: 9, name: 'Eggs', brand: null, barcode: null, dataset: 'foundation', category: null, serving_g: null, serving_text: null,
