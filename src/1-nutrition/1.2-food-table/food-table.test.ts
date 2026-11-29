@@ -103,3 +103,49 @@ describe('1.2 food table', () => {
     expect(() => makeTable(r.foods, r.composites)).not.toThrow();
   });
 });
+
+describe('1.2 micros (vitamins and minerals)', () => {
+  const base = { key: 'x', per: 'g', source: 'label', macros: { cal: 1, protein: 0, carb: 0, fat: 0, sugar: 0, fiber: 0 } } as const;
+  const check = (micros: unknown) => validateFoods([{ ...base, micros } as never], []);
+
+  it('accepts optional micros, and none at all', () => {
+    expect(check({ vitD: 0.2, iron: 0, omega3: 0.01 }).errors).toEqual([]);
+    expect(check({}).errors).toEqual([]);
+    expect(check(undefined).errors).toEqual([]);
+    expect(check({ vitD: 0.2 }).foods[0]!.micros).toEqual({ vitD: 0.2 });
+  });
+  it('refuses negative, non-finite, unknown-key or non-object micros, with a reason', () => {
+    expect(check({ iron: -1 }).errors[0]).toMatch(/invalid iron/);
+    expect(check({ iron: NaN }).errors[0]).toMatch(/invalid iron/);
+    expect(check({ iron: null }).errors[0]).toMatch(/invalid iron/);   // unknown is a missing key, never null or 0
+    expect(check({ biotin: 5 }).errors[0]).toMatch(/unknown nutrient \(biotin\)/);
+    expect(check([1]).errors[0]).toMatch(/micros must be an object/);
+    expect(check('x').errors[0]).toMatch(/micros must be an object/);
+  });
+});
+
+describe('1.2 ref (the confirmed USDA look-alike)', () => {
+  const base = { key: 'x', per: 'g', source: 'label', macros: { cal: 1, protein: 0, carb: 0, fat: 0, sugar: 0, fiber: 0 } } as const;
+  const check = (ref: unknown) => validateFoods([{ ...base, ref } as never], []);
+  it('accepts a ref with an fdc id, a name and valid micros', () => {
+    expect(check({ fdcId: 2345678, name: 'Yogurt, Greek, plain', micros: { calcium: 1.1 } }).errors).toEqual([]);
+    expect(check(undefined).errors).toEqual([]);
+  });
+  it('refuses a malformed ref, with a reason', () => {
+    expect(check({ name: 'Yogurt', micros: {} }).errors[0]).toMatch(/ref needs an fdcId and a name/);
+    expect(check({ fdcId: 0, name: 'Yogurt', micros: {} }).errors[0]).toMatch(/ref needs an fdcId/);
+    expect(check({ fdcId: 1, name: '', micros: {} }).errors[0]).toMatch(/ref needs an fdcId/);
+    expect(check({ fdcId: 1, name: 'Y', micros: { iron: -1 } }).errors[0]).toMatch(/ref has invalid iron/);
+    expect(check({ fdcId: 1, name: 'Y' }).errors[0]).toMatch(/ref micros must be an object/);
+    expect(check('x').errors[0]).toMatch(/ref needs an fdcId/);
+  });
+});
+
+describe('1.2 unit_g (grams in one item)', () => {
+  const base = { key: 'egg', per: 'unit', source: 'label', macros: { cal: 72, protein: 6, carb: 0, fat: 5, sugar: 0, fiber: 0 } } as const;
+  it('accepts a positive number and refuses anything else', () => {
+    expect(validateFoods([{ ...base, unit_g: 50 } as never], []).errors).toEqual([]);
+    for (const bad of [0, -1, NaN, '50', null]) expect(validateFoods([{ ...base, unit_g: bad } as never], []).errors[0]).toMatch(/invalid unit_g/);
+  });
+});
+

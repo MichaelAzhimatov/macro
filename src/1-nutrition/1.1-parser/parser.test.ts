@@ -14,6 +14,12 @@ const price = (text: string, t: Parameters<typeof priced>[1]) => {
 const table = makeTable(FOODS, COMPOSITES);
 const f = (k: string) => table.foods.get(k)!.macros;
 
+describe('1.1 parser: Used carries the amount', () => {
+  it('grams for per-gram foods, items for per-unit foods, bare grams when no amount is given', () => {
+    expect(priced('230g chicken thigh and 2 eggs and a tomato', table).used.map((u) => [u.key, u.amount])).toEqual([['chicken thigh', 230], ['tomato', 120], ['egg', 2]]);
+  });
+});
+
 describe('1.1 parser', () => {
   it('1. expands composites in the pricing and in the label', () => {
     const r = price('Regular Lunch', table);
@@ -26,7 +32,7 @@ describe('1.1 parser', () => {
 
   it('2. longest key wins and matched text is consumed', () => {
     const r = price('230g chicken thigh', table);
-    expect(r.used).toEqual([{ key: 'chicken thigh', text: '230g chicken thigh' }]);
+    expect(r.used).toEqual([{ key: 'chicken thigh', text: '230g chicken thigh', amount: 230 }]);
     expect(r.macros.protein).toBe(Math.round(230 * 0.2));
     expect(price('100g chicken', table).macros.protein).toBe(30);
   });
