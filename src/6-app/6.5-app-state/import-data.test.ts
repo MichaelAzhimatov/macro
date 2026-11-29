@@ -123,12 +123,12 @@ describe('6.5 exportAll', () => {
     expect(JSON.parse(createApp(store, at).exportAll()).plan).toBeNull();
   });
 
-  it('includes a damaged day that was kept aside under its own key', () => {
+  it('includes an unreadable old-layout day, which stays kept under its own key', () => {
     const backend = memoryBackend();
     backend.setItem('macro.v1.day.2026-01-05', '{broken day');
     const app = createApp(localStore(backend), at);
-    app.logMeal(meal('x'));   // today is 2026-01-05: saving over the unreadable day keeps a copy
-    expect(JSON.parse(app.exportAll()).kept['day.2026-01-05.corrupt.0']).toBe('{broken day');
+    app.logMeal(meal('x'));   // today is 2026-01-05: the day is now rows; the old key is never overwritten
+    expect(JSON.parse(app.exportAll()).kept['v1.day.2026-01-05']).toBe('{broken day');
   });
 
   it('reads the profile from the store and keeps its aside copies', () => {

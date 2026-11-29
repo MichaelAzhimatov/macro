@@ -30,4 +30,17 @@ describe('ids and revs', () => {
     const d = importJson(JSON.stringify([{ date: '2030-05-01', deleted: ['x'], meals: [{ id: 'x', name: 'a' }, { id: 'y', rev: 4, name: 'b' }] }])).days[0]!;
     expect(d.meals).toEqual([expect.objectContaining({ id: 'y', rev: 4 })]);
   });
+  it('sets get ids too: made up the same way on every import, and kept once they have one', () => {
+    const a = importJson(JSON.stringify([rec])).days[0]!.training[0]!, b = importJson(JSON.stringify([rec])).days[0]!.training[0]!;
+    expect(a.sets[0]![2]).toBeTruthy();
+    expect(b.sets[0]![2]).toBe(a.sets[0]![2]);
+    const kept = importJson(JSON.stringify([{ ...rec, training: [{ exercise: 'squat', sets: [[100, 5, 'set-keep']] }] }])).days[0]!.training[0]!;
+    expect(kept.sets[0]![2]).toBe('set-keep');
+  });
+  it('an id longer than 100 characters is replaced by a made-up one', () => {
+    const long = 'z'.repeat(101);
+    const d = importJson(JSON.stringify([{ ...rec, training: [{ id: long, exercise: 'squat', sets: [[100, 5, long]] }] }])).days[0]!.training[0]!;
+    expect(d.id!.length).toBeLessThanOrEqual(100);
+    expect(d.sets[0]![2]!.length).toBeLessThanOrEqual(100);
+  });
 });

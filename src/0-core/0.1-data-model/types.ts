@@ -54,7 +54,9 @@ export interface Meal extends Macros {
   q: number;              // % of calories itemised from known foods (0–100)
 }
 
-export type SetEntry = [weight: number, reps: number];
+/** One set. The third item is the set's own id, made when the set is created and never changed, so concurrent edits and deletes
+ *  of sets on two phones reach the right set whatever its position. */
+export type SetEntry = [weight: number, reps: number, id?: string];
 
 export interface Exercise {
   id?: string;

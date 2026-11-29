@@ -1,7 +1,8 @@
 // 0.5 sync-client — pushes local changes to the 0.4 server and pulls the rest; nothing local is ever lost
-import { normalizeDay } from '../0.3-import-export';
 import { canon } from '../0.2-storage-sync';
 import type { Store } from '../0.2-storage-sync';
+import { call, type Ctx, type Rec } from './ctx';
+import { pullRows, pushRows } from './rows-sync';
 
 export interface SyncOptions {
   baseUrl: string;
@@ -16,25 +17,7 @@ export interface SyncResult { status: 'ok' | 'offline' | 'rejected' | 'error' | 
 
 const MESSAGE = { ok: 'Synced', offline: 'Not synced — offline', rejected: 'Sync key rejected', error: 'Not synced — server error', conflict: 'Not synced — changed elsewhere, try again',
   'too-large': 'Not synced — your food table is too large; remove some foods', damaged: 'Not synced — some data on this phone is damaged; review it and confirm first' };
-const PULL_DAYS = 60;
 const RETRIES = 3;
-
-interface Ctx { o: SyncOptions; store: Store; fetch: typeof fetch; bad: boolean; conflict: boolean; tooLarge: boolean; held: boolean; pushed: number; pulled: number }
-type Copy = { updated_at?: string; value?: unknown };
-type Reply = { ok: boolean; status: number; json: (Copy & { current?: Copy | null }) | null };
-/** What one record needs: where it lives, how to take a server copy in, how to read the local copy. */
-interface Rec { key: string; path: string; absorb: (v: unknown) => void; local: () => unknown; same: (v: unknown) => boolean }
-
-/** The token appears only in this header. Throws 'offline' or 'rejected'; other failures come back as a status. */
-async function call(c: Ctx, method: string, path: string, body?: unknown, extra: Hdrs = {}): Promise<Reply> {
-  let res: Response;
-  try {
-    res = await c.fetch(c.o.baseUrl + path, { method, headers: { authorization: `Bearer ${c.o.token}`, 'content-type': 'application/json', ...extra }, body: body === undefined ? undefined : JSON.stringify(body) });
-  } catch { throw new Error('offline'); }
-  if (res.status === 401) throw new Error('rejected');
-  return { ok: res.ok, status: res.status, json: (await res.json().catch(() => null)) as Reply['json'] };
-}
-type Hdrs = { [k: string]: string };
 
 /** Take a server copy in. Anything the server lacks stays here and is marked for pushing. */
 function take(c: Ctx, r: Rec, value: unknown, tag?: string) {
@@ -68,12 +51,6 @@ async function pushOne(c: Ctx, r: Rec) {
   c.conflict = true;
 }
 
-const dayRecord = (c: Ctx, date: string): Rec => ({
-  key: `day:${date}`, path: `/api/data/days/${date}`,
-  absorb: (v) => c.store.absorbDay(normalizeDay(v)),
-  local: () => c.store.loadDays().find((d) => d.date === date),
-  same: (v) => canon(normalizeDay(v)) === canon(c.store.loadDays().find((d) => d.date === date)),
-});
 const foodsRecord = (c: Ctx): Rec => ({
   key: 'foods', path: '/api/data/foods', absorb: (v) => c.store.absorbFoods(v as never),
   local: () => { const f = c.store.loadFoods(); return f.foods.length || f.composites.length || Object.keys(f.deleted ?? {}).length ? f : undefined; },
@@ -85,12 +62,7 @@ const targetsRecord = (c: Ctx): Rec => ({
 });
 
 async function pull(c: Ctx) {
-  const from = new Date((c.o.now ?? (() => new Date()))().getTime() - PULL_DAYS * 86_400_000).toISOString().slice(0, 10);
-  const list = await call(c, 'GET', `/api/data/days?from=${from}`);
-  if (!list.ok) c.bad = true;
-  for (const raw of Array.isArray(list.json?.value) ? list.json.value : []) {
-    try { const r = dayRecord(c, normalizeDay(raw).date); take(c, r, raw); } catch { /* an unreadable server day is skipped */ }
-  }
+  await pullRows(c);
   await pullOne(c, foodsRecord(c));
   await pullOne(c, targetsRecord(c));
   for (const [name, validate] of Object.entries(c.o.lists ?? {})) {
@@ -100,16 +72,14 @@ async function pull(c: Ctx) {
   }
 }
 
-const KIND = (key: string) => (key.startsWith('day:') ? 'days' : key);
-
 /** Kinds with unreadable local data are held back until the owner acknowledges it. */
 async function push(c: Ctx) {
+  await pushRows(c);
   const damaged: string[] = c.store.damaged();
   for (const key of Object.keys(c.store.dirty())) {
-    if (damaged.includes(KIND(key))) { c.held = true; continue; }
-    if (key.startsWith('day:')) await pushOne(c, dayRecord(c, key.slice(4)));
-    else if (key === 'foods') await pushOne(c, foodsRecord(c));
-    else if (key === 'targets') await pushOne(c, targetsRecord(c));
+    if (key !== 'foods' && key !== 'targets') continue;
+    if (damaged.includes(key)) { c.held = true; continue; }
+    await pushOne(c, key === 'foods' ? foodsRecord(c) : targetsRecord(c));
   }
 }
 
@@ -126,5 +96,6 @@ async function run(o: SyncOptions, op: (c: Ctx) => Promise<void>): Promise<SyncR
 export const syncClient = (o: SyncOptions) => ({
   push: () => run(o, push),
   pull: () => run(o, pull),
-  sync: () => run(o, async (c) => { await pull(c); await push(c); }),
+  // pull, push, pull again: the second pull brings back what the server merged, and what others sent meanwhile
+  sync: () => run(o, async (c) => { await pull(c); await push(c); await pullRows(c); }),
 });

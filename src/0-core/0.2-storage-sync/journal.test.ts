@@ -11,31 +11,33 @@ describe('dirty journal', () => {
   it('marks every save in order with a counter, and persists', () => {
     const b = memoryBackend();
     const s = localStore(b);
-    s.saveDay(emptyDay('2030-01-02'));
+    s.saveDay({ ...emptyDay('2030-01-02'), notes: 'a' });
     s.saveFoods({ foods: [food], composites: [] });
     s.saveTargets(targets);
-    s.saveDay({ ...emptyDay('2030-01-02'), notes: 'x' });
-    expect(localStore(b).dirty()).toEqual({ foods: 2, targets: 3, 'day:2030-01-02': 4 });
+    s.saveDay({ ...emptyDay('2030-01-02'), notes: 'b' });
+    expect(localStore(b).dirty()).toEqual({ foods: 2, targets: 3, 'notes:notes-2030-01-02@2030-01-02': 4 });
   });
   it('a delete is a mark, not a removal; absorbing from the server marks nothing', () => {
     const s = localStore(memoryBackend());
-    s.saveDay(emptyDay('2030-01-02'));
+    s.saveDay({ ...emptyDay('2030-01-02'), notes: 'a' });
     s.deleteDay('2030-01-02');
-    expect(Object.keys(s.dirty())).toEqual(['day:2030-01-02']);
-    s.absorbDay(emptyDay('2030-01-03'));
+    expect(Object.keys(s.dirty())).toEqual(['notes:notes-2030-01-02@2030-01-02']);
+    s.absorbDay({ ...emptyDay('2030-01-03'), notes: 'c' });
     s.absorbFoods({ foods: [food], composites: [] });
     s.absorbTargets(targets);
-    expect(Object.keys(s.dirty())).toEqual(['day:2030-01-02']);
-    expect(s.loadDays().map((d) => d.date)).toEqual(['2030-01-02', '2030-01-03']);
+    s.absorbRows('notes', [{ id: 'notes-2030-01-04', date: '2030-01-04', rev: 0, text: 'd' }]);
+    expect(Object.keys(s.dirty())).toEqual(['notes:notes-2030-01-02@2030-01-02']);
+    expect(s.loadDays().map((d) => d.date)).toEqual(['2030-01-02', '2030-01-03', '2030-01-04']);
   });
   it('clean removes a key only if it was not changed again since', () => {
     const s = localStore(memoryBackend());
-    s.saveDay(emptyDay('2030-01-02'));
-    const stamp = s.dirty()['day:2030-01-02']!;
+    const key = 'notes:notes-2030-01-02@2030-01-02';
+    s.saveDay({ ...emptyDay('2030-01-02'), notes: 'first' });
+    const stamp = s.dirty()[key]!;
     s.saveDay({ ...emptyDay('2030-01-02'), notes: 'later' });
-    s.clean('day:2030-01-02', stamp);
-    expect(Object.keys(s.dirty())).toEqual(['day:2030-01-02']);
-    s.clean('day:2030-01-02', s.dirty()['day:2030-01-02']!);
+    s.clean(key, stamp);
+    expect(Object.keys(s.dirty())).toEqual([key]);
+    s.clean(key, s.dirty()[key]!);
     expect(s.dirty()).toEqual({});
   });
   it('remembers the server tag of each record', () => {
@@ -47,15 +49,15 @@ describe('dirty journal', () => {
   it('initSync marks data stored before the journal existed, once', () => {
     const b = memoryBackend();
     const old = localStore(b);
-    old.saveDay(emptyDay('2030-01-02'));
+    old.saveDay({ ...emptyDay('2030-01-02'), notes: 'a' });
     old.saveTargets(targets);
     b.removeItem('macro.v1.dirty');                       // as if saved by an app version without the journal
     const s = localStore(b);
     s.initSync();
-    expect(Object.keys(s.dirty()).sort()).toEqual(['day:2030-01-02', 'targets']);
+    expect(Object.keys(s.dirty()).sort()).toEqual(['notes:notes-2030-01-02@2030-01-02', 'targets']);
     s.clean('targets', s.dirty().targets!);
     s.initSync();
-    expect(Object.keys(s.dirty())).toEqual(['day:2030-01-02']);
+    expect(Object.keys(s.dirty())).toEqual(['notes:notes-2030-01-02@2030-01-02']);
   });
   it('an unreadable journal reads as empty and is reported', () => {
     const b = memoryBackend();

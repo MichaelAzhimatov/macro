@@ -1,7 +1,7 @@
 // 0.2 storage-sync — tests for merging: nothing is lost, nothing deleted returns, every device reaches the same answer
 import { describe, it, expect } from 'vitest';
 import { localStore, memoryBackend } from './index';
-import { mergeDay, mergeFoods, mergeTargets, DELETE_JUMP } from './merge';
+import { mergeFoods, mergeTargets, DELETE_JUMP } from './merge';
 import { emptyDay, ZERO } from '../0.1-data-model';
 import type { Day, Meal } from '../0.1-data-model';
 import { importJson } from '../0.3-import-export';
@@ -10,32 +10,6 @@ const meal = (id: string, name = id, rev = 0, cal = 100): Meal => ({ id, rev, at
 const day = (over: Partial<Day> = {}): Day => ({ ...emptyDay('2030-01-01'), ...over });
 const food = (key: string, cal = 1, rev?: number) => ({ key, per: 'g' as const, macros: { ...ZERO, cal }, source: 'label' as const, ...(rev === undefined ? {} : { rev }) });
 const ids = (d: Day) => d.meals.map((m) => m.id);
-
-describe('mergeDay', () => {
-  const a = day({ meals: [meal('a'), meal('same', 'x', 1, 200)], deleted: ['gone'] });
-  const b = day({ meals: [meal('b'), meal('same', 'x', 2, 300), meal('gone')], notes: 'b', revs: { weight: 0, sleep: 0, body: 0, session: 0, notes: 1 } });
-  it('keeps the meals of both sides, the higher rev of an edited one, and drops what either side deleted', () => {
-    const m = mergeDay(a, b);
-    expect(ids(m)).toEqual(['a', 'b', 'same']);
-    expect(m.meals.find((x) => x.id === 'same')!.cal).toBe(300);
-    expect(m.deleted).toEqual(['gone']);
-    expect(m.notes).toBe('b');
-  });
-  it('is the same in either order, and merging with itself changes nothing', () => {
-    expect(mergeDay(a, b)).toEqual(mergeDay(b, a));
-    const m = mergeDay(a, b);
-    expect(mergeDay(m, m)).toEqual(m);
-    expect(mergeDay(m, a)).toEqual(m);
-  });
-  it('the same rev with different content picks one answer on every device', () => {
-    const x = day({ meals: [meal('e', 'e', 3, 111)] }), y = day({ meals: [meal('e', 'e', 3, 222)] });
-    expect(mergeDay(x, y)).toEqual(mergeDay(y, x));
-    expect(mergeDay(x, y).meals).toHaveLength(1);
-  });
-  it('identical meals with different ids stay two meals', () => {
-    expect(ids(mergeDay(day({ meals: [meal('1', 'toast')] }), day({ meals: [meal('2', 'toast')] })))).toEqual(['1', '2']);
-  });
-});
 
 describe('mergeFoods / mergeTargets', () => {
   it('foods merge by key, higher rev wins, a delete outranks ordinary edits, a re-add outranks the delete', () => {
