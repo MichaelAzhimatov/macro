@@ -49,5 +49,5 @@ Status: ✅ have · 🔨 building · ⬜ planned (wave)
 | Feature | macro |
 |---|---|
 | Erase all data on this phone (backup offered first) | ✅ (6.12) |
-| Restore from a backup file | ⬜ wave 2 |
+| Restore from a backup file | ✅ (6.12) |
 | Sync between phones | ✅ engine; deploy blocked on storage v2 |
