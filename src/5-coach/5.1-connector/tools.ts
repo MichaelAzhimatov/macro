@@ -11,7 +11,7 @@ import { reviewData } from '../../3-progress/3.3-review-data';
 import { validateReviewItems } from '../../3-progress/3.4-review-items';
 import { validateHealth } from '../../3-progress/3.5-health';
 import { validateActions } from '../../3-progress/3.6-action-items';
-import { loadDay, loadDays, loadTable, loadTargets, modify, stampedDay, stampedFoods, ToolError, type Ctx } from './context';
+import { loadDay, loadDays, loadTable, loadTargets, modify, modifyDay as modifyDayRows, stampedFoods, ToolError, type Ctx } from './context';
 
 type Args = Record<string, unknown>;
 export interface Tool {
@@ -64,7 +64,7 @@ export const DEFAULT_GRID: GridItem[] = [
   { key: 'egg', qty: [0, 1, 2, 3] }, { key: 'banana', qty: [0, 1, 2] },
 ];
 
-const modifyDay = (c: Ctx, change: (d: Day) => void) => modify(c.db, 'day', c.date, () => emptyDay(c.date), change, stampedDay);
+const modifyDay = (c: Ctx, change: (d: Day) => void) => modifyDayRows(c.db, c.date, change);
 const list = async (c: Ctx, kind: ListKind) => ((await getRow(c.db, 'list', LIST_NAME[kind]))?.value as unknown[] | undefined) ?? [];
 
 export const TOOLS: Tool[] = [
