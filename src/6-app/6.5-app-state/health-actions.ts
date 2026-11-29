@@ -1,19 +1,7 @@
 // 6.5 app-state — Health: add, close and remove entries and lab results, and the small context (latitude, diet) the vitamin lines use
 import type { Store } from '../../0-core/0.2-storage-sync/index';
-import type { HealthContext } from '../../1-nutrition/1.8-nutrient-gaps/index';
-import { validateHealth, validateLabs, type HealthEntry, type LabResult } from '../../3-progress/3.5-health/index';
+import { validateContext, validateHealth, validateLabs, type HealthContext, type HealthEntry, type LabResult } from '../../3-progress/3.5-health/index';
 import { STORAGE_FULL } from './days';
-
-/** The stored context: one object with an optional latitude (-90 to 90) and an optional vegan flag. */
-export function validateContext(raw: unknown): { items: HealthContext[]; errors: string[] } {
-  const o = Array.isArray(raw) ? raw[0] : undefined;
-  if (o === undefined) return { items: [], errors: [] };
-  const c = o as Record<string, unknown>;
-  const bad = (c.latitude !== undefined && !(typeof c.latitude === 'number' && c.latitude >= -90 && c.latitude <= 90)) || (c.vegan !== undefined && typeof c.vegan !== 'boolean');
-  return bad || typeof o !== 'object' || o === null
-    ? { items: [], errors: ['context: latitude must be -90 to 90 and vegan true or false'] }
-    : { items: [{ ...(typeof c.latitude === 'number' ? { latitude: c.latitude } : {}), ...(c.vegan === true ? { vegan: true } : {}) }], errors: [] };
-}
 
 /** A new id from the clock and the text; if it is taken (a clock that did not move), a counter is added. */
 const makeId = (prefix: string, at: Date, text: string, taken: { id: string }[]) => {

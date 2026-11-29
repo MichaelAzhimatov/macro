@@ -1,6 +1,6 @@
 // 3.5 health — tests with invented entries
 import { describe, it, expect } from 'vitest';
-import { validateHealth, activeHealth, sortHealth, validateLabs, sortLabs } from './index';
+import { validateHealth, activeHealth, sortHealth, validateLabs, sortLabs, validateContext } from './index';
 
 const raw = [
   { id: 'a', kind: 'injury', title: 'Sore knee', status: 'active', start: '2030-01-02', notes: 'n' },
@@ -65,6 +65,23 @@ describe('health: lab results', () => {
     const labs = validateLabs([lab, { ...lab, id: 'l2', date: '2031-01-01' }]).items;
     expect(sortLabs(labs).map((l) => l.id)).toEqual(['l2', 'l1']);
     expect(labs[0]!.id).toBe('l1');
+  });
+});
+
+describe('health: context (latitude and diet)', () => {
+  it('keeps one object with an optional latitude from -90 to 90 and a vegan flag that is only kept when true', () => {
+    expect(validateContext([{ latitude: 47.5, vegan: true }]).items).toEqual([{ latitude: 47.5, vegan: true }]);
+    expect(validateContext([{ latitude: -33, vegan: false }]).items).toEqual([{ latitude: -33 }]);
+    expect(validateContext([{}]).items).toEqual([{}]);
+    expect(validateContext([]).items).toEqual([]);
+    expect(validateContext(undefined).errors).toEqual([]);
+  });
+  it('refuses a latitude out of range or not a number, and a vegan flag that is not true or false', () => {
+    for (const bad of [{ latitude: 91 }, { latitude: -91 }, { latitude: 'x' }, { vegan: 'yes' }, 5]) {
+      const r = validateContext([bad]);
+      expect(r.items, JSON.stringify(bad)).toEqual([]);
+      expect(r.errors).toHaveLength(1);
+    }
   });
 });
 

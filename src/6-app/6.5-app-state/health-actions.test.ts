@@ -1,7 +1,7 @@
 // 6.5 app-state — tests: Health entries, lab results and context
 import { describe, expect, it } from 'vitest';
 import { localStore, memoryBackend, type Backend } from '../../0-core/0.2-storage-sync/index';
-import { createApp, validateContext } from './index';
+import { createApp } from './index';
 
 const at = () => new Date('2030-02-01T09:00:00');
 const entry = { kind: 'injury' as const, title: 'Sore knee', status: 'active' as const, start: '2030-01-20', notes: '', joint: 'knee' as const };
@@ -79,10 +79,6 @@ describe('6.5 context', () => {
     const { app } = fresh();
     expect(app.health.saveContext({ latitude: 120 }).error).toMatch(/latitude/);
     expect(app.snapshot().context).toEqual({});
-    expect(validateContext([{ latitude: 'x' }]).items).toEqual([]);
-    expect(validateContext([{ vegan: 'yes' }]).errors).toHaveLength(1);
-    expect(validateContext([]).items).toEqual([]);
-    expect(validateContext([{ latitude: -33, vegan: false }]).items).toEqual([{ latitude: -33 }]);
   });
 });
 

@@ -1,8 +1,8 @@
 // 1.8 nutrient-gaps — a short line where more than food matters (sun for vitamin D, diet type for B12). Data, not branching. No doses.
 import type { MicroKey } from '../../0-core/0.1-data-model/index';
+import type { HealthContext } from '../../3-progress/3.5-health/index';
 
-/** Latitude and diet type, as the user sets them in Health. Both optional. */
-export interface HealthContext { latitude?: number; vegan?: boolean }
+export type { HealthContext };
 
 const WINTER_NORTH = [10, 11, 12, 1, 2, 3];
 const WINTER_SOUTH = [4, 5, 6, 7, 8, 9];
