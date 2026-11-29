@@ -5,7 +5,8 @@ import type { Ctx, Day, Finding, Item, Profile, Weekday } from './types';
 
 /** Weekly hard sets per muscle group by experience (min, max). Core is not ranged: it is trained a little by most lifts. */
 export const WEEKLY: Record<Profile['experience'], [number, number]> = { new: [6, 10], some: [10, 16], years: [12, 20] };
-const RANGED: Group[] = ['chest', 'back', 'legs', 'shoulders', 'arms'];
+const MAIN: Group[] = ['chest', 'back', 'legs', 'shoulders'];   // trained every week unless the user skips one
+const RANGED: Group[] = [...MAIN, 'arms'];
 const MAX_SESSION_SETS = 10;
 const MAX_LOAD_JUMP = 0.1;
 const HEAVY_REPS = 8;
@@ -27,6 +28,12 @@ const setsByGroup = (xs: Item[]) => {
   return m;
 };
 const swapText = (c: Ctx, i: Item) => { const s = safeSwap(c.lib, i.ex.exerciseId, c.profile.limits.joints); return s ? `Swap for ${s.name}` : 'Leave it out of the plan'; };
+
+/** Scheduled exercises (once each) whose joints are unknown: not in the library, or untagged. */
+const unknownItems = (c: Ctx): Item[] => {
+  const seen = new Set<string>();
+  return c.scheduled.flatMap((r) => items(r, c)).filter((i) => (!i.info || i.info.joints === undefined) && !seen.has(i.ex.exerciseId) && !!seen.add(i.ex.exerciseId));
+};
 
 type Rule = (c: Ctx) => Finding[];
 
@@ -74,15 +81,18 @@ export const RULES: Rule[] = [
     return late ? [{ rule: 'compound-first', severity: 'warn', where: r.name, reason: `${nameOf(late)} comes after isolation work (${nameOf(xs[iso]!)}); big lifts are best done fresh.`, fix: 'Put compound lifts first.' }] : [];
   }),
 
-  // weekly hard sets per muscle group within the range for the experience level
+  // weekly hard sets per muscle group within the range for the experience level; main groups must appear
   (c) => {
     const week = setsByGroup(c.days.flatMap((d) => dayItems(d, c)));
     const [min, max] = WEEKLY[c.profile.experience];
-    return RANGED.filter((g) => week.has(g) && (week.get(g)! < min || week.get(g)! > max)).map((g): Finding => ({
+    const none = c.scheduled.length === 0 ? [] : MAIN.filter((g) => !week.has(g) && !c.profile.skip?.includes(g)).map((g): Finding => ({
+      rule: 'no-group', severity: 'warn', where: g, reason: `No ${g} work this week.`, fix: `Add ${g} exercises, or skip ${g} on purpose.`,
+    }));
+    return [...none, ...RANGED.filter((g) => week.has(g) && (week.get(g)! < min || week.get(g)! > max)).map((g): Finding => ({
       rule: 'weekly-sets', severity: 'warn', where: g,
       reason: `${week.get(g)} weekly sets for ${g} is ${week.get(g)! < min ? 'below' : 'above'} the ${min}–${max} range for ${c.profile.experience === 'new' ? 'new lifters' : `lifters with ${c.profile.experience === 'some' ? 'some' : 'years of'} experience`}.`,
       fix: week.get(g)! < min ? 'Add sets for this muscle.' : 'Trim sets for this muscle.',
-    }));
+    }))];
   },
 
   // at most 10 sets for one muscle group in a session
@@ -101,9 +111,16 @@ export const RULES: Rule[] = [
     rule: 'new-lifter-level', severity: 'warn', where: `${r.name} · ${nameOf(i)}`, reason: `${nameOf(i)} is a technical lift; new lifters do better with machines or simpler variants.`, fix: swapText(c, i),
   }))),
 
-  // exercises with no safety data: the rules cannot check their joints
+  // no safety data and an active limit: ask, never assume
+  (c) => !c.profile.limits.joints.length ? [] : unknownItems(c).filter((i) => !c.profile.confirmed?.includes(i.ex.exerciseId)).map((i): Finding => ({
+    rule: 'unknown-joint', severity: 'block', where: `${i.routine.name} · ${nameOf(i)}`,
+    reason: `Is ${nameOf(i)} OK for your ${c.profile.limits.joints.join(', ')}? We have no safety data for it.`, fix: 'Swap it or confirm it.',
+  })),
+
+  // exercises with no safety data (none asked about above): the rules cannot check their joints
   (c) => {
-    const unknown = [...new Set(c.scheduled.flatMap((r) => items(r, c)).filter((i) => !i.info || i.info.joints === undefined).map(nameOf))];
+    const ask = c.profile.limits.joints.length > 0;
+    const unknown = [...new Set(unknownItems(c).filter((i) => !ask || c.profile.confirmed?.includes(i.ex.exerciseId)).map(nameOf))];
     return unknown.length ? [{ rule: 'no-data', severity: 'warn', where: 'plan', reason: `No safety data for ${unknown.join(', ')}; the rules are cautious with these and could not check their joints.` }] : [];
   },
 ];

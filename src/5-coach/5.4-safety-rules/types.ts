@@ -1,5 +1,5 @@
 // 5.4 safety-rules — the shapes: schedule, profile, findings, and the prepared view of a plan
-import type { ExerciseInfo, Joint, Library } from '../../2-training/2.1-exercise-library';
+import type { ExerciseInfo, Group, Joint, Library } from '../../2-training/2.1-exercise-library';
 import type { Routine, RoutineExercise } from '../../2-training/2.2-routines';
 
 export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
@@ -11,6 +11,8 @@ export interface Profile {
   experience: 'new' | 'some' | 'years';
   limits: { joints: Joint[]; redFlags: string[] };   // from Health (see limitsFromHealth), confirmed by the user
   currentLoads?: Record<string, number>;             // what the user lifts now, by exercise id
+  confirmed?: string[];                              // exercise ids with no safety data that the user says are fine for their limits
+  skip?: Group[];                                    // main muscle groups the user chose not to train
 }
 
 export interface Finding {

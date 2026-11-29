@@ -35,8 +35,21 @@ describe('5.4 doctor and joints', () => {
     const hit = f.filter((x) => x.rule === 'joint-limit');
     expect(hit.map((x) => x.where).join()).toMatch(/Barbell Squat/);
     expect(hit.every((x) => x.severity === 'block')).toBe(true);
-    expect(hit.find((x) => /Barbell Squat/.test(x.where))!.fix).toMatch(/^Swap for /);
+    expect(hit.find((x) => /Barbell Squat/.test(x.where))!.fix).toMatch(/^(Swap for|Leave it out)/);
     expect(hit.map((x) => x.where).join()).toMatch(/Leg Press/);
+  });
+
+  it('swaps an overhead press for a lateral raise when the shoulder is limited overhead', () => {
+    const f = run(GOOD, GOOD_WEEK, { ...SOME, limits: { joints: ['shoulder-overhead'], redFlags: [] } });
+    const press = f.find((x) => x.rule === 'joint-limit' && /Barbell Shoulder Press/.test(x.where))!;
+    expect(press).toMatchObject({ severity: 'block', fix: 'Swap for Side Lateral Raise' });
+  });
+
+  it('blocks a loaded shoulder, hip or ankle exercise too', () => {
+    const where = (j: 'shoulder' | 'hip' | 'ankle') => run(GOOD, GOOD_WEEK, { ...SOME, limits: { joints: [j], redFlags: [] } }).filter((x) => x.rule === 'joint-limit').map((x) => x.where).join(' | ');
+    expect(where('shoulder')).toMatch(/Dumbbell Bench Press/);
+    expect(where('hip')).toMatch(/Barbell Deadlift/);
+    expect(where('ankle')).toMatch(/Barbell Squat/);
   });
 
   it('says when nothing safe is left, and suggests leaving it out', () => {
@@ -48,6 +61,12 @@ describe('5.4 doctor and joints', () => {
 
 describe('5.4 spinal loading', () => {
   const heavy = (name: string) => ex(name, 3, 5);
+
+  it('blocks a deadlift on Monday followed by Zercher squats on Tuesday', () => {
+    const dl = swapIn(A, heavy('Barbell Deadlift'), ex('Dumbbell Bench Press', 4));
+    const zs: Routine = { ...B, id: 'z', name: 'Zercher day', exercises: [heavy('Zercher Squats'), ex('Machine Bench Press', 4)] };
+    expect(find(run([dl, zs], { mon: ['a'], tue: ['z'] }), 'spine-days')).toMatchObject({ severity: 'block', where: 'Mon → Tue' });
+  });
 
   it('blocks two heavy spinal lifts in one session', () => {
     const r = swapIn(A, heavy('Barbell Squat'), heavy('Barbell Deadlift'));
@@ -83,6 +102,16 @@ describe('5.4 recovery, order and volume', () => {
     const f = find(run([r], { mon: ['a'] }), 'compound-first');
     expect(f).toMatchObject({ severity: 'warn' });
     expect(f!.where).toMatch(/Full body A/);
+  });
+
+  it('warns when a main muscle group gets no work in the week, unless the user skips it', () => {
+    const chestOnly = [swapIn(A, ex('Dumbbell Bench Press', 12))];
+    const none = (profile: Profile) => run(chestOnly, { mon: ['a'] }, profile).filter((x) => x.rule === 'no-group').map((x) => x.where);
+    expect(none(SOME)).toEqual(['back', 'legs', 'shoulders']);
+    expect(none({ ...SOME, skip: ['legs'] })).toEqual(['back', 'shoulders']);
+    expect(run(chestOnly, { mon: ['a'] }).find((x) => x.rule === 'no-group')).toMatchObject({ severity: 'warn', reason: 'No back work this week.' });
+    expect(rules(run(GOOD))).not.toContain('no-group');
+    expect(run([], {})).toEqual([]);
   });
 
   it('warns for weekly sets outside the range for the experience level, and only for groups that are trained', () => {
@@ -127,6 +156,18 @@ describe('5.4 new lifters and missing data', () => {
     const f = find(run([r], { mon: ['a'] }, { ...SOME, experience: 'new' }), 'new-lifter-level');
     expect(f).toMatchObject({ severity: 'warn' });
     expect(f!.fix).toMatch(/Goblet Squat|Leg Press/);
+  });
+
+  it('asks, as a block, about an exercise with no safety data when a joint limit is active', () => {
+    const r = swapIn(A, ex('Cable Crunch', 3), ex('Dumbbell Bench Press', 4));
+    const knee: Profile = { ...SOME, limits: { joints: ['knee'], redFlags: [] } };
+    const f = run([r], { mon: ['a'] }, knee).find((x) => x.rule === 'unknown-joint')!;
+    expect(f).toMatchObject({ severity: 'block', fix: 'Swap it or confirm it.' });
+    expect(f.reason).toBe('Is Cable Crunch OK for your knee? We have no safety data for it.');
+    const ok = run([r], { mon: ['a'] }, { ...knee, confirmed: [id('Cable Crunch')] });
+    expect(rules(ok)).not.toContain('unknown-joint');
+    expect(ok.find((x) => x.rule === 'no-data')).toMatchObject({ severity: 'warn' });
+    expect(rules(run([r], { mon: ['a'] }))).not.toContain('unknown-joint');   // no limit, no question
   });
 
   it('reports exercises with no safety data in one finding, and says the rules are cautious', () => {
