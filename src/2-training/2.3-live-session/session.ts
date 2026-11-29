@@ -4,13 +4,15 @@ import type { Library } from '../2.1-exercise-library/index';
 import { lastPerformance, type Routine, type RoutineExercise } from '../2.2-routines/index';
 
 // Everything here is plain JSON (ISO time strings, no Dates or Maps), so a running session can be stored and restored.
-export interface SessionSet { weight: number; reps: number; done: boolean; at?: string }
+export interface SessionSet { weight: number; reps: number; done: boolean; at?: string; warmup?: true }   // warmup: marked in the session only; it is logged as a normal row for now
 export type Target = Omit<RoutineExercise, 'exerciseId'>;
 export interface SessionExercise {
   exerciseId: string; name: string; variant?: string; target: Target; sets: SessionSet[];
   bodyweight?: true;   // shown as reps; any weight is added load
   assisted?: true;     // the weight is assistance: less is better
   skipped?: true;
+  note?: string;    // this session's note for the exercise ("seat 4, grip wide"); saved on the day's entry
+  group?: number;   // exercises with the same number are a superset: the rest timer starts after the last of them
 }
 export interface Session { routineId?: string; name: string; startedAt: string; exercises: SessionExercise[]; finishedAt?: string }
 
