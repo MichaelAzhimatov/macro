@@ -7,7 +7,7 @@ import { WIPED, type Oracle } from './oracle';
 
 export const DATES = ['2030-03-01', '2030-03-02', '2030-03-03'];
 export const OLD_DATE = '2029-01-05';                    // further back than a phone pulls
-export interface OpCtx { rand: Rng; o: Oracle; nextId: () => number }
+export interface OpCtx { rand: Rng; o: Oracle; nextId: () => number; devices: Device[] }
 export type Op = (dev: Device) => void | Promise<void>;
 
 export const load = (dev: Device, date: string): Day => dev.store.loadDays().find((d) => d.date === date) ?? emptyDay(date);

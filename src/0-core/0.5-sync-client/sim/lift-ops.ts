@@ -5,11 +5,11 @@ import { DATES, load, type Op, type OpCtx } from './ops';
 import { WIPED } from './oracle';
 
 const num = (text: string | null | undefined) => { const m = /(\d+(?:\.\d+)?)$/.exec(text ?? ''); return m ? Number(m[1]) : null; };
-const liveSets = (dev: Device) => dev.store.loadDays().flatMap((d) => d.training.flatMap((e) => e.sets.map((s) => ({ date: d.date, e, s }))));
+export const liveSets = (dev: Device) => dev.store.loadDays().flatMap((d) => d.training.flatMap((e) => e.sets.map((s) => ({ date: d.date, e, s }))));
 /** What the phone saw before it edited a single field: the value it shows, or a cleared field if it holds that field's tombstone. */
 const seen = (dev: Device, table: 'weighins' | 'sleep' | 'sessions' | 'notes' | 'body', date: string, id: string, shown: number | null) =>
   (dev.store.getRow(table, date, id)?.deleted ? WIPED : shown);
-const replaceEntry = (day: Day, e: Exercise): Day => ({ ...day, training: day.training.map((x) => (x.id === e.id ? e : x)) });
+export const replaceEntry = (day: Day, e: Exercise): Day => ({ ...day, training: day.training.map((x) => (x.id === e.id ? e : x)) });
 
 export function liftOps({ rand, o, nextId }: OpCtx): Record<string, Op> {
   const value = () => o.fresh(() => 1 + rand.int(9000));

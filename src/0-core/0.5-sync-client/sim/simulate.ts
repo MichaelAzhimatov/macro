@@ -11,6 +11,8 @@ import { dayOps } from './ops';
 import { foodOps } from './food-ops';
 import { liftOps } from './lift-ops';
 import { chaosOps } from './chaos-ops';
+import { duelOps } from './duel-ops';
+import { finaleSetsDelete, finaleSetsStale, finaleSetsWrite, SET_FINALE_DATE } from './finale-sets';
 import { finaleDuel, finaleEdit, finaleStale, finaleWrite } from './finale';
 import { DATES } from './ops';
 
@@ -58,7 +60,7 @@ export async function simulate(seed: number, steps: number, env: SimEnv): Promis
   const base = Date.parse('2030-03-05T00:00:00Z');
   for (const n of env.devices) net.addDevice(n, base);
   let id = 0;
-  const ctx = { rand, o, nextId: () => ++id };
+  const ctx = { rand, o, nextId: () => ++id, devices: net.devices };
   const busy = (d: Device) => !!d.running || net.queue.some((q) => q.dev === d);
   const coach = async () => {   // the coach writes a list on the server itself
     const item = `r${++id}`;
@@ -66,11 +68,11 @@ export async function simulate(seed: number, steps: number, env: SimEnv): Promis
     await server.putList('review', [...o.lists].map((x) => ({ id: x })));
   };
   const table: Record<string, (dev: Device) => void | Promise<void>> = {
-    ...dayOps(ctx), ...liftOps(ctx), ...foodOps(ctx), ...chaosOps(ctx, (d, b) => net.install(d, b ?? memoryBackend(), base), busy), coach,
+    ...dayOps(ctx), ...liftOps(ctx), ...duelOps(ctx), ...foodOps(ctx), ...chaosOps(ctx, (d, b) => net.install(d, b ?? memoryBackend(), base), busy), coach,
   };
   const conn = env.extra?.(rand, o, () => ++id) ?? null;
   /** Edits, weigh-ins and target changes are where a missing rev hides, so they come up more often than the rest. */
-  const heavy: Record<string, number> = { edit: 4, weigh: 3, targets: 3, editFood: 3, staleEdit: 2, delete: 2 };
+  const heavy: Record<string, number> = { edit: 4, weigh: 3, targets: 3, editFood: 3, staleEdit: 2, delete: 2, staleSave: 3, setDuel: 3 };
   const base0 = [...Object.keys(table).filter((n) => !env.drop?.includes(n)), ...(conn?.names ?? [])];
   const names = base0.flatMap((n) => Array(heavy[n] ?? 1).fill(n) as string[]);
   const log: string[] = [];
@@ -126,5 +128,16 @@ export async function simulate(seed: number, steps: number, env: SimEnv): Promis
   finaleEdit(rand, o, net.devices);
   await converge();
   await check('after editing');
+  const sf = finaleSetsWrite(o, net.devices, ctx.nextId);   // workouts: delete a set and an exercise, then a phone saves its copy from before
+  if (sf) {
+    await converge();
+    const copy = net.devices[1]?.store.loadDays().find((d) => d.date === SET_FINALE_DATE);
+    finaleSetsDelete(o, net.devices, sf);
+    await converge();
+    await check('after deleting a set and an exercise');
+    finaleSetsStale(o, net.devices, sf, copy);
+    await converge();
+    await check('after the stale workout save');
+  }
   return bad.length ? [`seed ${seed} (${env.label}):`, ...bad.slice(0, 6), `last steps: ${log.slice(-Number(process.env.SIM_LOG ?? 12)).join(' | ')}`] : [];
 }
