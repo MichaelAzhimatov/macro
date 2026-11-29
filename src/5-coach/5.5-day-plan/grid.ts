@@ -10,11 +10,16 @@ export type Roles = Record<Role, Food[]>;
 /** Most kcal one food may bring to a meal, by role. Steps are set in kcal, not grams, so a light fat (avocado) can still carry its share. */
 const MAX_KCAL: Record<Role, number> = { protein: 400, carb: 400, fat: 250, produce: 150 };
 const UNITS = [0, 1, 2, 3];
-/** Gram steps for a per-gram food: 4 even steps up to its kcal cap (8 when `fine`, for the meal that closes the day), rounded to 5 g (2.5 g). */
+/** Grams a meal for dense foods (over 4 kcal/g): oils, nut butters, else seeds and nuts. First match wins. */
+const DENSE: [RegExp, number][] = [[/\boils?\b/, 15], [/butter\b/, 32], [/./, 30]];
+/** Most grams of a food in one meal: its kcal cap, and the dense-food cap. */
+const maxGrams = (f: Food, role: Role) =>
+  Math.min(MAX_KCAL[role] / Math.max(f.macros.cal, 0.01), f.macros.cal > 4 ? DENSE.find(([re]) => re.test(f.key))![1] : Infinity);
+/** Gram steps for a per-gram food: up to 4 even steps (8 when `fine`, for the meal that closes the day) of 5 g (2.5 g) multiples, never past the cap. */
 export function gramSteps(f: Food, role: Role, fine: boolean): number[] {
-  const n = fine ? 8 : 4, unit = fine ? 2.5 : 5;
-  const step = Math.max(unit, Math.round(MAX_KCAL[role] / Math.max(f.macros.cal, 0.01) / n / unit) * unit);
-  return Array.from({ length: n + 1 }, (_, i) => i * step);
+  const n = fine ? 8 : 4, unit = fine ? 2.5 : 5, max = maxGrams(f, role);
+  const step = Math.max(unit, Math.floor(max / n / unit) * unit);
+  return Array.from({ length: n + 1 }, (_, i) => i * step).filter((g) => g <= max);
 }
 /** How many foods of each role go into one meal's grid (6 in all keeps the search fast). */
 const PER_MEAL: Record<Role, number> = { protein: 2, carb: 2, fat: 1, produce: 1 };

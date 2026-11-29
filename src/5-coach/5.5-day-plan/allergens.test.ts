@@ -20,9 +20,14 @@ describe('allowed', () => {
     expect(blocked('cheeses', ['cheese'])).toBe(true);
   });
   it('does not match short or unrelated words', () => {
-    expect(blocked('peanut butter', ['pea'])).toBe(false);
     expect(blocked('rice', ['ricotta'])).toBe(false);
     expect(blocked('chicken breast', ['egg'])).toBe(false);
+  });
+  it('a 3-letter allergy word matches the start of a food word, not the other way', () => {
+    expect(blocked('oatmeal', ['oat'])).toBe(true);
+    expect(blocked('peanut butter', ['pea'])).toBe(true);   // cautious on purpose
+    expect(blocked('oat', ['oatmeal'])).toBe(false);
+    expect(blocked('goat cheese', ['oat'])).toBe(false);
   });
   it('matches aliases and multi-word terms', () => {
     expect(blocked('chobani plain', ['yogurt'], ['greek yogurt'])).toBe(true);
@@ -43,4 +48,20 @@ describe('allowed', () => {
     expect(blocked('silken tofu', ['soya'])).toBe(true);
     expect(blocked('rice', ['dairy', 'nuts', 'gluten', 'shellfish', 'fish', 'egg', 'soy'])).toBe(false);
   });
+
+  const each: [string, string[]][] = [
+    ['dairy', ['cheddar', 'mozzarella', 'parmesan', 'feta', 'skyr', 'kefir', 'ghee', 'ricotta', 'custard', 'ice cream']],
+    ['gluten', ['flour tortilla', 'tortilla', 'couscous', 'egg noodles', 'spaghetti', 'granola', 'crackers', 'breakfast cereal', 'seitan', 'semolina']],
+    ['shellfish', ['mussels', 'scallops', 'clams', 'oyster', 'squid', 'octopus']],
+    ['nuts', ['macadamia', 'brazil nuts', 'pine nuts', 'almond butter', 'nutella', 'praline']],
+    ['fish', ['halibut', 'sea bass', 'swordfish', 'pollock', 'herring']],
+    ['egg', ['mayonnaise', 'light mayo', 'meringue', 'aioli']],
+    ['soy', ['soybeans', 'miso', 'soy sauce']],
+  ];
+  for (const [group, foods] of each) {
+    it(`blocks every ${group} food for "${group}"`, () => {
+      for (const f of foods) expect(blocked(f, [group]), f).toBe(true);
+      expect(blocked('rice', [group])).toBe(false);
+    });
+  }
 });

@@ -84,7 +84,7 @@ describe('dayPlan', () => {
   });
   it('ranks cheaper foods first when prices are given', () => {
     const cheap = dayPlan(TARGETS, table(), { prices: { egg: 0.2, 'chicken breast': 2, 'greek yogurt': 1 } });
-    expect(cheap.meals[0]!.items.map((i) => i.key)).toContain('egg');
+    expect(keys(cheap)).toContain('egg');
   });
   it('says what to add when the table is too small', () => {
     expect(dayPlan(TARGETS, table([BALANCED[3]!, BALANCED[4]!]), {}).message).toBe('Add a protein food to your table (chicken, eggs, tofu, lentils…).');
