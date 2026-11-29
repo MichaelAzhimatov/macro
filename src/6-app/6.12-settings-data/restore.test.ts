@@ -88,3 +88,78 @@ describe('6.12 restore into a phone that has data', () => {
     expect(p.apply.singles).toEqual({});
   });
 });
+
+const day = (date: string, meals: unknown[] = []) => ({ date, meals, training: [], weight: { lb: null, at: null }, sleep: { bed: null, wake: null, hours: null }, body: {}, notes: '', revs: {}, deleted: [] });
+const file = (extra: object = {}) => ({ version: 1, days: [], ...extra }) as Record<string, unknown>;
+
+describe('6.12 odd files are refused, never thrown on', () => {
+  it('refuses odd shapes with the not-a-backup message', () => {
+    const odd = [
+      { version: 1, days: [null] }, { version: 1, days: [{ date: '2026-01-01' }] }, { version: 1, days: [{ date: '2026-01-01', meals: [], training: [] }] },
+      { version: 1, days: [], foods: [null] }, { version: 1, days: [], foods: [{ key: 'x' }] }, { version: 1, days: [], composites: [{ key: 5 }] }, { version: 1, days: [], routines: [1] },
+    ];
+    for (const o of odd) {
+      const r = readBackup(JSON.stringify(o));
+      expect('error' in r && r.error, JSON.stringify(o)).toMatch(/This is not a macro backup/);
+    }
+  });
+  it('refuses a file over 20 MB before reading it', () => {
+    const r = readBackup(' '.repeat(20_000_001));
+    expect(r).toEqual({ error: 'This file is too large to be a macro backup (over 20 MB).' });
+  });
+});
+
+describe('6.12 days are checked the way the store checks them', () => {
+  const good = { at: '08:00', name: 'oats', cal: 190, protein: 10, carb: 10, fat: 5, sugar: 1, fiber: 1, q: 100 };
+  it('refuses a bad day and names it, restores the good ones, and never throws', () => {
+    const f = file({ days: [day('2026-01-01', [good]), day('2026-01-02', [{ ...good, name: 5 }]), day('2026-01-03', [{ ...good, cal: 99_999 }]), day('2026-13-45', [good])] });
+    const plan = planRestore({ version: 1, days: [] }, f);
+    expect(plan.apply.days.map((d) => d.date)).toEqual(['2026-01-01']);
+    expect(plan.notRestored.filter((n) => n.startsWith('not restored: 2026-01-02 ('))).toHaveLength(1);
+    expect(plan.notRestored.join(' | ')).toMatch(/not restored: 2026-01-03 \(meal 1 is above 20000 cal/);
+    expect(plan.notRestored.join(' | ')).toMatch(/not restored: 2026-13-45/);
+    const b = newApp();
+    expect(() => applyRestore(b, plan)).not.toThrow();
+    expect((parse(b).days as { date: string }[]).map((d) => d.date)).toEqual(['2026-01-01']);
+  });
+  it('reports what was saved before an error, never a silent half-restore', () => {
+    const plan = planRestore({ version: 1, days: [] }, file({ days: [day('2026-01-01', [good])], foods: [oats] }));
+    const real = newApp();
+    const msg = applyRestore({ importDays: real.importDays, importFoods: () => { throw new Error('disk exploded'); }, restoreLists: real.restoreLists }, plan);
+    expect(msg).toBe('Restore stopped: disk exploded. Saved before it stopped: 1 days added, 0 merged, 1 new meals.');
+  });
+});
+
+describe('6.12 targets, profile, plan and food preferences', () => {
+  const T = { ...DEFAULT_TARGETS, cal: 2222 };
+  it('treats the default targets (never edited) as none, so the backup\'s come in with their profile', () => {
+    const phone = { version: 1, days: [], targets: DEFAULT_TARGETS, profile: null };
+    const plan = planRestore(phone, file({ targets: T, profile: { goal: 'x' } }));
+    expect(plan.apply.singles).toEqual({ targets: T, profile: { goal: 'x' } });
+    expect(plan.targetsDiffer).toBe(false);
+  });
+  it('keeps the phone\'s own targets, offers the backup\'s, and takes them on request', () => {
+    const phone = { version: 1, days: [], targets: { ...DEFAULT_TARGETS, cal: 1800 } };
+    const plan = planRestore(phone, file({ targets: T }));
+    expect(plan.kept).toEqual(['kept your targets']);
+    expect(plan.targetsDiffer).toBe(true);
+    expect(plan.apply.singles.targets).toBeUndefined();
+    const chosen = planRestore(phone, file({ targets: T }), { backupTargets: true });
+    expect(chosen.apply.singles.targets).toEqual(T);
+    expect(chosen.targetsDiffer).toBe(false);
+  });
+  it('round-trips targets into an app that only has the defaults', () => {
+    const a = source(), b = newApp();
+    b.saveTargets(DEFAULT_TARGETS);
+    applyRestore(b, planRestore(parse(b), backupOf(a)));
+    expect(parse(b).targets).toMatchObject(TARGETS);   // the stored copy also carries a rev
+  });
+  it('checks plan and food preferences with their own validators before saving', () => {
+    const plan = planRestore({ version: 1, days: [] }, file({ plan: { id: 'plan', optionId: 5 }, foodPrefs: { id: 'food-prefs', meals: 99, allergies: [], avoid: [] } }));
+    expect(plan.apply.singles.plan).toBeUndefined();
+    expect(plan.apply.singles.foodPrefs).toBeUndefined();
+    expect(plan.notRestored.join(' | ')).toMatch(/not restored: your plan \(.+\) \| not restored: your foodPrefs/);
+    const ok = planRestore({ version: 1, days: [] }, file({ plan: { id: 'plan', optionId: 'x', title: 'T', schedule: {}, createdAt: '2026-01-05' }, foodPrefs: { id: 'food-prefs', meals: 3, allergies: [], avoid: [] } }));
+    expect(Object.keys(ok.apply.singles).sort()).toEqual(['foodPrefs', 'plan']);
+  });
+});

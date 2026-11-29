@@ -7,12 +7,13 @@ import { applyRestore, planRestore, readBackup, type RestorePlan } from './resto
 
 export function RestoreSection({ app, today, onChange }: { app: App; today: string; onChange: () => void }) {
   const [plan, setPlan] = useState<RestorePlan | null>(null);
+  const [file, setFile] = useState<Record<string, unknown> | null>(null);   // the checked backup, so the plan can be redone
   const [msg, setMsg] = useState('');
   const read = (text: string) => {
     setMsg('');
     const r = readBackup(text);
-    if ('error' in r) { setPlan(null); setMsg(r.error); return; }
-    setPlan(planRestore(JSON.parse(app.exportAll()), r.backup));
+    if ('error' in r) { setPlan(null); setFile(null); setMsg(r.error); return; }
+    setFile(r.backup); setPlan(planRestore(JSON.parse(app.exportAll()), r.backup));
   };
   return (
     <Card>
@@ -24,10 +25,11 @@ export function RestoreSection({ app, today, onChange }: { app: App; today: stri
           {plan.lines.map((l) => <div key={l}><Label>{l}</Label></div>)}
           <div><Label>New here: {plan.news.join(' · ')}</Label></div>
           {plan.kept.map((k) => <div key={k}><Label>{k}</Label></div>)}
-          {plan.notRestored.length > 0 && <div><Label>Not restored: {plan.notRestored.join(', ')}</Label></div>}
+          {plan.notRestored.map((n) => <Flag key={n}>{n.startsWith('not restored') ? n : `Not restored: ${n}`}</Flag>)}
+          {plan.targetsDiffer && file && <Button ghost onTap={() => setPlan(planRestore(JSON.parse(app.exportAll()), file, { backupTargets: true }))}>Use the backup's targets</Button>}
           {[...plan.conflicts, ...plan.warnings].map((c) => <Flag key={c}>{c}</Flag>)}
           <Button ghost onTap={() => downloadText(`macro-backup-${today}.json`, app.exportAll())}>Download a backup first</Button>
-          <Button onTap={() => { setMsg(applyRestore(app, plan)); setPlan(null); onChange(); }}>Restore — merges into this phone</Button>
+          <Button onTap={() => { setMsg(applyRestore(app, plan)); setPlan(null); setFile(null); onChange(); }}>Restore — merges into this phone</Button>
           <Button ghost onTap={() => setPlan(null)}>Cancel</Button>
         </>
       )}
