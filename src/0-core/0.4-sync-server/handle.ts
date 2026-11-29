@@ -5,6 +5,9 @@ import { authorized, type Kv, type RateLimiter } from './auth';
 import type { Db } from './db';
 import { readBody } from './body';
 import { getDays, getRow, putRow, TooLargeError } from './repo';
+import { migrateDays, moveDay, daysMoved } from './migrate';
+import { reply } from './reply';
+import { rowsRoute } from './rows-route';
 
 export interface DataEnv { OWNER_TOKEN?: string; APP_ORIGIN?: string; RL_AUTH?: RateLimiter; OAUTH_KV?: Kv }
 /** One validator per list name, injected so core never imports feature blocks. */
@@ -19,9 +22,6 @@ const isEmpty = (v: unknown): boolean =>
   Array.isArray(v) ? v.length === 0 : isPlain(v) && Array.isArray(v.foods) && v.foods.length === 0 && Array.isArray(v.composites) && v.composites.length === 0;
 const bad = (why: string) => ({ value: null, errors: [why] });
 const viaText = <T>(reader: (t: string) => { value: T; errors: string[] }): Read => (b) => reader(JSON.stringify(b));
-
-const reply = (body: unknown, status: number, h: Record<string, string> = {}) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...h } });
 
 /** Which stored row a path means, and how to read a PUT body for it. */
 function target(seg: string[], lists: ListValidators): { kind: string; key: string; read: Read } | null {
@@ -54,7 +54,7 @@ async function route(request: Request, db: Db, env: DataEnv, lists: ListValidato
   const origin = request.headers.get('origin');
   const cors: Record<string, string> = env.APP_ORIGIN && origin === env.APP_ORIGIN ? { 'access-control-allow-origin': origin, vary: 'origin' } : { vary: 'origin' };
   if (request.method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: { ...cors, 'access-control-allow-methods': 'GET, PUT', 'access-control-allow-headers': 'authorization, content-type, if-match, if-none-match' } });
+    return new Response(null, { status: 204, headers: { ...cors, 'access-control-allow-methods': 'GET, PUT, POST', 'access-control-allow-headers': 'authorization, content-type, if-match, if-none-match' } });
   }
   const ip = request.headers.get('cf-connecting-ip');
   if (!ip) return reply({ error: 'missing client address' }, 400, cors); // always present behind Cloudflare; absent means not through it
@@ -73,6 +73,10 @@ async function route(request: Request, db: Db, env: DataEnv, lists: ListValidato
   const seg = url.pathname.replace(/^\/api\/data\/?/, '').split('/').filter(Boolean);
   if (!url.pathname.startsWith('/api/data')) return reply({ error: 'not found' }, 404, cors);
 
+  if (seg[0] === 'rows') return rowsRoute(request, url, seg, db, cors);
+  if (seg[0] === 'migrate' && seg.length === 1) {   // one-off: old day records into the row tables, in chunks; repeat until remaining is 0
+    return request.method === 'POST' ? reply(await migrateDays(db, 100), 200, cors) : reply({ error: 'method not allowed' }, 405, { ...cors, allow: 'POST' });
+  }
   if (seg.length === 1 && seg[0] === 'days' && request.method === 'GET') {
     const from = url.searchParams.get('from') ?? '0000-00-00', to = url.searchParams.get('to') ?? '9999-99-99';
     if ((from !== '0000-00-00' && !isValidIso(from)) || (to !== '9999-99-99' && !isValidIso(to))) return reply({ error: 'from/to must be YYYY-MM-DD' }, 400, cors);
@@ -87,6 +91,7 @@ async function route(request: Request, db: Db, env: DataEnv, lists: ListValidato
   }
   if (request.method !== 'PUT') return reply({ error: 'method not allowed' }, 405, { ...cors, allow: 'GET, PUT' });
 
+  if (t.kind === 'day' && (await daysMoved(db))) return reply({ error: 'moved to rows — update the app' }, 410, cors);   // nobody reads that store any more
   const text = await readBody(request);
   if (text === null) return reply({ error: 'body over 1 MB' }, 413, cors);
   let parsed: unknown;
@@ -103,5 +108,6 @@ async function route(request: Request, db: Db, env: DataEnv, lists: ListValidato
   if ((create && current) || (ifMatch && ifMatch !== current?.updated_at)) return reply({ error: 'changed since you read it', current: current ?? null }, 412, cors);
   const updated_at = await putRow(db, t.kind, t.key, r.value, current?.updated_at ?? null);
   if (!updated_at) return reply({ error: 'changed since you read it', current: (await getRow(db, t.kind, t.key)) ?? null }, 412, cors);
+  if (t.kind === 'day' && (await getRow(db, 'meta', 'migrate-cursor'))) await moveDay(db, r.value as never);   // a migration is under way: this day must not be missed
   return reply({ updated_at, warnings: r.errors }, 200, cors);
 }
