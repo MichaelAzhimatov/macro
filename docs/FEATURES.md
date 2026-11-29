@@ -16,8 +16,8 @@ Status: ✅ have · 🔨 building · ⬜ planned (wave)
 | Progress per exercise: charts, e1RM, volume, PRs | all | ✅ (3.7/6.13) |
 | Next-load hint from last sessions | Gymverse ("smart weight") | ✅ (3.2, on the set row) |
 | Supersets / circuits (grouped exercises, shared rest) | Hevy, Strong | ✅ |
-| Set types: warm-up, working, drop, to failure | Hevy, Strong | 🔨 after storage v2 |
-| RPE or reps-in-reserve per set (optional) | Hevy, Strong | 🔨 after storage v2 |
+| Set types: warm-up, working, drop, to failure | Hevy, Strong | ✅ |
+| RPE or reps-in-reserve per set (optional) | Hevy, Strong | ✅ (RPE) |
 | Warm-up set calculator (percentages of the working load) | Hevy, Strong | ✅ |
 | Plate calculator (which plates per side) | Hevy, Strong | ✅ |
 | Per-session exercise note ("seat 4, grip wide") | Hevy, Strong | ✅ |
