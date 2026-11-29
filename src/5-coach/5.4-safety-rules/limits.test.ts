@@ -9,7 +9,7 @@ describe('5.4 safeSwap', () => {
   it('follows the exercise\'s own swap when it avoids the limited joint', () => {
     expect(safeSwap(lib, id('Barbell Squat'), ['spine-load'])).toMatchObject({ name: 'Leg Press' });
     expect(safeSwap(lib, id('Barbell Deadlift'), ['spine-load'])).toMatchObject({ name: 'Barbell Hip Thrust' });
-    expect(safeSwap(lib, id('Pushups'), ['wrist'])).toMatchObject({ name: 'Machine Bench Press' });
+    expect(safeSwap(lib, id('Bent Over Two-Dumbbell Row'), ['spine-load'])).toMatchObject({ name: 'One-Arm Dumbbell Row' });   // a swap you can do with the same gear
   });
 
   it('looks further only among hand-tagged exercises with the same movement pattern', () => {

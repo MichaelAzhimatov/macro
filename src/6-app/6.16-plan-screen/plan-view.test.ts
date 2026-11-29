@@ -83,6 +83,11 @@ describe('optionCards', () => {
     expect(c!.routines[0]).toEqual({ name: 'Full body A', days: 'Mon/Fri', rows: [{ text: 'Made-up squat', meta: '3 × 8-12 · rest 120 s' }] });
     expect(c!.routines[1]!.rows[0]!.text).toBe('row-y');
   });
+  it('carries an exercise note onto its row, only where the exercise has one', () => {
+    const l = { byId: new Map([['squat-x', { name: 'Made-up squat' }], ['row-y', { name: 'Made-up row', note: 'needs a sturdy bar' }]]) } as never;
+    const rows = optionCards({ options: [option], dropped: [] } as never, l).cards[0]!.routines.flatMap((r) => r.rows);
+    expect(rows).toEqual([{ text: 'Made-up squat', meta: '3 × 8-12 · rest 120 s' }, { text: 'Made-up row', meta: '2 × 10 · rest 90 s', note: 'needs a sturdy bar' }]);
+  });
   it('passes the message on as is when there are no options', () => {
     expect(optionCards({ options: [], dropped: [], message: 'Nothing fits.' }, lib)).toEqual({ cards: [], message: 'Nothing fits.' });
   });

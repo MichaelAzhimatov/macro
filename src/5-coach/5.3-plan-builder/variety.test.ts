@@ -40,17 +40,16 @@ describe('5.3 slot choices', () => {
 });
 
 describe('5.3 swaps are available with the original\'s equipment', () => {
-  it('a bodyweight exercise swaps to bodyweight, a home one to a home-list exercise (or has no swap)', () => {
+  it('for every hand-tagged exercise, a bodyweight original swaps to bodyweight/none, a home (or bar/band) one to the home list; gym is free', () => {
     const cls = (eq: string) => (EQUIPMENT_OK.bodyweight!.includes(eq) ? 'bodyweight' : EQUIPMENT_OK.home!.includes(eq) ? 'home' : 'gym') as 'bodyweight' | 'home' | 'gym';
     let checked = 0;
-    for (const e of lib.all.filter((x) => x.swap && x.tagSource === 'hand' && x.id.startsWith('app:') || ['Chin-Up', 'Bent Over Two-Dumbbell Row', 'Hammer Curls', 'Split Squat with Dumbbells', 'Dumbbell Step Ups', 'Incline Push-Up', 'Hack Squat', 'Smith Machine Squat'].includes(x.name))) {
-      if (!e.swap) continue;
-      const s = lib.byId.get(lib.names.get(norm(e.swap))!)!;
+    for (const e of lib.all.filter((x) => x.tagSource === 'hand' && x.swap)) {
+      const s = lib.byId.get(lib.names.get(norm(e.swap!))!)!;
       const c = cls(e.equipment);
-      if (c !== 'gym') expect(EQUIPMENT_OK[c]!, `${e.name} -> ${s.name}`).toContain(s.equipment);
+      if (c !== 'gym') expect(EQUIPMENT_OK[c]!, `${e.name} (${e.equipment}) -> ${s.name} (${s.equipment})`).toContain(s.equipment);
       checked++;
     }
-    expect(checked).toBeGreaterThan(5);
+    expect(checked).toBeGreaterThan(30);
   });
 });
 
