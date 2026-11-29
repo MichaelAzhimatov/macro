@@ -207,14 +207,16 @@ card C folds them into one:
 | cal … fiber, micros | | the numbers, once |
 | ref_food_id | usda-171287 | "estimated from" link for missing vitamins — a link, never a copy |
 | replaced_by | f-9a1… | a new brand replaced it (old days keep linking here) |
+| overrides | usda-2345678 | the user's correction of a shared row; their links resolve here |
 | rev, deleted | | sync |
 
 - **"My foods" is not a second table:** it is the user's `food_names` rows (their word →
   food id). Picking a USDA food adds a name that links to the USDA row; nothing is copied.
 - **Fixing a food:** the user's own row is edited in place. A shared USDA row is never
-  edited (other users rely on it); correcting one creates the user's own row with the right
-  numbers and moves the user's names to it, so from then on that row is the one truth for
-  this user.
+  edited (other users rely on it); correcting one creates the user's own row with
+  `overrides: usda-…`. For that user every link to the USDA row — past meals included —
+  resolves to their row, so the correction re-counts past days and there is still one truth
+  per user.
 - **Phone offline:** the phone keeps the rows it links to, under the same ids, as a cache it
   never edits and refreshes on sync. It is not a second truth.
 - **Prices** stay in their own table and link by food id (§3).
