@@ -19,8 +19,8 @@ export const sourceOptions = (old?: Food): Provenance[] =>
   old?.source === 'usda' ? ['label', 'measured', 'reference', 'usda'] : ['label', 'measured', 'reference'];
 
 /** Where an imported food came from; `missing` names the nutrients USDA did not report. */
-export interface UsdaOrigin { fdc_id: number; barcode?: string; missing?: string[]; micros?: Micros }   // micros: the vitamins and minerals USDA reported
-export interface UsdaDraft { values: FormValues; missing: string[]; origin: UsdaOrigin }
+export interface UsdaOrigin { fdc_id?: number; barcode?: string; missing?: string[]; micros?: Micros; from?: string; note?: string }   // micros: the vitamins and minerals reported (per gram); from/note: another source, e.g. Open Food Facts
+export interface UsdaDraft { values: FormValues; missing: string[]; origin: UsdaOrigin; banner?: string }   // banner: what to say above the form when not USDA
 
 export const clean = (x: number) => String(+x.toFixed(4));
 
@@ -70,7 +70,8 @@ export function toFood(v: FormValues, old?: Food, origin?: UsdaOrigin): { food: 
   const aliases = v.aliases.split(',').map(squash).filter(Boolean);
   if (v.source === 'usda' && old?.source !== 'usda' && !origin) return { error: 'usda is set only by the USDA import.' };
   const blanks = (origin?.missing ?? []).filter((m) => v[m as (typeof NUMS)[number]]?.trim() === '');
-  const note = blanks.length ? `USDA did not report ${blanks.join(', ')} (counted as 0)` : old?.note;
+  const missed = blanks.length ? `${origin?.from ?? 'USDA'} did not report ${blanks.join(', ')} (counted as 0)` : '';
+  const note = [origin?.note, missed].filter(Boolean).join('; ') || old?.note;
   const ids = origin ?? old;   // a USDA import, or the ids an imported food already carries
   const unitText = v.unitG.trim();
   if (unitText !== '' && !(PLAIN.test(unitText) && Number(unitText) > 0)) return { error: 'Grams in one item must be a number above 0.' };

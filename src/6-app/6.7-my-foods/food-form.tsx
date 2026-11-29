@@ -33,8 +33,8 @@ export function FoodForm({ old, prefillKey, draft, onSave, onDelete, onClose }: 
     <div>
       <Heading>{old ? 'Edit food' : 'Add food'}</Heading>
       {error && <Flag>{error}</Flag>}
-      {draft && <div><Label>From USDA FDC #{draft.origin.fdc_id}, per 100 g.</Label></div>}
-      {draft?.missing.length ? <Flag>USDA didn't report: {draft.missing.join(', ')}. Fill {draft.missing.length === 1 ? 'it' : 'them'} in from the label, or {draft.missing.length === 1 ? 'it counts' : 'they count'} as 0.</Flag> : null}
+      {draft && <div><Label>{draft.banner ?? `From USDA FDC #${draft.origin.fdc_id}, per 100 g.`}</Label></div>}
+      {draft?.missing.length ? <Flag>{draft.origin.from ?? 'USDA'} didn't report: {draft.missing.join(', ')}. Fill {draft.missing.length === 1 ? 'it' : 'them'} in from the label, or {draft.missing.length === 1 ? 'it counts' : 'they count'} as 0.</Flag> : null}
       <Field label="Name" value={v.key} onInput={set('key')} />
       <Field label="Also called" value={v.aliases} onInput={set('aliases')} hint="comma-separated" />
       <Choice options={Object.keys(BASIS)} value={basis} onPick={(o) => {
@@ -47,7 +47,7 @@ export function FoodForm({ old, prefillKey, draft, onSave, onDelete, onClose }: 
         onInput={(x) => { const r = setUnitG(v, x); setV(r.values); setNotice(r.notice); }} />
       {unitGHint(v) && <div><Label>{unitGHint(v)}</Label></div>}
       {v.per === 'g' && <Field label="Grams when named alone" value={v.bare} onInput={set('bare')} hint="optional" inputMode="decimal" />}
-      <Choice options={draft ? ['usda', 'label'] : sourceOptions(old)} value={v.source} onPick={(o) => setV({ ...v, source: o as Provenance })} />
+      <Choice options={draft ? (draft.origin.fdc_id ? ['usda', 'label'] : ['label']) : sourceOptions(old)} value={v.source} onPick={(o) => setV({ ...v, source: o as Provenance })} />
       <Button onTap={save}>Save</Button>
       <Button ghost onTap={onClose}>Cancel</Button>
       {old && <Button ghost onTap={() => (sure ? (onDelete(old.key), onClose()) : setSure(true))}>{sure ? 'Really delete?' : 'Delete'}</Button>}

@@ -7,6 +7,7 @@ import { FoodForm, type FormProps } from './food-form';
 import { filterFoods, listLine, type UsdaDraft } from './form-logic';
 import { USDA_BASE_URL } from './usda-config';
 import { UsdaSearch } from './usda-search';
+import { BarcodeLookup } from './barcode-lookup';
 
 type Props = { foods: Food[]; usda?: UsdaClient } & Pick<FormProps, 'onSave' | 'onDelete' | 'prefillKey'>;
 
@@ -28,6 +29,7 @@ export function MyFoods({ foods, onSave, onDelete, prefillKey, usda }: Props) {
       <Field label="Search" value={q} onInput={setQ} />
       <Button onTap={() => setEditing('new')}>+ Add food</Button>
       <UsdaSearch client={client} onUse={(d) => { setDraft(d); setEditing('new'); }} />
+      <BarcodeLookup foods={foods} usda={client} onEdit={setEditing} onDraft={(d) => { setDraft(d); setEditing('new'); }} />
       {filterFoods(foods, q).map((f) => (
         <Card key={f.key} onTap={() => setEditing(f)}>
           <b>{f.key}</b> <SourcePill source={f.source} />
