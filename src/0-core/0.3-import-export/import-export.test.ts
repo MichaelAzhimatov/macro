@@ -127,11 +127,15 @@ describe('legacy resilience', () => {
     expect(r.errors.every((e) => e.startsWith('2030-03-01:'))).toBe(true);
   });
   it('converts 5,000 records in linear time', () => {
+    // Timed against itself, not a fixed clock: under a busy full-suite run the machine can be several times slower, so an
+    // absolute bound flaked. 10x the records must take well under 30x the time (linear ≈ 10x; quadratic would be ≈ 100x),
+    // and a generous absolute cap still catches a gross slowdown.
     const rec = '{ date:"2030-01-01", weight:{lb:150,at:null}, meals:[{at:"—",name:"a, b",cal:1,protein:1,carb:1,fat:1,sugar:1,fiber:1,q:0}], training:[{at:null,exercise:"x",sets:[[1,2],[3,4]]}], notes:"n" },\n';
-    const t = performance.now();
-    const r = importLegacyLog(wrap(rec.repeat(5000)));
-    expect(r.days).toHaveLength(5000);
-    expect(performance.now() - t).toBeLessThan(500);
+    const time = (n: number) => { const t = performance.now(); const r = importLegacyLog(wrap(rec.repeat(n))); expect(r.days).toHaveLength(n); return performance.now() - t; };
+    time(500);   // warm up the JIT
+    const small = Math.max(time(500), 1), big = time(5000);
+    expect(big / small).toBeLessThan(30);
+    expect(big).toBeLessThan(3000);
   });
 });
 
