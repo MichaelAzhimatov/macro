@@ -7,7 +7,7 @@ import { WIPED, type Oracle } from './oracle';
 
 export const DATES = ['2030-03-01', '2030-03-02', '2030-03-03'];
 export const OLD_DATE = '2029-01-05';                    // further back than a phone pulls
-export interface OpCtx { rand: Rng; o: Oracle; nextId: () => number }
+export interface OpCtx { rand: Rng; o: Oracle; nextId: () => number; devices: Device[] }
 export type Op = (dev: Device) => void | Promise<void>;
 
 export const load = (dev: Device, date: string): Day => dev.store.loadDays().find((d) => d.date === date) ?? emptyDay(date);
@@ -45,14 +45,13 @@ export function dayOps({ rand, o, nextId }: OpCtx): Record<string, Op> {
       o.write(`meal:${src.m.id}`, src.m.cal, cal);
     },
     weigh: (dev) => {
-      const date = rand.pick(DATES)!, lb = value() / 10 + 100, day = load(dev, date);
+      const date = rand.pick(DATES)!, lb = value() / 20 + 100.001, day = load(dev, date);
       dev.store.saveDay({ ...day, weight: { lb, at: clock(dev) } });
-      o.write(`weight:${date}`, day.weight.lb, lb);
+      o.write(`weight:${date}`, dev.store.getRow('weighins', date, `weight-${date}`)?.deleted ? WIPED : day.weight.lb, lb);
     },
     wipeDay: (dev) => {
       const date = rand.pick(DATES)!, day = load(dev, date);
-      for (const m of day.meals) o.deleted.add(m.id!);
-      if (day.weight.lb !== null) o.write(`weight:${date}`, day.weight.lb, WIPED);
+      o.wipe(day);
       dev.store.deleteDay(date);
     },
     targets: (dev) => {

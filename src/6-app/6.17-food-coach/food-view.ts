@@ -11,14 +11,19 @@ const TOTALS: [keyof Targets, keyof DayPlan['totals'], string, string][] = [
   ['fat', 'fat', 'Fat', 'g'], ['sugarMax', 'sugar', 'Sugar', 'g at most'], ['fiberMin', 'fiber', 'Fiber', 'g at least'],
 ];
 
-export function planView(p: DayPlan, t: Targets) {
+const FULL_DAY = "Planned for a full day — meals already logged today aren't subtracted yet.";
+
+/** `logged`: log texts already logged this session, so a meal is never logged twice by a double tap. */
+export function planView(p: DayPlan, t: Targets, logged: ReadonlySet<string> = new Set()) {
   return {
     message: p.message,
+    fullDay: p.meals.length ? FULL_DAY : undefined,
     meals: p.meals.map((m, n) => ({
       title: `Meal ${n + 1}`, cal: m.macros.cal,
       meta: `${fmt(m.macros.cal)} kcal · ${fmt(m.macros.protein)} g protein`,
       lines: m.items.map((i) => ({ text: i.key, meta: i.per === 'g' ? `${i.qty} g` : `${i.qty}` })),
       logText: m.items.map(itemText).join(' + '),
+      logged: logged.has(m.items.map(itemText).join(' + ')),
     })),
     totals: p.meals.length ? TOTALS.map(([tk, mk, label, unit]) => ({ text: label, meta: `${fmt(p.totals[mk])} of ${fmt(t[tk])} ${unit}` })) : [],
     misses: p.misses,

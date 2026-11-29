@@ -21,24 +21,24 @@ function quota(b: ReturnType<typeof memoryBackend>, limit: { chars: number }) {
 }
 
 describe('migration when storage is full', () => {
-  it('does not crash, shows every day anyway, says how many are not moved, and finishes on a later start', () => {
+  it('does not crash, shows every day anyway, says how much is not moved, and finishes on a later start', () => {
     const raw = memoryBackend();
     raw.setItem('macro.v1.days', JSON.stringify([day('2030-01-01', ['a']), day('2030-01-02', ['b']), day('2030-01-03', ['c'])]));
     const limit = { chars: Infinity };
     const b = quota(raw, limit);
-    limit.chars = b.used() + JSON.stringify(day('2030-01-01', ['a'])).length + 70;     // room for about one day
+    limit.chars = b.used() + 'macro.v2.meals.2030-01-01'.length + 260;     // room for about one table-day of rows
     const s = localStore(b);
     expect(() => s.loadDays()).not.toThrow();
-    expect(s.loadDays().map((d) => d.date)).toEqual(['2030-01-01', '2030-01-02', '2030-01-03']);   // the rest are read from the old blob
-    expect(s.problems().join()).toMatch(/storage full — [12] days? not moved yet; free space/);
+    expect(s.loadDays().map((d) => d.date)).toEqual(['2030-01-01', '2030-01-02', '2030-01-03']);   // the rest are read from memory
+    expect(s.problems().join()).toMatch(/storage full — [12] table-days? not moved yet; free space/);
     expect(s.damaged()).toEqual(['days']);
-    expect(raw.getItem('macro.v1.daysmigrated')).toBeNull();
+    expect(raw.getItem('macro.v2.migrated')).toBeNull();
     limit.chars = Infinity;                                          // space was freed
     const next = localStore(b);
     expect(next.loadDays()).toHaveLength(3);
     expect(next.problems().join()).not.toContain('storage full');
-    expect(raw.getItem('macro.v1.daysmigrated')).not.toBeNull();
-    expect(raw.keys!().filter((k) => /^macro\.v1\.day\.\d/.test(k))).toHaveLength(3);
+    expect(raw.getItem('macro.v2.migrated')).not.toBeNull();
+    expect(raw.keys!().filter((k) => /^macro\.v2\.meals\.\d/.test(k))).toHaveLength(3);
   });
   it('a day saved while some are still waiting does not hide the waiting ones', () => {
     const raw = memoryBackend();
@@ -54,19 +54,41 @@ describe('migration when storage is full', () => {
   });
 });
 
+describe('migrating a day that was waiting to sync, on a full phone', () => {
+  it('keeps the old day mark until the row marks are written, in one step', () => {
+    const raw = memoryBackend();
+    raw.setItem('macro.v1.day.2030-01-01', JSON.stringify(day('2030-01-01', ['a'])));
+    raw.setItem('macro.v1.dirty', JSON.stringify({ n: 1, init: true, dirty: { 'day:2030-01-01': 1 }, seen: {} }));
+    let journalFull = true;                                           // the rows fit; the journal write is the one that fails
+    const b = { ...raw, setItem: (k: string, v: string) => { if (k === 'macro.v1.dirty' && journalFull) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); raw.setItem(k, v); } };
+    const s = localStore(b);
+    expect(() => s.loadDays()).not.toThrow();
+    expect(s.loadDays()).toHaveLength(1);
+    expect(JSON.parse(raw.getItem('macro.v1.dirty')!).dirty).toEqual({ 'day:2030-01-01': 1 });   // not half converted
+    expect(raw.getItem('macro.v2.migrated')).toBeNull();
+    expect(s.problems().join()).toContain('not moved yet');
+    journalFull = false;
+    const next = localStore(b);
+    next.loadDays();
+    expect(Object.keys(next.dirty())).toEqual(['meals:a@2030-01-01']);
+    expect(JSON.parse(raw.getItem('macro.v1.dirty')!).dirty['day:2030-01-01']).toBeUndefined();
+    expect(raw.getItem('macro.v2.migrated')).not.toBeNull();
+  });
+});
+
 describe('a repaired blob forgets its acknowledgement', () => {
   it('the same tear again, after the blob was repaired, is new damage', () => {
     const b = memoryBackend();
     const s = localStore(b);
     s.saveDay(day('2030-01-01', ['a']));
-    const torn = (b.getItem('macro.v1.day.2030-01-01') ?? '').slice(0, 15);
-    b.setItem('macro.v1.day.2030-01-01', torn);
+    const torn = (b.getItem('macro.v2.meals.2030-01-01') ?? '').slice(0, 15);
+    b.setItem('macro.v2.meals.2030-01-01', torn);
     s.loadDays();
     s.acknowledgeProblems();
     s.loadDays();
     expect(s.damaged()).toEqual([]);
     s.saveDay(day('2030-01-01', ['b']));                            // repaired
-    b.setItem('macro.v1.day.2030-01-01', torn);                      // the very same text again
+    b.setItem('macro.v2.meals.2030-01-01', torn);                    // the very same text again
     s.loadDays();
     expect(s.damaged()).toEqual(['days']);
   });
@@ -103,12 +125,12 @@ describe('a save on a nearly full phone is never saved but unsynced', () => {
       const b = quota(raw, limit);
       const s = localStore(b);
       s.saveDay(day('2030-01-01', ['a']));
-      s.clean('day:2030-01-01', s.dirty()['day:2030-01-01']!);
+      for (const [k, stamp] of Object.entries(s.dirty())) s.clean(k, stamp);
       limit.chars = b.used() + room;
       let threw = false;
       try { s.saveDay(day('2030-01-02', ['b'])); } catch { threw = true; }
       const saved = s.loadDays().some((d) => d.date === '2030-01-02');
-      const marked = 'day:2030-01-02' in s.dirty();
+      const marked = 'meals:b@2030-01-02' in s.dirty();
       if (saved) expect(marked, `room ${room}: saved but never marked`).toBe(true);
       if (!threw) expect(saved && marked).toBe(true);
     }
@@ -117,7 +139,7 @@ describe('a save on a nearly full phone is never saved but unsynced', () => {
     const { syncClient } = await import('../0.5-sync-client');
     const raw = memoryBackend();
     const store = localStore(raw);
-    store.mark('day:2030-01-02');                                   // marked, but the write that should follow it failed
+    store.mark('meals:ghost@2030-01-02');                           // marked, but the write that should follow it failed
     const calls: string[] = [];
     const fetch = (async (url: string, init: RequestInit = {}) => { calls.push(`${init.method ?? 'GET'} ${url}`); return new Response('{}', { status: 404 }); }) as unknown as typeof globalThis.fetch;
     await syncClient({ baseUrl: 'https://x.test', token: 't', store, fetch, now: () => new Date('2030-01-03T00:00:00Z') }).push();

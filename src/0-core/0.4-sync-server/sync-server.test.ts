@@ -116,7 +116,7 @@ it('stores only the six target keys', async () => {
 it('always varies on origin and hides internal errors', async () => {
   expect((await call('/days', 'GET', undefined, null)).headers.get('vary')).toBe('origin');
   expect((await call('/nothing')).headers.get('vary')).toBe('origin');
-  const broken: Db = { all: async () => { throw new Error('secret table name leaked'); } };
+  const broken: Db = { all: async () => { throw new Error('secret table name leaked'); }, batch: async () => { throw new Error('x'); } };
   const r = await handle(new Request('https://x.test/api/data/days', { headers: { authorization: 'Bearer secret-token', 'cf-connecting-ip': '203.0.113.1' } }), broken, env);
   expect(r.status).toBe(500);
   expect(await r.text()).toBe('{"error":"internal error"}');
@@ -148,7 +148,7 @@ it('decides conflicts on the server: If-None-Match to create, If-Match to update
 it('allows If-Match through CORS preflight', async () => {
   const r = await call('/days', 'OPTIONS', undefined, null);
   expect(r.headers.get('access-control-allow-headers')).toBe('authorization, content-type, if-match, if-none-match');
-  expect(r.headers.get('access-control-allow-methods')).toBe('GET, PUT');
+  expect(r.headers.get('access-control-allow-methods')).toBe('GET, PUT, POST');
 });
 
 it('refuses to store a value over 1 MB, whoever asks', async () => {

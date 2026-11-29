@@ -60,11 +60,14 @@ describe('dayPlan', () => {
     expect(dayPlan(TARGETS, table([BALANCED[0]!]), { allergies: ['egg'] }).allergyNote).toBe(ALLERGY_NOTE);
     expect(dayPlan(TARGETS, table(), { avoid: ['egg'] }).allergyNote).toBeUndefined();
   });
-  it('closes the day on finer steps: calories within 3 %, last meal in 25 g / 2.5 g steps, units whole', () => {
-    for (const meals of [3, 4, 5]) {
-      const p = dayPlan(TARGETS, table(), { meals });
-      expect(Math.abs(p.totals.cal - TARGETS.cal)).toBeLessThanOrEqual(0.03 * TARGETS.cal);
-      for (const i of p.meals.at(-1)!.items) expect(i.per === 'unit' ? Number.isInteger(i.qty) : (i.qty * 10) % 25 === 0).toBe(true);
+  it('closes the day on finer steps: calories within 3 %, 5 g steps (fats 2.5 g), units whole', () => {
+    for (const [foods, targets] of [[BALANCED, TARGETS], [BREADY, BIG]] as const) for (const meals of [3, 4, 5]) {
+      const p = dayPlan(targets, table([...foods]), { meals });
+      expect(Math.abs(p.totals.cal - targets.cal)).toBeLessThanOrEqual(0.03 * targets.cal);
+      for (const i of p.meals.flatMap((m) => m.items)) {
+        const fat = ['olive oil', 'avocado', 'chia seeds'].includes(i.key);
+        expect(i.per === 'unit' ? Number.isInteger(i.qty) : (i.qty * 10) % (fat ? 25 : 50) === 0, `${i.qty} ${i.key}`).toBe(true);
+      }
     }
   });
   it('trades carbs off on a bread-heavy table: light fats carry their share, protein stays under its ceiling', () => {

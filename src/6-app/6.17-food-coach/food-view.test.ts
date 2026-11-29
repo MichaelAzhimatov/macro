@@ -27,11 +27,19 @@ describe('planView', () => {
     expect(v.totals[0]!.meta).toMatch(/^[\d,]+ of 2,000 kcal$/);
     expect(v.allergyNote).toMatch(/food names only/);
   });
+  it('marks a meal logged once it has been logged this session, and says the plan is for a full day', () => {
+    const first = v.meals[0]!;
+    expect(first.logged).toBe(false);
+    const w = planView(dayPlan(TARGETS, table, { allergies: ['nuts'] }), TARGETS, new Set([first.logText]));
+    expect(w.meals.map((m) => m.logged)).toEqual([true, false, false, false]);
+    expect(v.fullDay).toBe("Planned for a full day — meals already logged today aren't subtracted yet.");
+  });
   it('passes the message on as is, and says which foods it could not use', () => {
     const none: DayPlan = { meals: [], totals: { cal: 0, protein: 0, carb: 0, fat: 0, sugar: 0, fiber: 0 }, misses: [], nutrientNotes: [], skipped: [{ key: 'beef lasagne', reason: 'a whole dish, not an ingredient' }], message: 'Add a carb food.' };
     const w = planView(none, TARGETS);
     expect(w.message).toBe('Add a carb food.');
     expect(w.meals).toEqual([]);
+    expect(w.fullDay).toBeUndefined();
     expect(w.skipped).toEqual(["Couldn't use 'beef lasagne' — a whole dish, not an ingredient."]);
   });
 });

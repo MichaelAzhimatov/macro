@@ -89,8 +89,8 @@ export function createApp(store: Store, now: () => Date = () => new Date()) {
     labs: store.loadList('labs', validateLabs), context: store.loadList('context', validateContext)[0] ?? {},
     aliases: store.loadList('aliases', validateAliases), customExercises: store.loadList('exercises', validateCustom),
     session: store.loadList('session', validateSession)[0] ?? null,
-    plan: store.loadList('plan', asStored)[0] ?? null,
-    foodPrefs: store.loadList('foodPrefs', asStored)[0] ?? null,   // 6.17's food preferences row, as stored   // 6.16's plan row, as stored; 6.16 checks it when it loads
+    plan: store.loadList('plan', asStored)[0] ?? null,             // 6.16's plan row, as stored; 6.16 checks it when it loads
+    foodPrefs: store.loadList('foodPrefs', asStored)[0] ?? null,   // 6.17's food preferences row, as stored; 6.17 checks it when it loads
     kept: store.kept(['days', 'foods', 'targets', 'profile', 'routines', 'session', 'review', 'health', 'actions', 'labs', 'context', 'aliases', 'exercises', 'plan', 'foodPrefs']),
   }, null, 2);
   /** Put rows from a backup file into the stored lists (see restore.ts), then show them. */

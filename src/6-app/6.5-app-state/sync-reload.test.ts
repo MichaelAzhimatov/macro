@@ -28,7 +28,7 @@ describe('6.5 syncNow', () => {
   it('reloads even when the sync throws', async () => {
     const store = localStore(memoryBackend());
     const app = createApp(store, () => new Date('2030-03-01T09:00:00'));
-    await expect(app.syncNow(async () => { store.absorbDay(emptyDay('2030-03-01')); throw new Error('boom'); })).rejects.toThrow('boom');
+    await expect(app.syncNow(async () => { store.absorbDay({ ...emptyDay('2030-03-01'), notes: 'x' }); throw new Error('boom'); })).rejects.toThrow('boom');
     expect(app.snapshot().days).toHaveLength(1);
   });
   it('a second call while one runs gets the running one, and the sync runs once', async () => {

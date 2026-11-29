@@ -1,7 +1,6 @@
 // 0.5 sync-client — test support: seeded multi-device simulation; returns what went wrong (empty = sync is sound)
 import { localStore, memoryBackend } from '../../0.2-storage-sync';
 import type { Store } from '../../0.2-storage-sync';
-import { importJson } from '../../0.3-import-export';
 import { fakeServer, type SimServer } from './servers';
 import type { Rng } from './prng';
 import { listOk, network, type Device } from './net';
@@ -10,23 +9,37 @@ import { oracle, type Oracle } from './oracle';
 import { judge } from './judge';
 import { dayOps } from './ops';
 import { foodOps } from './food-ops';
+import { liftOps } from './lift-ops';
 import { chaosOps } from './chaos-ops';
-import { finaleEdit, finaleWrite } from './finale';
+import { duelOps } from './duel-ops';
+import { finaleSetsDelete, finaleSetsStale, finaleSetsWrite, SET_FINALE_DATE } from './finale-sets';
+import { finaleDuel, finaleEdit, finaleStale, finaleWrite } from './finale';
+import { DATES } from './ops';
 
-/** What every phone must agree on. Days older than the 60 a phone pulls are left out: they live on the phone that made them and on the server. */
-const canon = (s: Store) => JSON.stringify({ days: s.loadDays().filter((d) => d.date >= '2030-01-01'), foods: s.loadFoods(), targets: s.loadTargets(), review: s.loadList('review', listOk) });
+/** What every phone must agree on: every day (the whole history syncs), foods, targets, the coach's list. */
+const canon = (s: Store) => JSON.stringify({ days: s.loadDays(), foods: s.loadFoods(), targets: s.loadTargets(), review: s.loadList('review', listOk) });
 
 /** The server's rows read through a fresh store, so they are compared in the same normalised form as the phones. */
 function serverView(rows: Map<string, { body: unknown }>): Store {
   const s = localStore(memoryBackend());
-  const into = s as unknown as { absorbDay?: (d: unknown) => void; absorbFoods?: (f: unknown) => void; absorbTargets?: (t: unknown) => void };
+  const into = s as unknown as { absorbRows?: (t: string, r: unknown[]) => void; absorbFoods?: (f: unknown) => void; absorbTargets?: (t: unknown) => void };
   for (const [k, r] of rows) {
-    if (k.startsWith('day:')) { const d = importJson(JSON.stringify([r.body])).days[0]!; into.absorbDay!(d); }
+    const row = /^rows:([a-z_]+):/.exec(k);
+    if (row) into.absorbRows!(row[1]!, [r.body]);
     if (k === 'foods') into.absorbFoods!(r.body);
     if (k === 'targets') into.absorbTargets!(r.body);
     if (k.startsWith('list:')) s.saveList(k.slice(5), r.body as unknown[], listOk);
   }
   return s;
+}
+
+/** SIM_DIFF=1 prints how a phone differs from the server, to find out why a seed fails. */
+function explain(d: Device, want: string) {
+  const a = JSON.parse(canon(d.store)), b = JSON.parse(want);
+  for (const part of ['foods', 'targets', 'review']) if (JSON.stringify(a[part]) !== JSON.stringify(b[part])) console.log('DIFF', d.name, part, JSON.stringify(a[part]).slice(0, 300), '|||', JSON.stringify(b[part]).slice(0, 300));
+  const da = new Map<string, unknown>(a.days.map((x: { date: string }) => [x.date, x])), db = new Map<string, unknown>(b.days.map((x: { date: string }) => [x.date, x]));
+  for (const k of new Set([...da.keys(), ...db.keys()])) if (JSON.stringify(da.get(k)) !== JSON.stringify(db.get(k))) console.log('DIFF day', d.name, k, JSON.stringify(da.get(k))?.slice(0, 500), '|||', JSON.stringify(db.get(k))?.slice(0, 500));
+  console.log('STATE', d.name, JSON.stringify(d.store.dirty()).slice(0, 200), d.store.damaged(), d.backend.keys!().filter((k) => k.includes('corrupt')).join(','));
 }
 
 /** What a run talks to: a server, the phones, and optionally more operations (e.g. the real connector) that replace some of ours. */
@@ -47,7 +60,7 @@ export async function simulate(seed: number, steps: number, env: SimEnv): Promis
   const base = Date.parse('2030-03-05T00:00:00Z');
   for (const n of env.devices) net.addDevice(n, base);
   let id = 0;
-  const ctx = { rand, o, nextId: () => ++id };
+  const ctx = { rand, o, nextId: () => ++id, devices: net.devices };
   const busy = (d: Device) => !!d.running || net.queue.some((q) => q.dev === d);
   const coach = async () => {   // the coach writes a list on the server itself
     const item = `r${++id}`;
@@ -55,18 +68,18 @@ export async function simulate(seed: number, steps: number, env: SimEnv): Promis
     await server.putList('review', [...o.lists].map((x) => ({ id: x })));
   };
   const table: Record<string, (dev: Device) => void | Promise<void>> = {
-    ...dayOps(ctx), ...foodOps(ctx), ...chaosOps(ctx, (d) => net.install(d, memoryBackend(), base), busy), coach,
+    ...dayOps(ctx), ...liftOps(ctx), ...duelOps(ctx), ...foodOps(ctx), ...chaosOps(ctx, (d, b) => net.install(d, b ?? memoryBackend(), base), busy), coach,
   };
   const conn = env.extra?.(rand, o, () => ++id) ?? null;
   /** Edits, weigh-ins and target changes are where a missing rev hides, so they come up more often than the rest. */
-  const heavy: Record<string, number> = { edit: 4, weigh: 3, targets: 3, editFood: 3, staleEdit: 2, delete: 2 };
+  const heavy: Record<string, number> = { edit: 4, weigh: 3, targets: 3, editFood: 3, staleEdit: 2, delete: 2, staleSave: 3, setDuel: 3 };
   const base0 = [...Object.keys(table).filter((n) => !env.drop?.includes(n)), ...(conn?.names ?? [])];
   const names = base0.flatMap((n) => Array(heavy[n] ?? 1).fill(n) as string[]);
   const log: string[] = [];
   /** A sync during which the phone held unacknowledged damage must not have pushed (and so cleared) anything of the damaged kind. */
   const guarded = (dev: Device) => {
     const damaged = new Set<string>(dev.store.damaged()), dirty = Object.keys(dev.store.dirty()), acks = dev.acks;
-    const kindOf = (k: string) => (k.startsWith('day:') ? 'days' : k);
+    const kindOf = (k: string) => (k === 'foods' || k === 'targets' ? k : 'days');
     return dev.client.sync().then(() => {
       const still = dev.store.dirty(), now = new Set<string>(dev.store.damaged());
       const sent = dirty.filter((k) => damaged.has(kindOf(k)) && now.has(kindOf(k)) && !(k in still));
@@ -97,16 +110,34 @@ export async function simulate(seed: number, steps: number, env: SimEnv): Promis
   const bad: string[] = [];
   const check = async (when: string) => {
     const view = serverView(await server.rows()), want = canon(view);
-    for (const d of net.devices) if (canon(d.store) !== want) bad.push(`${when}: ${d.name} differs from the server`);
+    for (const d of net.devices) if (canon(d.store) !== want) { bad.push(`${when}: ${d.name} differs from the server`); if (process.env.SIM_DIFF) explain(d, want); }
     bad.push(...judge(view, o).map((b) => `${when}: ${b}`));
     return view;
   };
   await check('converged');
-  finaleWrite(rand, o, net.devices, ctx.nextId);   // then write on every phone, converge, and edit on top: each later edit must win everywhere
+  const made = finaleWrite(rand, o, net.devices, ctx.nextId);   // then write on every phone, converge, and edit on top: each later edit must win everywhere
   await converge();
   await check('after writing');
+  const stale = net.devices[1]?.store.loadDays().find((d) => d.date === DATES[2]);   // a copy that still holds the meal about to be deleted
+  finaleDuel(o, net.devices, made);
+  await converge();
+  await check('after the duel');
+  finaleStale(o, net.devices, stale);
+  await converge();
+  await check('after the stale save');
   finaleEdit(rand, o, net.devices);
   await converge();
   await check('after editing');
+  const sf = finaleSetsWrite(o, net.devices, ctx.nextId);   // workouts: delete a set and an exercise, then a phone saves its copy from before
+  if (sf) {
+    await converge();
+    const copy = net.devices[1]?.store.loadDays().find((d) => d.date === SET_FINALE_DATE);
+    finaleSetsDelete(o, net.devices, sf);
+    await converge();
+    await check('after deleting a set and an exercise');
+    finaleSetsStale(o, net.devices, sf, copy);
+    await converge();
+    await check('after the stale workout save');
+  }
   return bad.length ? [`seed ${seed} (${env.label}):`, ...bad.slice(0, 6), `last steps: ${log.slice(-Number(process.env.SIM_LOG ?? 12)).join(' | ')}`] : [];
 }

@@ -1,8 +1,7 @@
 // 5.1 connector — what every tool needs: the database, the owner's local date/time, and loaders
-import { emptyDay, type Day, type Targets } from '../../0-core/0.1-data-model';
-import { stampDay, stampFoods, type FoodsRecord } from '../../0-core/0.2-storage-sync';
-import { normalizeDay } from '../../0-core/0.3-import-export';
-import { getDays, getRow, putRow, TooLargeError, type Db } from '../../0-core/0.4-sync-server';
+import type { Day, Targets } from '../../0-core/0.1-data-model';
+import { stampFoods, dayOfRows, diffDay, emptyRows, TABLES, type FoodsRecord } from '../../0-core/0.2-storage-sync';
+import { dayView, daysView, getRow, MergeConflictError, putRow, putRows, rowsOfDates, TooLargeError, type Db } from '../../0-core/0.4-sync-server';
 import { makeTable, validateFoods, type FoodTable } from '../../1-nutrition/1.2-food-table';
 import type { Composite, Food } from '../../0-core/0.1-data-model';
 
@@ -28,11 +27,29 @@ export function localNow(now: Date, tz = 'UTC'): Pick<Ctx, 'date' | 'time'> {
 
 export const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
-export async function loadDays(db: Db, to: string, back: number): Promise<Day[]> {
-  return (await getDays(db, addDays(to, -back), to)).value as Day[];
-}
-export async function loadDay(db: Db, date: string): Promise<Day> {
-  return ((await getRow(db, 'day', date))?.value as Day | undefined) ?? emptyDay(date);
+/** Days come from the row tables (the Day is only a view of one date's rows). */
+export const loadDays = (db: Db, to: string, back: number): Promise<Day[]> => daysView(db, addDays(to, -back), to);
+export const loadDay = (db: Db, date: string): Promise<Day> => dayView(db, date);
+
+/**
+ * Change one date the way a phone does: read its rows, show them as a Day, let `change` edit it, turn the edit back into the rows it changed
+ * (revs stamped by 0.2's `diffDay`) and merge those into the tables. The server's merge is the concurrency control, so there is nothing to retry.
+ */
+export async function modifyDay(db: Db, date: string, change: (d: Day) => void): Promise<Day> {
+  const stored = (await rowsOfDates(db, date, date)).get(date) ?? emptyRows();
+  const day = dayOfRows(date, stored);
+  change(day);
+  const changed = diffDay(day, stored);
+  try {
+    for (const t of TABLES) {
+      const { rejected } = changed[t].length ? await putRows(db, t, changed[t]) : { rejected: [] };
+      if (rejected.length) throw new ToolError(`not saved: ${rejected[0]!.reason}`, { rejected });   // the tables refused a row: say so, never drop it silently
+    }
+  } catch (e) {
+    if (e instanceof MergeConflictError) throw new ToolError('not saved: the log kept changing under me, try again');
+    throw e;
+  }
+  return dayView(db, date);
 }
 export async function loadTargets(db: Db): Promise<Targets> {
   return ((await getRow(db, 'targets', ''))?.value as Targets | undefined) ?? DEFAULT_TARGETS;
@@ -47,15 +64,14 @@ export async function loadTable(db: Db): Promise<FoodTable> {
   return makeTable(ok.foods, ok.composites);
 }
 
-/** Marks what `change` altered, so a phone merging this copy knows it is the newer edit (see 0.2 `stampDay`). */
+/** Marks what `change` altered, so a phone merging this copy knows it is the newer edit (see 0.2 `stampFoods`). */
 export type Finish<T> = (changed: T, before: T | undefined) => T;
-export const stampedDay: Finish<Day> = (next, before) => stampDay(normalizeDay(next), normalizeDay(before ?? { date: next.date }));
 export const stampedFoods: Finish<FoodsRecord> = (next, before) => stampFoods(next, before ?? { foods: [], composites: [], deleted: {} });
 
 /**
  * Read the current value, apply `change`, write it only if nobody saved in between (If-Match rule); retry up to 3 times.
  * `change` runs on the freshly read value each time, so it merges with whatever landed meanwhile.
- * `finish` stamps revs on what changed, for records the phones also edit (days, foods).
+ * `finish` stamps revs on what changed, for records the phones also edit (foods).
  */
 export async function modify<T>(db: Db, kind: string, key: string, empty: () => T, change: (value: T) => void, finish?: Finish<T>): Promise<T> {
   for (let attempt = 0; attempt < 3; attempt++) {
