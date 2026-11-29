@@ -14,13 +14,14 @@ const schema = readFileSync(join(__dirname, '../../src/0-core/0.4-sync-server/sc
 const lists = { review: validateReviewItems, health: validateHealth, actions: validateActions };
 
 /** The real 0.4 handler over node:sqlite, with the rate limit shimmed wide open. */
-export function realServer(): SimServer & { db: Db } {
+export function realServer(): SimServer & { db: Db; close: () => void } {
   const raw = new DatabaseSync(':memory:');
   raw.exec(schema);
   const db = nodeDb(raw);
   const env = { OWNER_TOKEN: TOKEN, RL_AUTH: { limit: async () => ({ success: true }) } };
   return {
     db,
+    close: () => raw.close(),   // node:sqlite memory is freed only on close; a deep run makes a thousand of these
     async handle(method, url, headers, body) {
       const h = new Headers(headers);
       h.set('cf-connecting-ip', '203.0.113.7');
