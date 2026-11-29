@@ -190,3 +190,32 @@ everything else.
   from today". New foods are validated before they enter the table.
 - Imported old meals that can't be split into foods keep their counted numbers, marked
   "not linked", until confirmed.
+
+## 8. One food table (owner rule, 2026-11-29)
+
+There is exactly **one** table of foods. Today the same food can sit in three places
+(`usda_foods`, the user's own food list, and a copied `ref` inside a food); storage v2
+card C folds them into one:
+
+| Column | Example | Why |
+|---|---|---|
+| id | usda-2345678 · f-3c9e… | every link points here |
+| owner | null · user id | null = shared USDA row (read-only, refreshed monthly); else the user's own food |
+| source | usda · label · measured · reference | provenance |
+| fdc_id, name, brand, barcode, category | | as in §1 |
+| per, unit_g, serving_g, serving_text | | basis and portions |
+| cal … fiber, micros | | the numbers, once |
+| ref_food_id | usda-171287 | "estimated from" link for missing vitamins — a link, never a copy |
+| replaced_by | f-9a1… | a new brand replaced it (old days keep linking here) |
+| rev, deleted | | sync |
+
+- **"My foods" is not a second table:** it is the user's `food_names` rows (their word →
+  food id). Picking a USDA food adds a name that links to the USDA row; nothing is copied.
+- **Fixing a food:** the user's own row is edited in place. A USDA row is never edited; a
+  correction makes the user's own row with `replaced_by` set on nothing and the name moved
+  to it (the USDA row stays for everyone else).
+- **Phone offline:** the phone keeps the rows it links to, under the same ids, as a cache it
+  never edits and refreshes on sync. It is not a second truth.
+- **Prices** stay in their own table and link by food id (§3).
+- Acceptance test (card C): the schema has one foods table; no other table or stored blob
+  holds food numbers; every meal item, saved-meal item, name and price links by `food_id`.
