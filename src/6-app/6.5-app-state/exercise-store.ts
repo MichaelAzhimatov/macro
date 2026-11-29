@@ -61,6 +61,8 @@ export function startExercises(store: Store) {
   return {
     lib: () => lib,
     favourites: () => favourites,
+    /** Read the stored favourites again (after a restore). */
+    reloadFavourites: () => { favourites = store.loadList('favourites', validateFavourites).map((f) => f.id); },
     /** Star or unstar an exercise; starred ones rank first in search. */
     toggleFavourite: (id: string) => { favourites = toggle(favourites, id); store.saveList('favourites', favourites.map((x) => ({ id: x })), validateFavourites); },
     aliases: () => aliases,

@@ -6,7 +6,7 @@ import { validateRoutines } from '../../2-training/2.2-routines/index';
 import { validateReviewItems } from '../../3-progress/3.4-review-items/index';
 import { validateActions } from '../../3-progress/3.6-action-items/index';
 import { validateContext, validateHealth, validateLabs } from '../../3-progress/3.5-health/index';
-import { validateAliases, validateCustom } from './exercise-store';
+import { validateAliases, validateCustom, validateFavourites } from './exercise-store';
 import { validateProfile } from './targets';
 
 type Check = (raw: unknown) => { items: unknown[]; errors: string[] };
@@ -16,7 +16,7 @@ export const asStored: Check = (raw) => ({ items: (Array.isArray(raw) ? raw : []
 /** Backup list name -> [stored list name, its check]. */
 const LISTS: Record<string, [string, Check]> = {
   routines: ['routines', validateRoutines], review: ['review', validateReviewItems], health: ['health', validateHealth], actions: ['actions', validateActions],
-  labs: ['labs', validateLabs], aliases: ['aliases', validateAliases], customExercises: ['exercises', validateCustom],
+  labs: ['labs', validateLabs], aliases: ['aliases', validateAliases], customExercises: ['exercises', validateCustom], favourites: ['favourites', validateFavourites],
 };
 const SINGLES: Record<string, [string, Check]> = { plan: ['plan', asStored], foodPrefs: ['foodPrefs', asStored], context: ['context', validateContext], profile: ['profile', validateProfile] };
 

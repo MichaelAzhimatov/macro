@@ -54,6 +54,13 @@ function mergeList(label: string, have: Item[], file: Item[]) {
   return { out, added, updated, conflicts };
 }
 
+const ids = (v: unknown) => (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === 'string' && !!x);
+/** Favourite exercise ids: the phone's, then the file's new ones (set union; none removed), as stored rows. */
+function mergeFavourites(phone: unknown, file: unknown) {
+  const have = ids(phone), fresh = [...new Set(ids(file))].filter((id) => !have.includes(id));
+  return { rows: [...have, ...fresh].map((id) => ({ id })), added: fresh.length };
+}
+
 const cal = (f: Food) => `${f.macros.cal} cal/${f.per === 'g' ? 'g' : 'unit'}`;
 
 /** What restoring `file` into `phone` (this phone's own export) would do. `apply` is what to hand to the app's own importers. */
@@ -88,6 +95,8 @@ export function planRestore(phone: Obj, file: Obj, opts: { backupTargets?: boole
     conflicts.push(...r.conflicts);
     if (r.added || r.updated) lists[name] = r.out;
   }
+  const favs = mergeFavourites(phone.favourites, file.favourites);
+  if (favs.added) { lists.favourites = favs.rows; news.push(`${favs.added} new favourites`); }
   const singles: Obj = {};
   const phoneHasTargets = !empty(phone.targets) && !isDefaultTargets(phone.targets);
   const take = (name: string) => {   // plan and food preferences are checked the way their screens check them
