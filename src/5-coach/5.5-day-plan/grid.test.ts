@@ -19,7 +19,7 @@ describe('roles and grid', () => {
     expect(mealGrid(r, 1).find((x) => x.key === 'orange')?.qty).toEqual([0, 1, 2, 3]);
     expect(grid.find((x) => x.key === 'olive oil')?.qty).toEqual([0, 5, 10, 15]);   // oils: 15 g a meal
     expect(grid.find((x) => x.key === 'chicken breast')?.qty).toEqual([0, 60, 120, 180, 240]);   // 400 kcal cap
-    expect(mealGrid(r, 0, true).find((x) => x.key === 'chicken breast')?.qty).toHaveLength(9);   // finer for the last meal
+    expect(mealGrid(r, 0, true).find((x) => x.key === 'chicken breast')?.qty).toEqual([0, 25, 50, 75, 100, 125, 150, 175, 200, 225]);   // finer, in 5 g multiples, for the last meal
   });
   it('puts cheaper foods first when prices are given', () => {
     expect(roles(BALANCED, { egg: 0.2, 'chicken breast': 2, 'greek yogurt': 1 }).protein.map((f) => f.key)).toEqual(['egg', 'greek yogurt', 'chicken breast']);
