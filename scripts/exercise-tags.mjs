@@ -75,6 +75,8 @@ export const STAPLES = {
   'Calf Raise On A Dumbbell': [['ankle'], 1, false, 'calf'],
   Crunches: [['spine-load'], 1, false, 'core'],
   'Seated Dumbbell Press': [['shoulder-overhead', 'shoulder', 'elbow'], 1, false, 'v-push', 'Side Lateral Raise'],
+  'Dumbbell One-Arm Triceps Extension': [['elbow', 'shoulder-overhead', 'shoulder'], 1, false, 'tri-ext', 'Triceps Pushdown'],
+  'Lying Dumbbell Tricep Extension': [['elbow'], 1, false, 'tri-ext', 'Triceps Pushdown'],
   'Upright Barbell Row': [['shoulder-overhead', 'shoulder', 'wrist', 'elbow', 'neck'], 2, false, 'v-pull', 'Side Lateral Raise'],
 };
 

@@ -3,4 +3,4 @@ export { checkPlan } from './check';
 export { isSafe, safeSwap } from './swap';
 export { limitsFromHealth } from './limits';
 export { WEEKLY } from './rules';
-export { WEEK, type Finding, type Profile, type Schedule, type Weekday } from './types';
+export { WEEK, nextDay, type Finding, type Profile, type Schedule, type Weekday } from './types';
