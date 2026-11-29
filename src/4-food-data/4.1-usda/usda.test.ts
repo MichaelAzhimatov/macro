@@ -21,7 +21,7 @@ beforeAll(async () => {
 it('keeps newest per barcode, skips foods missing energy or protein, dedupes generic', async () => {
   const n = (k: string) => (db.prepare('select count(*) c from usda_foods where kind=?').get(k) as { c: number }).c;
   expect(n('branded')).toBe(5); // fdc 1 superseded by 2; fdc 4 has no energy; fdc 7 (newest of its barcode) is empty so older 6 survives
-  expect(n('generic')).toBe(6); // foundation oats wins over SR oats; 901 has no energy; SR milk, cheese, two chickens, creme fraiche
+  expect(n('generic')).toBe(10); // +4 omega-3 and folate fixtures (flaxseed and three test foods); foundation oats wins over SR oats; 901 has no energy; SR milk, cheese, two chickens, creme fraiche
   expect((db.prepare("select carb from usda_foods where fdc_id=14").get() as { carb: number }).carb).toBe(0); // negative clamped
   expect(counts.clamped).toBe(1);
   const oats = db.prepare("select * from usda_foods where name='Oats, rolled'").all() as { fdc_id: number; cal: number }[];
@@ -95,6 +95,17 @@ it('stores vitamins and minerals per 100 g, sums omega-3, falls back from IU, cl
   expect(row(12).vitD).toBe(0.5);   // µg given: the IU value is not used
   expect(Object.keys(milk)).not.toContain('vitD_iu');   // helper columns are gone
   expect(Object.keys(milk)).not.toContain('omega3_epa');
+});
+
+it('omega-3 needs ALA (1404, else 1270); EPA and DHA zeros alone stay unknown; folate falls back to total folate', () => {
+  const row = (id: number) => db.prepare('select * from usda_foods where fdc_id = ?').get(id) as Record<string, number | null>;
+  expect(row(169414).omega3).toBeCloseTo(22.813);   // flaxseed: ALA 22.8 g, EPA and DHA 0
+  expect(row(169415).omega3).toBeCloseTo(3.2);      // only the undifferentiated 18:3 (1270) was reported
+  expect(row(169416).omega3).toBeNull();            // EPA 0 and DHA 0 but no ALA: not a known 0
+  expect(row(900).omega3).toBeCloseTo(0.13);        // ALA 0.11 + EPA 0.02 (existing foundation fixture)
+  expect(row(169417).folate).toBe(200);             // DFE preferred
+  expect(row(11).folate).toBeNull();
+  expect(Object.keys(row(169417))).not.toContain('folate_total');
 });
 
 it('toFood carries reported micros per gram and leaves unknown ones out', async () => {

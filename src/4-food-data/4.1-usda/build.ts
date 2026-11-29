@@ -53,9 +53,11 @@ function stageFoundation(path: string, release: string, db: DatabaseSync, apply:
 
 /** Merges fallbacks, drops incomplete foods, then keeps the newest complete record per barcode; clamps negatives. */
 function finish(db: DatabaseSync): number {
-  // vitamin D from IU (labels) only when µg is missing; omega-3 is EPA + DHA + ALA, unknown only when none is reported
+  // vitamin D from IU (labels) only when µg is missing; folate DFE, else total folate; omega-3 needs ALA (1404, else 1270)
   db.exec(`update usda_foods set cal = coalesce(cal, cal2, cal3), sugar = coalesce(sugar, sugar2), vitD = coalesce(vitD, vitD_iu / 40.0),
-      omega3 = case when omega3_epa is null and omega3_dha is null and omega3_ala is null then null else coalesce(omega3_epa, 0) + coalesce(omega3_dha, 0) + coalesce(omega3_ala, 0) end;
+      folate = coalesce(folate, folate_total),
+      omega3 = case when coalesce(omega3_ala, omega3_ala2) is null then null   -- EPA and DHA alone (often 0) must not make a known value
+        else coalesce(omega3_ala, omega3_ala2) + coalesce(omega3_epa, 0) + coalesce(omega3_dha, 0) end;
     delete from usda_foods where cal is null or protein is null or name = '';
     delete from usda_foods where fdc_id in (select fdc_id from (select fdc_id, row_number() over
       (partition by barcode order by stamp desc, fdc_id desc) rn from usda_foods where barcode is not null) where rn > 1);`);
