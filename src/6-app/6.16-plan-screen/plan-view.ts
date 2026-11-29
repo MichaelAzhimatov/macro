@@ -72,7 +72,7 @@ function card(o: PlanOption, lib: Lib) {
     warnings: warnings(o),
     routines: o.routines.map((r) => ({
       name: r.name, days: daysOf(o.schedule, (ids) => ids.includes(r.id)),
-      rows: r.exercises.map((e) => ({ text: name(e.exerciseId), meta: `${e.sets} × ${e.reps} · rest ${e.restSec} s`, ...(note(e.exerciseId) && { note: note(e.exerciseId)! }) })),
+      rows: r.exercises.map((e) => ({ id: e.exerciseId, text: name(e.exerciseId), meta: `${e.sets} × ${e.reps} · rest ${e.restSec} s`, ...(note(e.exerciseId) && { note: note(e.exerciseId)! }) })),
     })),
   };
 }
