@@ -5,3 +5,4 @@ export { addWorkout, mergeSession, type WorkoutApi } from './workout';
 export { validateSession } from './session-store';
 export { mergeDays } from './merge-days';
 export { addAlias, addCustom, removeAlias, validateAliases, validateCustom, type AliasRow } from './exercise-store';
+export { validateContext } from './health-actions';
