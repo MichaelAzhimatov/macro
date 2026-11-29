@@ -22,8 +22,8 @@ export function finaleDuel(o: Oracle, devices: Device[], meals: string[]) {
   // 1. a row edited twice on one phone and once on another: the twice-edited one wins everywhere (the other edit is not recorded as a survivor)
   edit(p, DATES[0]!, setCal(a, 1)); edit(p, DATES[0]!, setCal(a, 2)); edit(q, DATES[0]!, setCal(a, 4000));
   o.write(`meal:${a}`, BIG, 1); o.write(`meal:${a}`, 1, 2);
-  edit(p, DATES[0]!, (d) => ({ ...d, weight: { lb: 1.5, at: '00:00' } })); edit(p, DATES[0]!, (d) => ({ ...d, weight: { lb: 2.5, at: '00:00' } })); edit(q, DATES[0]!, (d) => ({ ...d, weight: { lb: 3.5, at: '00:00' } }));
-  o.write(`weight:${DATES[0]}`, 150.05, 1.5); o.write(`weight:${DATES[0]}`, 1.5, 2.5);
+  edit(p, DATES[0]!, (d) => ({ ...d, weight: { lb: 100.15, at: '00:00' } })); edit(p, DATES[0]!, (d) => ({ ...d, weight: { lb: 100.25, at: '00:00' } })); edit(q, DATES[0]!, (d) => ({ ...d, weight: { lb: 100.35, at: '00:00' } }));
+  o.write(`weight:${DATES[0]}`, 150.05, 100.15); o.write(`weight:${DATES[0]}`, 100.15, 100.25);
   // 2. a delete on one phone against three edits of the same meal on another: the delete wins
   edit(p, DATES[1]!, (d) => ({ ...d, meals: d.meals.filter((m) => m.id !== b), deleted: [...d.deleted, b] }));
   for (const v of [7, 8, 9]) edit(q, DATES[1]!, setCal(b, v));
@@ -79,8 +79,8 @@ export function finaleEdit(rand: Rng, o: Oracle, devices: Device[]) {
   for (const date of DATES.filter((x) => x !== wipe)) {
     const d = dev(), day = d.store.loadDays().find((x) => x.date === date) ?? emptyDay(date);
     for (const m of day.meals) if (m.cal !== LOW) o.write(`meal:${m.id}`, m.cal, LOW);
-    d.store.saveDay({ ...day, weight: { lb: 0.5, at: '00:00' }, meals: day.meals.map((m) => ({ ...m, cal: LOW })) });
-    o.write(`weight:${date}`, day.weight.lb ?? (o.versions.get(`weight:${date}`)?.seen.has(WIPED) ? WIPED : null), 0.5);
+    d.store.saveDay({ ...day, weight: { lb: 100.05, at: '00:00' }, meals: day.meals.map((m) => ({ ...m, cal: LOW })) });
+    o.write(`weight:${date}`, day.weight.lb ?? (o.versions.get(`weight:${date}`)?.seen.has(WIPED) ? WIPED : null), 100.05);
   }
   for (const food of devices[0]!.store.loadFoods().foods) {
     const d = dev(), cur2 = d.store.loadFoods().foods.find((f) => normKey(f.key) === normKey(food.key));

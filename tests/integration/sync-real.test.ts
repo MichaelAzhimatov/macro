@@ -19,5 +19,5 @@ describe('sync simulation, real server', () => {
       if (bad.length) failures.push(bad);
     }
     expect(failures.length, `${failures.length}/${SEEDS} seeds failed\n` + failures.slice(0, 3).map((f) => f.join('\n')).join('\n\n')).toBe(0);
-  }, 120_000);
+  }, Number(process.env.SIM_TIMEOUT ?? 120_000));   // SIM_SEEDS=1000 needs about SIM_TIMEOUT=900000
 });
