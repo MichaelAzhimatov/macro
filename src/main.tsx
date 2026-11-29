@@ -87,12 +87,12 @@ function Home() {
       {view === 'progress' && <ProgressScreen days={s.days} actions={s.actions} today={s.today} targets={s.targets} lib={s.lib} routines={s.routines} onBack={back} />}
       {view === 'plan' && <PlanScreen routines={s.routines} lib={s.lib} onBack={back} onBuild={() => setView('build')} />}
       {view === 'build' && <BuildPlanScreen entries={s.health} today={s.today} lib={s.lib} saveRoutine={app.workout.saveRoutine}
-        onUsed={(p) => { savePlan(store, p); setPlan(p); change(); }} onBack={() => setView('plan')} />}
+        onUsed={(p) => { savePlan(store, p); setPlan(p); change(); }} onBack={() => setView('plan')} onHealth={() => setView('health')} />}
       {view === 'cover' && (
         <HomePage {...s} goal="" onWorkout={() => goTo(1)} onToday={() => setView('today')} onReview={() => setView('review')}
           onHealth={() => setView('health')} onProgress={() => setView('progress')} onSettings={() => setView('settings')} syncPill={sync.pill()}
           onPlan={() => setView('plan')}
-          plan={plan ? { title: homeLine(plan) } : s.routines.length ? { title: s.routines.map((r) => r.name).join(' · ') } : undefined}
+          plan={plan ? { title: homeLine(plan, s.routines.map((r) => r.id)) } : s.routines.length ? { title: s.routines.map((r) => r.name).join(' · ') } : undefined}
           logBox={<LogBox table={s.table} error={s.storageError} onLog={(m) => { const saved = app.logMeal(m); refreshAll(); if (saved !== false) sync.schedule(); return saved; }}
             onAddFood={(k) => { setPrefill(k); setView('foods'); }} />} />
       )}
