@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { syncClient } from '../../src/0-core/0.5-sync-client';
 import { localStore, memoryBackend } from '../../src/0-core/0.2-storage-sync';
 import { realServer } from './real-server';
+import { dayView, rowsSince } from '../../src/0-core/0.4-sync-server';
 import { BASE, TOKEN } from '../../src/0-core/0.5-sync-client/sim/fake-server';
 import { TOOLS } from '../../src/5-coach/5.1-connector';
 import { emptyDay, ZERO, type Day } from '../../src/0-core/0.1-data-model';
@@ -50,7 +51,8 @@ describe('what Claude writes through the connector reaches the phone, and wins w
     const meals = p.store.loadDays()[0]!.meals;
     expect(meals).toHaveLength(1);
     expect(typeof meals[0]!.id).toBe('string');
-    expect(((await server.rows()).get(`day:${DATE}`)!.body as Day).meals.map((m) => m.id)).toEqual([meals[0]!.id]);
+    expect((await dayView(server.db!, DATE)).meals.map((m) => m.id)).toEqual([meals[0]!.id]);
+    expect((await rowsSince(server.db!, 'meals', 0, 10)).rows.map((r) => r.id)).toEqual([meals[0]!.id]);   // one row, one id, on the server
   });
 });
 
@@ -61,9 +63,9 @@ describe('the connector stamps revs like a phone edit', () => {
     const p = phone();
     p.store.saveDay({ ...emptyDay(DATE), weight: { lb: 170, at: null } });
     await p.client.sync();
-    const before = (await row(server, `day:${DATE}`) as Day).revs.weight;
+    const before = (await dayView(server.db!, DATE)).revs.weight;
     await tool('log_weight', { lb: 168 });
-    const after = await row(server, `day:${DATE}`) as Day;
+    const after = await dayView(server.db!, DATE);
     expect(after.weight.lb).toBe(168);
     expect(after.revs.weight).toBe(before + 1);
     const older = localStore(memoryBackend());                       // a phone still holding the old weigh-in

@@ -22,7 +22,7 @@ export function server(opts: { offline?: boolean; status?: number; strict?: bool
     const r = core.handle(method, url, headers, init.body as string | undefined);
     return new Response(JSON.stringify(r.json), { status: r.status });
   };
-  return { rows: core.rows, put: core.put, calls, fetch: fetch as unknown as typeof globalThis.fetch };
+  return { rows: core.rows, put: core.put, putRows: core.putRows, forceRows: core.forceRows, allRows: core.allRows, calls, fetch: fetch as unknown as typeof globalThis.fetch };
 }
 
 export function phone(srv: ReturnType<typeof server>, token = TOKEN, now = () => new Date('2030-01-11T00:00:00Z')) {

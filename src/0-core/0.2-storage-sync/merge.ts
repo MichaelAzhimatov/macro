@@ -1,5 +1,5 @@
 // 0.2 storage-sync — merging two copies of the same record without clocks; the same answer on every device, in any order
-import type { Day, Exercise, Meal, Revs, Food, Composite, Targets } from '../0.1-data-model';
+import type { Food, Composite, Targets } from '../0.1-data-model';
 
 export type Revisioned<T> = T & { rev?: number };
 export interface FoodsRecord { foods: Revisioned<Food>[]; composites: Revisioned<Composite>[]; deleted?: Record<string, number> }
@@ -15,34 +15,6 @@ const j = canon;
 export function pick<T extends { rev?: number }>(a: T, b: T): T {
   const ra = a.rev ?? 0, rb = b.rev ?? 0;
   return ra !== rb ? (ra > rb ? a : b) : j(a) >= j(b) ? a : b;
-}
-
-function byId<T extends { id?: string; rev?: number; at: string | null }>(a: T[], b: T[], dead: Set<string>): T[] {
-  const m = new Map<string, T>();
-  for (const x of [...a, ...b]) { const old = m.get(x.id!); m.set(x.id!, old ? pick(old, x) : x); }
-  return [...m.values()].filter((x) => !dead.has(x.id!))
-    .sort((p, q) => (p.at ?? '99:99').localeCompare(q.at ?? '99:99') || p.id!.localeCompare(q.id!));
-}
-
-/** Each group of a day's fields travels with its own rev. */
-export const GROUPS: { [G in keyof Revs]: (d: Day) => Partial<Day> } = {
-  weight: (d) => ({ weight: d.weight }), sleep: (d) => ({ sleep: d.sleep }), body: (d) => ({ body: d.body, bodyAt: d.bodyAt }),
-  session: (d) => ({ session: d.session }), notes: (d) => ({ notes: d.notes }),
-};
-
-/** Meals and exercises: everything on either side, minus anything either side deleted. Fields: the newer group wins. */
-export function mergeDay(a: Day, b: Day): Day {
-  const out: Day = { ...a, deleted: [...new Set([...a.deleted, ...b.deleted])].sort() };
-  const dead = new Set(out.deleted);
-  out.meals = byId<Meal>(a.meals, b.meals, dead);
-  out.training = byId<Exercise>(a.training, b.training, dead);
-  for (const g of Object.keys(GROUPS) as (keyof Revs)[]) {
-    const [ra, rb] = [a.revs[g], b.revs[g]];
-    const win = ra !== rb ? (ra > rb ? a : b) : j(GROUPS[g](a)) >= j(GROUPS[g](b)) ? a : b;
-    Object.assign(out, GROUPS[g](win));
-    out.revs = { ...out.revs, [g]: Math.max(ra, rb) };
-  }
-  return out;
 }
 
 /** Two keys are the same food when they match after trim, lower case and collapsed spaces (the food table's rule). */

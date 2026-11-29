@@ -17,6 +17,6 @@ export function fakeServer(strict = true): SimServer {
   return {
     handle: async (m, u, h, b) => s.handle(m, u, h, b),
     putList: async (name, items) => { s.put(`list:${name}`, items); },
-    rows: async () => s.rows,
+    rows: async () => new Map<string, { body: unknown }>([...s.rows, ...s.allRows().map(([table, row]) => [`rows:${table}:${row.id}`, { body: row }] as const)]),
   };
 }

@@ -57,5 +57,5 @@ Every piece of code belongs to one block. Status: `planned` · `building` · `do
 | 6.13 | exercise-progress | App | 2.1, 3.7, 6.0 | done | D |
 | 6.14 | sync-settings | App | 0.2, 0.5, 6.0, 6.5 | done | D |
 | 6.15 | health-screen | App | 1.8, 3.5, 4.5, 5.4, 6.0, 6.5 | done | B |
-| 6.16 | plan-screen | App | 0.3, 2.2, 5.3, 5.4, 6.0, 6.5 | done | A |
+| 6.16 | plan-screen | App | 0.3, 2.2, 5.3, 5.4, 6.0, 6.4, 6.5 | done | A |
 | 6.17 | food-coach | App | 5.5, 5.7, 6.0, 6.2, 6.5 | done | A |
