@@ -1,6 +1,6 @@
 // 5.1 integration — the connector's real write path (5.1 tools over the real 0.4 repo), as random simulation operations
 import { TOOLS } from '../../src/5-coach/5.1-connector';
-import { getRow, type Db } from '../../src/0-core/0.4-sync-server';
+import { dayView, getRow, type Db } from '../../src/0-core/0.4-sync-server';
 import { normKey } from '../../src/0-core/0.2-storage-sync';
 import { DATES } from '../../src/0-core/0.5-sync-client/sim/ops';
 import type { Rng } from '../../src/0-core/0.5-sync-client/sim/prng';
@@ -28,7 +28,7 @@ export function connectorOps(rand: Rng, o: Oracle, server: ReturnType<typeof rea
     },
     cWeight: async () => {
       const date = rand.pick(DATES)!, lb = value() / 10 + 100;
-      const before = ((await getRow(db, 'day', date))?.value as { weight: { lb: number | null } } | undefined)?.weight.lb ?? null;
+      const before = (await dayView(db, date)).weight.lb;
       if (await call('log_weight', { lb }, date)) o.write(`weight:${date}`, before, lb);
     },
     cFood: async () => {

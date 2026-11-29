@@ -2,7 +2,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { handle, nodeDb, getDays, getRow, putRow, type Db } from '../../src/0-core/0.4-sync-server';
+import { handle, nodeDb, getRow, putRow, rowsSince, type Db } from '../../src/0-core/0.4-sync-server';
+import { TABLES } from '../../src/0-core/0.2-storage-sync';
 import { validateReviewItems } from '../../src/3-progress/3.4-review-items';
 import { validateHealth } from '../../src/3-progress/3.5-health';
 import { validateActions } from '../../src/3-progress/3.6-action-items';
@@ -29,7 +30,13 @@ export function realServer(): SimServer & { db: Db } {
     async putList(name, items) { await putRow(db, 'list', name, items, (await getRow(db, 'list', name))?.updated_at ?? null); },
     async rows() {
       const out = new Map<string, { body: unknown }>();
-      for (const d of (await getDays(db)).value as { date: string }[]) out.set(`day:${d.date}`, { body: d });
+      for (const t of TABLES) {   // every row of every table, as the fake server reports them
+        for (let since = 0, more = true; more;) {
+          const page = await rowsSince(db, t, since, 500);
+          for (const r of page.rows) out.set(`rows:${t}:${r.id}`, { body: r });
+          since = page.seq; more = page.more;
+        }
+      }
       for (const [kind, key, name] of [['foods', '', 'foods'], ['targets', '', 'targets'], ['list', 'review', 'list:review']] as const) {
         const row = await getRow(db, kind, key);
         if (row) out.set(name, { body: row.value });
