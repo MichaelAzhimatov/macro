@@ -68,11 +68,11 @@ export const STAPLES = {
 
 /** For everything else: a joint is tagged when its pattern matches the name (plurals and spellings tolerated, whole words only). */
 export const JOINT_PATTERNS = [
-  ['spine-load', /\b(squats?|deadlifts?|good ?mornings?|cleans?|snatch(es)?|jerks?|bent.?over|stiff|swings?|romanian|shrugs?|hyperextensions?|rack pulls?|farmer|carry|carries|lunges?|step.?ups?|push press(es)?|military|behind (the )?(neck|back)|long bar|t-bar|barbell (rear delt )?rows?|kettlebell (rows?|press|snatch|swings?)|turkish get-up|bent press|shoulder press|renegade)\b|\bkettlebell\b.*\bpress\b|\bstanding\b.*\b(press|calf|rows?|extension|raise)\b/i],
-  ['shoulder-overhead', /\b(over.?head|above.?head|military|shoulder press|behind the (neck|back)|hand.?stand|jerks?|snatch(es)?|arnold|upright rows?|pull.?ups?|chin.?ups?|chins|pulldowns?|press.?ups?)\b/i],
-  ['shoulder', /\b(press(es)?|push.?ups?|dips?|flyes?|flies|fly|pull.?ups?|chin.?ups?|chins|pulldowns?|rows?|raises?|shrugs?|hand.?stand|jerks?|snatch(es)?|cleans?|crossovers?|pullovers?|renegade|plank|side bridge|burpees?|swings?)\b/i],
-  ['knee', /\b(jerks?|cleans?|snatch(es)?|split|squats?|lunges?|leg press|leg extensions?|leg curls?|step.?ups?|pistol|jump(ing)?|hack|sissy|box)\b/i],
-  ['hip', /\b(bent.?over|squats?|lunges?|deadlifts?|good ?mornings?|hip|glutes?|step.?ups?|swings?|cleans?|snatch(es)?|bridges?|thrusts?|pistol|leg press|abduct\w*|adduct\w*|kickbacks?|rack pulls?)\b/i],
+  ['spine-load', /\b(squats?|deadlifts?|good ?mornings?|cleans?|snatch(es)?|jerks?|bent.?over|stiff|swings?|romanian|shrugs?|hyperextensions?|rack pulls?|farmer|carry|carries|lunges?|step.?ups?|push press(es)?|military|behind (the )?(neck|back)|long bar|t-bar|barbell (rear delt )?rows?|kettlebell (rows?|press|snatch|swings?)|turkish get-up|bent press|shoulder press|renegade|thrusters?|reverse fl(?:yes?|ies))\b|\bkettlebell\b.*\bpress\b|\bstanding\b.*\b(press|calf|rows?|extension|raise)\b/i],
+  ['shoulder-overhead', /\b(thrusters?|turkish|over.?head|above.?head|military|shoulder press|behind the (neck|back)|hand.?stand|jerks?|snatch(es)?|arnold|upright rows?|pull.?ups?|chin.?ups?|chins|pulldowns?|press.?ups?)\b|^(?!.*\b(bench|incline|decline|floor|chest)\b)(?=.*\b(standing|kettlebell|dumbbell)\b).*\bpress(es)?\b/i],
+  ['shoulder', /\b(thrusters?|turkish|press(es)?|push.?ups?|dips?|flyes?|flies|fly|pull.?ups?|chin.?ups?|chins|pulldowns?|rows?|raises?|shrugs?|hand.?stand|jerks?|snatch(es)?|cleans?|crossovers?|pullovers?|renegade|plank|side bridge|burpees?|swings?)\b/i],
+  ['knee', /\b(thrusters?|turkish|jerks?|cleans?|snatch(es)?|split|squats?|lunges?|leg press|leg extensions?|leg curls?|step.?ups?|pistol|jump(ing)?|hack|sissy|box)\b/i],
+  ['hip', /\b(thrusters?|turkish|reverse fl(?:yes?|ies)|bent.?over|squats?|lunges?|deadlifts?|good ?mornings?|hip|glutes?|step.?ups?|swings?|cleans?|snatch(es)?|bridges?|thrusts?|pistol|leg press|abduct\w*|adduct\w*|kickbacks?|rack pulls?)\b/i],
   ['ankle', /\b(jerks?|cleans?|snatch(es)?|squats?|lunges?|calf|calves|jump(ing)?|step.?ups?|hop|skip|sprint|run(ning)?|pistol|box)\b/i],
   ['elbow', /\b(curls?|skull\w*|extensions?|dips?|close.?grip|press(es)?|pushdowns?|pull.?ups?|chin.?ups?|chins|rows?|push.?ups?|pulldowns?|kickbacks?)\b/i],
   ['wrist', /\b(curls?|push.?ups?|front|cleans?|hand.?stand|plank|wrist|rollers?|press(es)?)\b/i],

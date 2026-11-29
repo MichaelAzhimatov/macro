@@ -79,6 +79,11 @@ describe('5.4 limitsFromHealth', () => {
     expect(r.redFlags.map((x) => x.from)).toEqual(['Chest pain']);
   });
 
+  it('treats recent joint surgery words as red flags', () => {
+    const r = limitsFromHealth([e('Hip replacement', { kind: 'illness' }), e('ACL reconstruction'), e('Wrist fracture')], today);
+    expect(r.redFlags.map((x) => [x.flag.toLowerCase(), x.from])).toEqual([['replacement', 'Hip replacement'], ['reconstruction', 'ACL reconstruction'], ['fracture', 'Wrist fracture']]);
+  });
+
   it('lists a joint once per entry and nothing for an unrelated entry', () => {
     expect(limitsFromHealth([e('Cold', { kind: 'illness' }), e('Knee pain and sore knee')], today).joints).toHaveLength(1);
   });
